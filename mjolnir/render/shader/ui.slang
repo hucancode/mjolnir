@@ -42,16 +42,21 @@ VertexOut vs_main([vk::location(0)] float2 position : POSITION, [vk::location(1)
 [shader("fragment")]
 float4 fs_main(VertexOut v) : SV_Target0
 {
+    // sampled before the shape branch: WGSL only allows implicit-derivative sampling in uniform control flow,
+    // and the shape id is a per-vertex value
+#if BACKEND_WGPU
+    // a sampler cannot be picked into a variable here: branch on the batch's (uniform) choice
+    float4 t;
+    if (overlay.sampler_id == SAMPLER_LINEAR_CLAMP)
+        t = batch_texture.Sample(linear_clamp, v.uv);
+    else
+        t = batch_texture.Sample(nearest_clamp, v.uv);
+#else
+    float4 t = textures[NonUniformResourceIndex(overlay.texture_id)].Sample(sampler_of(overlay.sampler_id), v.uv);
+#endif
     if (v.shape != 0u) {
         float4 c = shape_color(v.shape - 1u, v.uv);
         return v.color * float4(srgb_to_linear(c.rgb), c.a);
     }
-#if BACKEND_WGPU
-    // a sampler cannot be picked into a variable here: branch on the batch's (uniform) choice
-    if (overlay.sampler_id == SAMPLER_LINEAR_CLAMP)
-        return v.color * batch_texture.Sample(linear_clamp, v.uv);
-    return v.color * batch_texture.Sample(nearest_clamp, v.uv);
-#else
-    return v.color * textures[NonUniformResourceIndex(overlay.texture_id)].Sample(sampler_of(overlay.sampler_id), v.uv);
-#endif
+    return v.color * t;
 }
