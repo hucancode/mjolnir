@@ -21,6 +21,10 @@ jobs:
         release: dev-2026-10
         token: ${{ secrets.GITHUB_TOKEN }}
 
+    # vendor:glfw is linked (-lglfw) because render and platform import it; tests never open a window
+    - name: Install GLFW
+      run: sudo apt-get update && sudo apt-get install -y libglfw3-dev
+
     - name: Build Odin vendor libraries
       run: |
         bash /home/runner/odin/vendor/stb/src/build_stb.sh
