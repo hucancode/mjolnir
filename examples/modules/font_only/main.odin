@@ -1,4 +1,5 @@
-// Font on its own: lay out lines in two fonts and draw their glyphs from the atlas into an image on the CPU. The command line writes artifacts/modules/font_only/{text.png,atlas.png}; on the web page, type to replace the last line.
+// Font on its own: lay out lines in four fonts and draw their glyphs from the atlas into an image on the CPU. The command line writes artifacts/modules/font_only/{text.png,atlas.png}; on the web page, type to replace the last line.
+// Fonts: Inter and Poppins (SIL OFL 1.1, assets/fonts-OFL.txt).
 package main
 
 import "base:runtime"
@@ -10,7 +11,7 @@ import stbi "vendor:stb/image"
 import "mjolnir/font"
 
 WIDTH :: 900
-HEIGHT :: 200
+HEIGHT :: 280
 
 Line :: struct {
   face:  ^font.Font,
@@ -19,15 +20,19 @@ Line :: struct {
   color: [3]f32,
 }
 
-outfit, hand: font.Font
-lines: [3]Line
+outfit, hand, inter, poppins: font.Font
+lines: [5]Line
 
 setup :: proc() -> bool {
   font.init(&outfit, #load("../../../assets/Outfit-Regular.ttf")) or_return
   font.init(&hand, #load("../../../assets/Excalifont-Regular.ttf")) or_return
+  font.init(&inter, #load("../../../assets/Inter-Regular.ttf")) or_return
+  font.init(&poppins, #load("../../../assets/Poppins-Regular.ttf")) or_return
   lines = {
     {&outfit, "Mjolnir font, no GPU involved", 48, {1, 0.82, 0.4}},
     {&hand, "glyph quads sampled from the atlas", 36, {0.5, 0.8, 1}},
+    {&inter, "Inter: clear at small sizes, built for screens", 28, {0.6, 1, 0.7}},
+    {&poppins, "Poppins: round geometric headings", 32, {1, 0.6, 0.8}},
     {&outfit, "The quick brown fox jumps over the lazy dog 0123456789", 24, {0.9, 0.9, 0.9}},
   }
   return true
@@ -36,6 +41,8 @@ setup :: proc() -> bool {
 teardown :: proc() {
   font.destroy(&outfit)
   font.destroy(&hand)
+  font.destroy(&inter)
+  font.destroy(&poppins)
 }
 
 text_png :: proc() -> (image: []u8, report: string) {

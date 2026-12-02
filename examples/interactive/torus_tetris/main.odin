@@ -101,7 +101,7 @@ draw_hud :: proc(app: ^App) {
   hud.dpi = platform.dpi_scale(&app.platform)
   ui.text(hud, &app.font, fmt.tprintf("Score: %d", app.state.score), {20, 20}, 32, 255)
   ui.text(hud, &app.font, fmt.tprintf("High: %d", app.state.high_score), {20, 60}, 24, {255, 220, 100, 255})
-  render.stage_overlay(&app.renderer, {hud}, &app.font)
+  render.stage_overlay(&app.renderer, {hud}, {&app.font})
 }
 
 wrap_col :: proc(c: i32) -> i32 { return c %% GRID_W }

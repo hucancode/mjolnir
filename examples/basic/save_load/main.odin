@@ -123,7 +123,7 @@ update :: proc(app: ^App, dt: f32) {
   hud.dpi = platform.dpi_scale(&app.platform)
   ui.text(hud, &app.font, fmt.tprintf("%d boxes: %s", len(app.nodes), app.status), {20, 20}, 24, 255)
   ui.text(hud, &app.font, "left click: place   right drag: turn   S: save   L: load   C: clear", {20, 54}, 18, {200, 200, 200, 255})
-  render.stage_overlay(&app.renderer, {hud}, &app.font)
+  render.stage_overlay(&app.renderer, {hud}, {&app.font})
   mjolnir.update(&app.scene, &app.renderer, dt)
 }
 

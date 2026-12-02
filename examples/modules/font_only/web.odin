@@ -22,7 +22,7 @@ on_key :: proc(e: js.Event) {
   } else if utf8.rune_count(e.key.key) == 1 {
     strings.write_string(&typed, e.key.key)
   } else do return
-  lines[2].text = strings.to_string(typed)
+  lines[len(lines) - 1].text = strings.to_string(typed)
   show()
 }
 

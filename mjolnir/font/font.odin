@@ -15,11 +15,16 @@ Font_State :: struct {
   ctx:     fs.FontContext,
   // the atlas's current pixels, unique across every font (atlas)
   version: u64,
+  // names the font in canvases and UI nodes (id), unique across every font, never 0
+  id:      u32,
 }
 
 // The last version handed out, by any font.
 @(private = "file")
 last_version: u64
+
+@(private = "file")
+last_id: u32
 
 // Glyph is one glyph quad: corners in pixels, uvs in atlas texels so they stay valid
 // when the atlas grows.
@@ -48,7 +53,21 @@ init :: proc(self: ^Font, font_data: []u8, prewarm_sizes := DEFAULT_PREWARM_SIZE
     delete(out)
   }
   self.version = sync.atomic_add(&last_version, 1) + 1
+  self.id = sync.atomic_add(&last_id, 1) + 1
   return true
+}
+
+// id names the font in a canvas's text (ui.Batch.font) and a UI node (ux.Node.font); a renderer
+// and a UI find it in the fonts they are given by it. Unique across every font, never 0.
+id :: proc(self: ^Font) -> u32 {
+  return self.id
+}
+
+// pick returns the font named `id` among `fonts`, the first when none is (0, or a font not given).
+pick :: proc(fonts: []^Font, id: u32) -> ^Font {
+  if len(fonts) == 0 do return nil
+  if id != 0 do for f in fonts do if f != nil && f.id == id do return f
+  return fonts[0]
 }
 
 // destroy frees the font and its atlas.

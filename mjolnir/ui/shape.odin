@@ -167,7 +167,8 @@ shape :: proc(self: ^Canvas, r: Rect, s: Shape, scale: f32 = 1, columns: []f32 =
 }
 
 // shapes returns the canvas's packed shape records: a vertex's `shape` - 1 is the index of its
-// record's first word here (0 = no shape). The layout is SHAPE_* below, mirrored by ui_shape.slang.
+// record's first word here (0 = no shape). The layout is SHAPE_* below, mirrored by ui_shape.slang;
+// a `shape` with GLYPH_STROKE set names a one-word glyph stroke record instead (canvas.odin).
 shapes :: proc(self: ^Canvas) -> [][4]u32 {
   return self.shape_words[:]
 }

@@ -96,6 +96,9 @@ Node :: struct {
   // content, drawn in the style's color: one line of text, or wrapped lines when `wrap`
   text:        string, // owned; change it with set_text
   font_size:   f32, // reference units; 0 takes UI.font_size
+  // the font its text is measured and drawn in (font.id) among the fonts update is given; 0, or one
+  // not given, takes the first
+  font:        u32,
   wrap:        bool,
   // a line wider than the content box ends in ELLIPSIS (lines that do not wrap)
   truncate:    bool,
@@ -155,6 +158,9 @@ Style :: struct {
   border:       f32, // width in reference units
   border_color: [4]u8,
   color:        [4]u8, // text color, image tint
+  // text outline: `stroke` reference units out, in `stroke_color` (ui.text); 0 is none
+  stroke:       f32,
+  stroke_color: [4]u8,
 }
 
 // StyleSet is a style's look per interaction.

@@ -50,13 +50,13 @@ text :: proc(parent: ux.NodeHandle, s: string, size: f32 = 18, n: ux.Node = {}) 
 }
 
 tick :: proc(s: ^input.State, size: [2]f32) -> bool {
-  _, before := ux.update(&gui, size, &face)
+  _, before := ux.update(&gui, size, {&face})
   ux.update_input(&gui, s)
   if ux.clicked(&gui, button) {
     clicks += 1
     ux.set_text(&gui, counter, fmt.tprintf("Clicks: %d", clicks))
   }
-  _, after := ux.update(&gui, size, &face)
+  _, after := ux.update(&gui, size, {&face})
   return before || after
 }
 

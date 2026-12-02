@@ -76,14 +76,14 @@ orbit_drag :: proc(
 // stage_ui brings gui up to date for r's window at p's DPI scale (ux.update) and stages its canvas
 // with your `canvases` (render.stage_overlay), every batch sorted by z: the UI draws at z 0 and up,
 // so draw under it at a negative z, over one of its nodes at ux.layer and over all of it at
-// max(i32). Give your canvases p's DPI scale (ui.Canvas.dpi). Text draws in f. It returns what the
-// update redid.
-stage_ui :: proc(r: ^render.Renderer, p: ^platform.Platform, gui: ^ux.UI, f: ^font.Font, canvases: []^ui.Canvas = nil) -> (laid_out, painted: bool) {
-  laid_out, painted = ux.update(gui, render.window_size(r), f, platform.dpi_scale(p))
+// max(i32). Give your canvases p's DPI scale (ui.Canvas.dpi). Text draws in the font of `fonts` its
+// node or canvas text names (font.id), the first when none does. It returns what the update redid.
+stage_ui :: proc(r: ^render.Renderer, p: ^platform.Platform, gui: ^ux.UI, fonts: []^font.Font, canvases: []^ui.Canvas = nil) -> (laid_out, painted: bool) {
+  laid_out, painted = ux.update(gui, render.window_size(r), fonts, platform.dpi_scale(p))
   staged := make([dynamic]^ui.Canvas, 0, len(canvases) + 1, context.temp_allocator)
   append(&staged, ux.canvas(gui))
   append(&staged, ..canvases)
-  render.stage_overlay(r, staged[:], f)
+  render.stage_overlay(r, staged[:], fonts)
   return
 }
 

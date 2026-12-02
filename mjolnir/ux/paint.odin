@@ -13,7 +13,7 @@ WHITE :: [4]u8{255, 255, 255, 255}
 // ancestors'. A node's look is its style in its interaction. Nodes draw at z 0, and two higher
 // after each `overlay` node, leaving the z between for the application (layer).
 @(private)
-paint :: proc(self: ^UI, f: ^font.Font, dpi: f32) {
+paint :: proc(self: ^UI, fonts: []^font.Font, dpi: f32) {
   c := &self.canvas
   ui.reset(c)
   c.dpi = dpi
@@ -53,13 +53,15 @@ paint :: proc(self: ^UI, f: ^font.Font, dpi: f32) {
     color := multiply(st.color, tint)
     if nd.image != 0 && color.a > 0 do ui.rect(c, r, color, nd.image, nd.image_uv, nd.smooth)
     if st.border > 0 && st.border_color.a > 0 do ui.border(c, r, st.border * self.frame.scale, multiply(st.border_color, tint))
+    f := font.pick(fonts, nd.font)
     if f == nil || color.a == 0 do continue
     if nd.clip do c.clip = ui.intersect(clip, r)
-    if h == self.focused && nd.editable do paint_edit(self, h, f, color)
+    if h == self.focused && nd.editable do paint_edit(self, h, fonts, color)
+    stroke, stroke_color := st.stroke * self.frame.scale, multiply(st.stroke_color, tint)
     for line in lines(self, h) {
       text := nd.text[line.start:line.end]
-      w := ui.text(c, f, text, line.pos, line.size, color)
-      if line.ellipsis do ui.text(c, f, ELLIPSIS, line.pos + {w, 0}, line.size, color)
+      w := ui.text(c, f, text, line.pos, line.size, color, stroke = stroke, stroke_color = stroke_color)
+      if line.ellipsis do ui.text(c, f, ELLIPSIS, line.pos + {w, 0}, line.size, color, stroke = stroke, stroke_color = stroke_color)
     }
   }
 }
@@ -82,31 +84,31 @@ paint_shape :: proc(self: ^UI, i: u32, r: Rect, st: Style, tint: [4]u8) {
 
 // The selection under the focused text and the caret, in its color.
 @(private = "file")
-paint_edit :: proc(self: ^UI, h: NodeHandle, f: ^font.Font, color: [4]u8) {
+paint_edit :: proc(self: ^UI, h: NodeHandle, fonts: []^font.Font, color: [4]u8) {
   ls := lines(self, h)
   if len(ls) == 0 do return
   line := ls[0]
   c := &self.canvas
-  height := font.line_height(f, line.size)
+  height := font.line_height(font.pick(fonts, self.nodes[h.index].font), line.size)
   lo, hi := min(self.caret, self.mark), max(self.caret, self.mark)
   if lo != hi {
-    x0, x1 := caret_x(self, h, f, lo), caret_x(self, h, f, hi)
+    x0, x1 := caret_x(self, h, fonts, lo), caret_x(self, h, fonts, hi)
     ui.rect(c, {{x0, line.pos.y}, {x1 - x0, height}}, {color.r, color.g, color.b, color.a / 3})
   }
-  x := caret_x(self, h, f, self.caret)
+  x := caret_x(self, h, fonts, self.caret)
   ui.rect(c, {{x, line.pos.y}, {max(self.frame.scale, 1 / max(c.dpi, 1)), height}}, color)
 }
 
 // The window x of the caret before text[at] on a node's first line, measured as it is drawn.
 @(private)
-caret_x :: proc(self: ^UI, h: NodeHandle, f: ^font.Font, at: int) -> f32 {
+caret_x :: proc(self: ^UI, h: NodeHandle, fonts: []^font.Font, at: int) -> f32 {
   ls := lines(self, h)
   if len(ls) == 0 do return 0
   line := ls[0]
   text := self.nodes[h.index].text
   dpi := self.dpi if self.dpi > 0 else 1
   px := max(math.round(line.size * dpi), 1)
-  return line.pos.x + font.measure(f, text[line.start:clamp(at, line.start, line.end)], px) / dpi
+  return line.pos.x + font.measure(font.pick(fonts, self.nodes[h.index].font), text[line.start:clamp(at, line.start, line.end)], px) / dpi
 }
 
 // a times b, per channel, 255 being 1.

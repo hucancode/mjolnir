@@ -20,6 +20,44 @@ PUSH_BLOCK(OverlayPush, overlay)
 
 #include "ui_shape.slang"
 
+// A vertex shape with this bit names a glyph stroke record (ui.GLYPH_STROKE): one word, the
+// glyph's rect in atlas texels (x0 | y0 << 16, x1 | y1 << 16) and the stroke radius in texels.
+static const uint GLYPH_STROKE = 0x80000000u;
+static const int MAX_STROKE = 8; // ui.MAX_STROKE
+
+// The batch texture's texel `q`, fetched whole (no sampler, so any control flow may do it).
+float4 batch_texel(int2 q)
+{
+#if BACKEND_WGPU
+    return batch_texture.Load(int3(q, 0));
+#else
+    return textures[NonUniformResourceIndex(overlay.texture_id)].Load(int3(q, 0));
+#endif
+}
+
+// A glyph's stroke at `uv` (atlas texels): its coverage dilated by a disk of the record's radius,
+// read only inside the glyph's own rect so neighbours in the atlas never bleed in.
+float glyph_stroke(uint record, float2 uv)
+{
+    uint4 w = overlay_shapes[record];
+    int2 lo = int2(int(w.x & 0xffffu), int(w.x >> 16));
+    int2 hi = int2(int(w.y & 0xffffu), int(w.y >> 16));
+    float r = asfloat(w.z);
+    int ri = min(int(ceil(r)), MAX_STROKE);
+    int2 c = int2(floor(uv));
+    float a = 0.0;
+    for (int dy = -ri; dy <= ri; dy++) {
+        for (int dx = -ri; dx <= ri; dx++) {
+            int2 q = c + int2(dx, dy);
+            if (q.x < lo.x || q.y < lo.y || q.x >= hi.x || q.y >= hi.y)
+                continue;
+            float d = length(float2(q) + 0.5 - uv);
+            a = max(a, batch_texel(q).a * saturate(r + 0.5 - d));
+        }
+    }
+    return a;
+}
+
 struct VertexOut {
     float4 clip : SV_Position;
     [vk::location(0)] float4 color : COLOR0;
@@ -54,6 +92,8 @@ float4 fs_main(VertexOut v) : SV_Target0
 #else
     float4 t = textures[NonUniformResourceIndex(overlay.texture_id)].Sample(sampler_of(overlay.sampler_id), v.uv);
 #endif
+    if ((v.shape & GLYPH_STROKE) != 0u)
+        return v.color * float4(1.0, 1.0, 1.0, glyph_stroke((v.shape & ~GLYPH_STROKE) - 1u, v.uv));
     if (v.shape != 0u) {
         float4 c = shape_color(v.shape - 1u, v.uv);
         return v.color * float4(srgb_to_linear(c.rgb), c.a);

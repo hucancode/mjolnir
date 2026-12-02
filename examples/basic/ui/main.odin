@@ -510,7 +510,7 @@ update :: proc(app: ^App, dt: f32) {
   camera := render.main_camera(&app.renderer)
   mjolnir.orbit_drag(&app.orbit, camera, &app.input)
   draw_sweeps(app)
-  mjolnir.stage_ui(&app.renderer, &app.platform, &app.gui, &app.font, {&app.sweeps})
+  mjolnir.stage_ui(&app.renderer, &app.platform, &app.gui, {&app.font}, {&app.sweeps})
   mjolnir.update(&app.scene, &app.renderer, dt)
   gltf.animate(&app.hero, &app.knight, &app.scene, &app.renderer, dt)
 }

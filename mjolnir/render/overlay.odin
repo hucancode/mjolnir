@@ -67,26 +67,28 @@ end_batch :: proc(self: ^Renderer) {
 
 
 // Appends the canvases' batches by z (ascending, stable), in window units scaled to framebuffer
-// pixels; FONT_TEXTURE batches sample text_font's atlas, which draws nothing without it.
+// pixels; FONT_TEXTURE batches sample the atlas of the font in `fonts` their Batch.font names (the
+// first when none does), which draws nothing without one.
 @(private)
-batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font.Font, extent: [2]u32) {
+batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, fonts: []^font.Font, extent: [2]u32) {
   Key :: struct {
     z:             i32,
     canvas, batch: int,
   }
   keys := make([dynamic]Key, context.temp_allocator)
-  text := false
+  // the atlas of each of `fonts` that some batch samples, synced before any uv is divided by its
+  // size: new glyphs grew it
+  atlases := make([]^OverlayFont, len(fonts), context.temp_allocator)
   for c, ci in canvases {
     if c == nil do continue
     _, _, batches := ui.mesh(c)
     for b, bi in batches {
       append(&keys, Key{b.z, ci, bi})
-      text ||= b.texture == ui.FONT_TEXTURE
+      if b.texture != ui.FONT_TEXTURE do continue
+      if k := font_slot(fonts, b.font); k >= 0 && atlases[k] == nil do atlases[k] = sync_font_atlas(self, fonts[k])
     }
   }
   slice.stable_sort_by(keys[:], proc(a, b: Key) -> bool {return a.z < b.z})
-  // synced before any uv is divided by the atlas size: new glyphs grew it
-  atlas := sync_font_atlas(self, text_font) if text && text_font != nil else nil
   scale := self.dpi_scale
   // each canvas's shape records go after those staged before; its vertices' shape indices follow.
   // A canvas whose records did not fit (the table would not grow) draws its shapes invisible.
@@ -123,6 +125,9 @@ batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font
     texture := TextureHandle(b.texture)
     texels := [2]f32{1, 1}
     if b.texture == ui.FONT_TEXTURE {
+      k := font_slot(fonts, b.font)
+      if k < 0 do continue
+      atlas := atlases[k]
       if atlas == nil || atlas.texture == 0 do continue
       texture = atlas.texture
       texels = {f32(atlas.size.x), f32(atlas.size.y)}
@@ -133,7 +138,8 @@ batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font
       if v.shape == 0 {
         append(&self.overlay_vertices, Vertex2D{v.pos * scale, v.uv / texels, v.color, 0})
       } else if shape_ok[key.canvas] {
-        // shape uvs are in shape units, not texels
+        // shape uvs are in shape units, not texels; glyph strokes' (ui.GLYPH_STROKE, kept by the
+        // add) in atlas texels, which the shader fetches whole
         append(&self.overlay_vertices, Vertex2D{v.pos * scale, v.uv, v.color, v.shape + shape_base[key.canvas]})
       } else {
         append(&self.overlay_vertices, Vertex2D{v.pos * scale, {}, {}, 0})
@@ -141,6 +147,15 @@ batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font
     }
     for i in indices[b.first_index:][:b.index_count] do append(&self.overlay_indices, base + i)
   }
+}
+
+// Where in `fonts` the font `id` names is: the first font for 0 or an id not among them, -1 when
+// there is none.
+@(private)
+font_slot :: proc(fonts: []^font.Font, id: u32) -> int {
+  if id != 0 do for f, i in fonts do if f != nil && font.id(f) == id do return i
+  for f, i in fonts do if f != nil do return i
+  return -1
 }
 
 // Uploads the font's atlas unless the one uploaded is its current version, each font into its
@@ -211,12 +226,13 @@ clip_scissor :: proc(clip: ui.Rect, extent: [2]u32) -> [4]i32 {
 // units (window_size) which render scales by the DPI scale, colors in sRGB as authored. Calls of
 // one tick add up (a HUD and a debug panel, say), each drawn over the ones before; the first call
 // after render.update or a frame replaces what was shown. Frames keep drawing it until then;
-// stage_overlay(r, nil) hides it. Text (ui.FONT_TEXTURE) draws in text_font; each font keeps
-// its own atlas.
-stage_overlay :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font.Font = nil) {
+// stage_overlay(r, nil) hides it. Text (ui.FONT_TEXTURE) draws in the font of `fonts` that its
+// batch names (ui.Batch.font, font.id), the first when none does; each font keeps its own atlas
+// (up to OVERLAY_FONTS at once).
+stage_overlay :: proc(self: ^Renderer, canvases: []^ui.Canvas, fonts: []^font.Font = nil) {
   lock(self)
   overlay_restage(self)
-  batch_canvases(self, canvases, text_font, dev.extent(&self.gpu))
+  batch_canvases(self, canvases, fonts, dev.extent(&self.gpu))
   end_batch(self)
 }
 

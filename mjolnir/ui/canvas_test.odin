@@ -145,6 +145,35 @@ test_text_draws_glyphs_on_the_atlas :: proc(t: ^testing.T) {
 	testing.expect(t, abs(w - font.measure(&f, "Hi", 32) / 2) < 1e-4, "width in window units")
 }
 
+@(test)
+test_text_stroke_draws_grown_glyphs_under_the_fill :: proc(t: ^testing.T) {
+	f: font.Font
+	font.init(&f, TEST_FONT, {})
+	defer font.destroy(&f)
+	c := Canvas{dpi = 2}
+	defer destroy(&c)
+	text(&c, &f, "Hi", {10, 10}, 16, WHITE, stroke = 1, stroke_color = {1, 2, 3, 4})
+	vertices, _, batches := mesh(&c)
+	testing.expect_value(t, len(batches), 1)
+	testing.expect_value(t, batches[0].texture, FONT_TEXTURE)
+	testing.expect_value(t, batches[0].vertex_count, 2 * 2 * 4)
+	for v in vertices[:8] {
+		testing.expect(t, v.shape & GLYPH_STROKE != 0, "strokes first")
+		testing.expect_value(t, v.color, [4]u8{1, 2, 3, 4})
+	}
+	for v in vertices[8:] do testing.expect_value(t, v.shape, 0)
+	// the first glyph's stroke: its fill quad grown by one window unit, uvs by two texels
+	s, g := vertices[:4], vertices[8:12]
+	testing.expect_value(t, s[0].pos, g[0].pos - 1)
+	testing.expect_value(t, s[2].pos, g[2].pos + 1)
+	testing.expect_value(t, s[0].uv, g[0].uv - 2)
+	testing.expect_value(t, s[2].uv, g[2].uv + 2)
+	w := shapes(&c)[(s[0].shape &~ GLYPH_STROKE) - 1]
+	testing.expect_value(t, [2]f32{f32(w.x & 0xffff), f32(w.x >> 16)}, g[0].uv)
+	testing.expect_value(t, [2]f32{f32(w.y & 0xffff), f32(w.y >> 16)}, g[2].uv)
+	testing.expect_value(t, transmute(f32)w.z, 2)
+}
+
 // The shape record a vertex names, as words.
 shape_record :: proc(c: ^Canvas, v: Vertex2D) -> [][4]u32 {
 	return shapes(c)[v.shape - 1:]

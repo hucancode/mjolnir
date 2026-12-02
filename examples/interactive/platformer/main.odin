@@ -521,7 +521,7 @@ draw_hud :: proc(app: ^App) {
   hud := &app.hud
   ui.reset(hud)
   hud.dpi = platform.dpi_scale(&app.platform)
-  ui.text(hud, &app.font, fmt.tprintf("Coins: %d / %d", app.score, app.coin_count), {20, 20}, 28, 255)
-  ui.text(hud, &app.font, "You made it!" if app.won else "Arrows/WASD run, Space jumps", {20, 60}, 22, 255)
-  render.stage_overlay(&app.renderer, {hud}, &app.font)
+  ui.text(hud, &app.font, fmt.tprintf("Coins: %d / %d", app.score, app.coin_count), {20, 20}, 28, 255, stroke = 2)
+  ui.text(hud, &app.font, "You made it!" if app.won else "Arrows/WASD run, Space jumps", {20, 60}, 22, 255, stroke = 2)
+  render.stage_overlay(&app.renderer, {hud}, {&app.font})
 }

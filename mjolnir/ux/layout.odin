@@ -17,14 +17,15 @@ ALIGN_FACTOR := [Align]f32 {
 }
 
 // update brings the layout and the mesh up to date for a window of `window` units
-// (render.window_size) at `dpi` framebuffer pixels per unit, with text measured and drawn in f
-// (nil for a tree without text; pass the same font every time). Every node is laid out in the
+// (render.window_size) at `dpi` framebuffer pixels per unit, with text measured and drawn in the font
+// of `fonts` a node names (Node.font, font.id), the first when none does (none for a tree without
+// text; pass the same fonts every time). Every node is laid out in the
 // reference frame scaled up or down until one axis matches the window, so the window is the
 // reference widened on the other axis; roots sit in it as ABSOLUTE nodes do in their parent.
 // Rects, clips, lines and the mesh come out in window pixels, the mesh's edges and glyphs on
 // framebuffer pixels. A press on the focused text places its caret, which the text scrolls to keep
 // in view. Only what changed since the last update is redone; it returns what it redid.
-update :: proc(self: ^UI, window: [2]f32, f: ^font.Font, dpi: f32 = 1) -> (laid_out, painted: bool) {
+update :: proc(self: ^UI, window: [2]f32, fonts: []^font.Font, dpi: f32 = 1) -> (laid_out, painted: bool) {
   n := int(self.slots.high_water)
   frame := ui.frame(self.reference, window)
   laid_out = self.dirty || frame != self.frame || dpi != self.dpi || n != len(self.last_nodes) || self.font_size != self.last_font
@@ -39,13 +40,13 @@ update :: proc(self: ^UI, window: [2]f32, f: ^font.Font, dpi: f32 = 1) -> (laid_
       laid_out ||= mem.compare_ptrs(&self.nodes[i], &last, int(offset_of(Node, style))) != 0
     }
   }
-  if laid_out do layout(self, frame, f)
-  if f != nil && edit_caret(self, f) {
-    layout(self, frame, f)
+  if laid_out do layout(self, frame, fonts)
+  if len(fonts) > 0 && edit_caret(self, fonts) {
+    layout(self, frame, fonts)
     laid_out, painted = true, true
   }
   if !painted do return
-  paint(self, f, dpi)
+  paint(self, fonts, dpi)
   self.dirty = false
   self.last_font = self.font_size
   self.last_hovered, self.last_pressed, self.last_focused = self.hovered, self.pressed, self.focused
@@ -60,7 +61,7 @@ update :: proc(self: ^UI, window: [2]f32, f: ^font.Font, dpi: f32 = 1) -> (laid_
 // Places the focused text's caret where a press on it landed, then scrolls the text to show the
 // caret; true when the scroll changed, which needs another layout.
 @(private = "file")
-edit_caret :: proc(self: ^UI, f: ^font.Font) -> bool {
+edit_caret :: proc(self: ^UI, fonts: []^font.Font) -> bool {
   h := self.focused
   nd, ok := node(self, h)
   if !ok || !nd.editable || int(h.index) >= len(self.rects) || len(lines(self, h)) == 0 {
@@ -71,7 +72,7 @@ edit_caret :: proc(self: ^UI, f: ^font.Font) -> bool {
     line := lines(self, h)[0]
     best, best_d := line.start, max(f32)
     for at := line.start; at <= line.end; {
-      if d := abs(caret_x(self, h, f, at) - self.cursor.x); d < best_d do best, best_d = at, d
+      if d := abs(caret_x(self, h, fonts, at) - self.cursor.x); d < best_d do best, best_d = at, d
       if at == line.end do break
       _, size := utf8.decode_rune_in_string(nd.text[at:])
       at += size
@@ -84,12 +85,12 @@ edit_caret :: proc(self: ^UI, f: ^font.Font) -> bool {
   s := self.frame.scale
   left := r.pos.x + nd.padding[0] * s
   right := r.pos.x + r.size.x - nd.padding[2] * s
-  x := caret_x(self, h, f, self.caret)
+  x := caret_x(self, h, fonts, self.caret)
   shift: f32
   if x > right do shift = x - right
   else if x < left do shift = x - left
   // no blank past the end while the text is scrolled
-  else if end := caret_x(self, h, f, len(nd.text)); nd.scroll.x > 0 && end < right do shift = max(end - right, -nd.scroll.x * s)
+  else if end := caret_x(self, h, fonts, len(nd.text)); nd.scroll.x > 0 && end < right do shift = max(end - right, -nd.scroll.x * s)
   if abs(shift) < 0.01 do return false
   nd.scroll.x = max(nd.scroll.x + shift / s, 0)
   return true
@@ -98,7 +99,7 @@ edit_caret :: proc(self: ^UI, f: ^font.Font) -> bool {
 // A fixed sequence of passes over the nodes in tree order: widths resolve before text wraps,
 // heights after.
 @(private = "file")
-layout :: proc(self: ^UI, frame: ui.Frame, f: ^font.Font) {
+layout :: proc(self: ^UI, frame: ui.Frame, fonts: []^font.Font) {
   self.frame = frame
   n := int(self.slots.high_water)
   resize(&self.rects, n)
@@ -111,12 +112,12 @@ layout :: proc(self: ^UI, frame: ui.Frame, f: ^font.Font) {
   resize(&self.child_first, n)
   resize(&self.child_count, n)
   build_tree(self)
-  fit_axis(self, f, 0)
+  fit_axis(self, fonts, 0)
   size_axis(self, 0)
-  wrap_text(self, f)
-  fit_axis(self, f, 1)
+  wrap_text(self, fonts)
+  fit_axis(self, fonts, 1)
   size_axis(self, 1)
-  place(self, f)
+  place(self, fonts)
   to_window(self)
 }
 
@@ -222,7 +223,7 @@ flows :: proc(nd: ^Node) -> bool {
 // along the flow axis (plus gaps) or the largest across it, text, padding.
 // A FIXED child counts its size, a PERCENT one nothing, a clipping one its least.
 @(private = "file")
-fit_axis :: proc(self: ^UI, f: ^font.Font, axis: int) {
+fit_axis :: proc(self: ^UI, fonts: []^font.Font, axis: int) {
   #reverse for i in self.topo {
     nd := &self.nodes[i]
     main := flow_axis(nd) == axis
@@ -250,6 +251,7 @@ fit_axis :: proc(self: ^UI, f: ^font.Font, axis: int) {
     }
     if len(nd.text) > 0 || nd.editable {
       size := text_size(self, nd)
+      f := font.pick(fonts, nd.font)
       if axis == 0 {
         // wrapped text breaks down to its longest word
         text := nd.text
@@ -410,10 +412,11 @@ grid_cells :: proc(self: ^UI, i: u32) -> (col_w, row_h: []f32) {
 // Break every text node into lines: at newlines, and when `wrap`, before
 // the word that would cross the content width; when `truncate`, cut lines that cross it.
 @(private = "file")
-wrap_text :: proc(self: ^UI, f: ^font.Font) {
+wrap_text :: proc(self: ^UI, fonts: []^font.Font) {
   clear(&self.lines)
   for i in self.topo {
     nd := &self.nodes[i]
+    f := font.pick(fonts, nd.font)
     first := len(self.lines)
     width := self.rects[i].size.x - padding(nd, 0)
     size := text_size(self, nd)
@@ -465,7 +468,7 @@ truncate :: proc(self: ^UI, nd: ^Node, lines: []Line, width, size: f32, f: ^font
 // children; then the shown nodes into draw_order by depth, tree order
 // breaking ties.
 @(private = "file")
-place :: proc(self: ^UI, f: ^font.Font) {
+place :: proc(self: ^UI, fonts: []^font.Font) {
   clear(&self.divider_offsets)
   for i in self.topo {
     self.dividers[i] = {}
@@ -481,7 +484,7 @@ place :: proc(self: ^UI, f: ^font.Font) {
     content_size := r.size - {padding(nd, 0), padding(nd, 1)}
     // text lines, aligned in the content box, scrolled with the children
     if lr := self.line_ranges[i]; lr[1] > 0 {
-      lh := line_height(self, f, text_size(self, nd))
+      lh := line_height(self, font.pick(fonts, nd.font), text_size(self, nd))
       y := content_pos.y + (content_size.y - lh * f32(lr[1])) * ALIGN_FACTOR[nd.align[1]]
       for &line, k in self.lines[lr[0]:][:lr[1]] {
         line.pos = {content_pos.x + (content_size.x - line.width) * ALIGN_FACTOR[nd.align[0]], y + f32(k) * lh} - nd.scroll

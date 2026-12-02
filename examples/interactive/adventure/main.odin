@@ -1079,7 +1079,7 @@ draw_hud :: proc(app: ^App) {
   } else {
     hud(app, commands)
   }
-  mjolnir.stage_ui(&app.renderer, &app.platform, &app.gui, &app.font, {commands})
+  mjolnir.stage_ui(&app.renderer, &app.platform, &app.gui, {&app.font}, {commands})
 }
 
 hud :: proc(app: ^App, commands: ^ui.Canvas) {

@@ -98,7 +98,7 @@ draw_hud :: proc(app: ^App) {
   hud.dpi = platform.dpi_scale(&app.platform)
   ui.text(hud, &app.font, fmt.tprintf("Score: %d", app.game.score), {20, 20}, 28, 255)
   ui.text(hud, &app.font, fmt.tprintf("Best: %d", app.game.best), {20, 60}, 24, {255, 220, 100, 255})
-  render.stage_overlay(&app.renderer, {hud}, &app.font)
+  render.stage_overlay(&app.renderer, {hud}, {&app.font})
 }
 
 spawn_primitive :: proc(app: ^App, shape: render.Primitive, color: render.Color, pos: [3]f32 = {}, scale: [3]f32 = {1, 1, 1}) -> world.NodeHandle {

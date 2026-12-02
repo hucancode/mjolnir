@@ -49,7 +49,7 @@ draw :: proc(frame: int) {
   render.debug_circle(r, {0, 0.02, 0}, {0, 1, 0}, 4)
   ui.reset(&hud)
   ui.text(&hud, &f, "render only: slots placed by hand", {16, 16}, 24, 255)
-  render.stage_overlay(r, {&hud}, &f)
+  render.stage_overlay(r, {&hud}, {&f})
   render.update(r, 1.0 / 60)
   render.frame(r)
 }
