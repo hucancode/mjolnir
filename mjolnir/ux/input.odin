@@ -145,7 +145,7 @@ edit :: proc(self: ^UI, s: ^input.State, n: ^Node, clipboard: string) {
   }
   if command {
     if input.key_pressed(s, .A) do self.mark, self.caret = 0, len(n.text)
-    if (input.key_pressed(s, .C) || input.key_pressed(s, .X)) && lo < hi do self.copied = strings.clone(n.text[lo:hi])
+    if (input.key_pressed(s, .C) || input.key_pressed(s, .X)) && lo < hi && !n.secret do self.copied = strings.clone(n.text[lo:hi])
     if input.key_pressed(s, .X) && lo < hi do replace(self, n, "")
     if input.key_pressed(s, .V) && clipboard != "" do replace(self, n, clipboard)
   } else if t := input.text(s); t != "" {

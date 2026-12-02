@@ -84,6 +84,13 @@ text_box :: proc(self: ^UI, parent: NodeHandle, text := "", width: f32 = 200) ->
   return node_create(self, {parent = parent, text = text, size = {{.FIXED, width}, {}}, padding = {8, 5, 8, 5}, align = {.START, .CENTER}, clip = true, editable = true, interactive = true, style = self.theme.field})
 }
 
+// password_box is a text_box whose text is drawn as `*` and cannot be copied.
+password_box :: proc(self: ^UI, parent: NodeHandle, text := "", width: f32 = 200) -> NodeHandle {
+  h := text_box(self, parent, text, width)
+  node(self, h).secret = true
+  return h
+}
+
 // slider adds a bar `width` wide with a knob dragged along it, starting at `value` (0..1); the
 // knob's Node.anchor.x is the value (changed while it moves). It returns the knob.
 slider :: proc(self: ^UI, parent: NodeHandle, value: f32 = 0, width: f32 = 160) -> (knob: NodeHandle) {

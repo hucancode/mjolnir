@@ -104,6 +104,8 @@ Node :: struct {
   truncate:    bool,
   // focused, its text is typed into: one line, with a caret and a selection (see update_input)
   editable:    bool,
+  // its text is drawn as one `*` per byte and cannot be copied (a password)
+  secret:      bool,
   // Looks, after every layout input: changing only these repaints without a layout.
   // how it is drawn, in the look of its interaction (Interaction)
   style:       StyleHandle,

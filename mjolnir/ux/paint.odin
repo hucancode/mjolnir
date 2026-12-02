@@ -59,7 +59,7 @@ paint :: proc(self: ^UI, fonts: []^font.Font, dpi: f32) {
     if h == self.focused && nd.editable do paint_edit(self, h, fonts, color)
     stroke, stroke_color := st.stroke * self.frame.scale, multiply(st.stroke_color, tint)
     for line in lines(self, h) {
-      text := nd.text[line.start:line.end]
+      text := shown(nd, nd.text[line.start:line.end])
       w := ui.text(c, f, text, line.pos, line.size, color, stroke = stroke, stroke_color = stroke_color)
       if line.ellipsis do ui.text(c, f, ELLIPSIS, line.pos + {w, 0}, line.size, color, stroke = stroke, stroke_color = stroke_color)
     }
@@ -105,7 +105,7 @@ caret_x :: proc(self: ^UI, h: NodeHandle, fonts: []^font.Font, at: int) -> f32 {
   ls := lines(self, h)
   if len(ls) == 0 do return 0
   line := ls[0]
-  text := self.nodes[h.index].text
+  text := shown(&self.nodes[h.index], self.nodes[h.index].text)
   dpi := self.dpi if self.dpi > 0 else 1
   px := max(math.round(line.size * dpi), 1)
   return line.pos.x + font.measure(font.pick(fonts, self.nodes[h.index].font), text[line.start:clamp(at, line.start, line.end)], px) / dpi

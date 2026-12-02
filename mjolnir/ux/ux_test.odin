@@ -997,3 +997,25 @@ test_text_is_measured_at_the_drawn_size :: proc(t: ^testing.T) {
 	// whole-pixel advances at 26 px, in reference units
 	testing.expect_value(t, rect(&f.ui, label).size.x, font.measure(&f.font, "Measured where it is drawn", 26) / 2)
 }
+
+@(test)
+test_password_box_masks_and_keeps_its_text_private :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	box := password_box(&f.ui, {}, "", 200)
+	update(&f.ui, VIEWPORT, {&f.font})
+	r := rect(&f.ui, box)
+	click_at(&f, r.pos + r.size - 2)
+	type(&f, {text = "hunter2"})
+	testing.expect_value(t, node(&f.ui, box).text, "hunter2")
+	// drawn as stars: as wide as seven of them, not as the letters
+	plain := text_box(&f.ui, {}, "*******", 200)
+	other := text_box(&f.ui, {}, "hunter2", 200)
+	update(&f.ui, VIEWPORT, {&f.font})
+	testing.expect(t, lines(&f.ui, plain)[0].width != lines(&f.ui, other)[0].width, "stars and letters measure differently")
+	testing.expect_value(t, lines(&f.ui, box)[0].width, lines(&f.ui, plain)[0].width)
+	type(&f, {held = {.LEFT_CONTROL}, keys = {.A}})
+	type(&f, {held = {.LEFT_CONTROL}, keys = {.C}})
+	testing.expect_value(t, copied(&f.ui), "")
+}

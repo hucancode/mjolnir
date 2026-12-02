@@ -254,7 +254,7 @@ fit_axis :: proc(self: ^UI, fonts: []^font.Font, axis: int) {
       f := font.pick(fonts, nd.font)
       if axis == 0 {
         // wrapped text breaks down to its longest word
-        text := nd.text
+        text := shown(nd, nd.text)
         if nd.wrap {
           for word in strings.fields_iterator(&text) do content = max(content, measure(self, f, word, size))
         } else {
@@ -431,7 +431,7 @@ wrap_text :: proc(self: ^UI, fonts: []^font.Font) {
         for space := line_start; space < end; {
           next := strings.index_byte(nd.text[space + 1:end], ' ')
           next = end if next < 0 else space + 1 + next
-          if next > line_start && space > line_start && measure(self, f, nd.text[line_start:next], size) > width {
+          if next > line_start && space > line_start && measure(self, f, shown(nd, nd.text[line_start:next]), size) > width {
             append(&self.lines, Line{start = line_start, end = space})
             line_start = space + 1
           }
@@ -442,7 +442,7 @@ wrap_text :: proc(self: ^UI, fonts: []^font.Font) {
       start = end + 1
     }
     self.line_ranges[i] = {first, len(self.lines) - first}
-    for &line in self.lines[first:] do line.width = measure(self, f, nd.text[line.start:line.end], size)
+    for &line in self.lines[first:] do line.width = measure(self, f, shown(nd, nd.text[line.start:line.end]), size)
     if nd.truncate && !nd.wrap do truncate(self, nd, self.lines[first:], width, size, f)
   }
 }
@@ -457,10 +457,10 @@ truncate :: proc(self: ^UI, nd: ^Node, lines: []Line, width, size: f32, f: ^font
     for end > line.start {
       end -= 1
       for end > line.start && !utf8.rune_start(nd.text[end]) do end -= 1
-      if measure(self, f, nd.text[line.start:end], size) + dots <= width do break
+      if measure(self, f, shown(nd, nd.text[line.start:end]), size) + dots <= width do break
     }
     line.end, line.ellipsis = end, true
-    line.width = measure(self, f, nd.text[line.start:end], size) + dots
+    line.width = measure(self, f, shown(nd, nd.text[line.start:end]), size) + dots
   }
 }
 
@@ -572,3 +572,12 @@ to_window :: proc(self: ^UI) {
   }
 }
 
+
+// `text` as it is drawn: a secret node shows one `*` per byte, so byte offsets still line up.
+@(private)
+shown :: proc(nd: ^Node, text: string) -> string {
+  if !nd.secret do return text
+  b := make([]u8, len(text), context.temp_allocator)
+  for &c in b do c = '*'
+  return string(b)
+}
