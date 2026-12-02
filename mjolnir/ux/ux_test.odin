@@ -914,3 +914,54 @@ test_grid_grow_column_takes_the_free_space :: proc(t: ^testing.T) {
 	testing.expect_value(t, rect(&f.ui, a).size.x, 50)
 	testing.expect_value(t, rect(&f.ui, b).size.x, 400 - 50 - 10)
 }
+
+@(test)
+test_dividers_sit_in_the_gaps :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	look := Style{shape = {layers = {0 = {width = 1, paint = {kind = .SOLID}}}}, dividers = true}
+	g := node_create(&f.ui, {columns = 2, gap = 4, padding = {3, 3, 3, 3}, style = style_create(&f.ui, look)})
+	for w in ([]f32{10, 30, 20, 10, 10}) do node_create(&f.ui, {parent = g, size = fixed(w, 6)})
+	update(&f.ui, VIEWPORT, &f.font)
+	lines := f.ui.dividers[g.index]
+	offsets := f.ui.divider_offsets[lines[0]:][:lines[1] + lines[2]]
+	// one column divider after the 20-wide first column, two row dividers for three rows of 6
+	testing.expect_value(t, lines[1], 1)
+	testing.expect_value(t, lines[2], 2)
+	testing.expect_value(t, offsets[0], 3 + 20 + 2)
+	testing.expect_value(t, offsets[1], 3 + 6 + 2)
+	testing.expect_value(t, offsets[2], 3 + 6 + 4 + 6 + 2)
+	// painted as one shape quad carrying them
+	words := ui.shapes(&f.ui.canvas)
+	testing.expect_value(t, words[ui.SHAPE_GAUGE].w & 255, 1)
+	testing.expect_value(t, words[ui.SHAPE_GAUGE].w >> 8, 2)
+}
+
+@(test)
+test_value_changes_repaint_without_layout :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	look := Style{shape = {fill = {kind = .SOLID}, gauge = {paint = {kind = .SOLID}}}}
+	bar := node_create(&f.ui, {size = fixed(100, 8), style = style_create(&f.ui, look), value = 0.5})
+	update(&f.ui, VIEWPORT, &f.font)
+	f.ui.nodes[bar.index].value = 0.25
+	f.ui.nodes[bar.index].ghost = 0.5
+	laid_out, painted := update(&f.ui, VIEWPORT, &f.font)
+	testing.expect(t, painted && !laid_out, "a value is a look")
+	g := ui.shapes(&f.ui.canvas)[ui.SHAPE_GAUGE]
+	testing.expect_value(t, transmute(f32)g.x, 0.25)
+	testing.expect_value(t, transmute(f32)g.y, 0.5)
+}
+
+@(test)
+test_text_is_measured_at_the_drawn_size :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	label := node_create(&f.ui, {text = "Measured where it is drawn", font_size = 13})
+	update(&f.ui, VIEWPORT, &f.font, 2)
+	// whole-pixel advances at 26 px, in reference units
+	testing.expect_value(t, rect(&f.ui, label).size.x, font.measure(&f.font, "Measured where it is drawn", 26) / 2)
+}

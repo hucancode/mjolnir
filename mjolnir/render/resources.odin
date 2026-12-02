@@ -34,6 +34,8 @@ ScenePass :: enum {
   SKIN,
   // your shaders (gpu.odin)
   USER,
+  // the 2D overlay's shader
+  OVERLAY,
 }
 
 // The buffers render owns: first every Table, in its order (SceneBuffer(t) is table t's), then
@@ -56,6 +58,7 @@ SceneBuffer :: enum {
   EMITTER_PLACEMENTS,
   FORCE_FIELD_PLACEMENTS,
   SPRITE_FRAMES,
+  OVERLAY_SHAPES,
   // the mesh streams, in MeshStream order
   VERTICES,
   INDICES,
@@ -113,6 +116,7 @@ SCENE_SET :: [?]SceneBuffer {
   .EMITTER_PLACEMENTS,
   .FORCE_FIELD_PLACEMENTS,
   .SPRITE_FRAMES,
+  .OVERLAY_SHAPES,
 }
 // The scene groups of a device without bindless: the buffers each pass reads (or, for
 // compute, writes), in binding order.
@@ -137,6 +141,7 @@ SCENE_PASSES := [ScenePass]struct {
   .DEBUG_LINE        = {{.VIEWS, .DEBUG_LINES}, {.VERTEX}, {}},
   .SKIN              = {{.NODES, .MESHES, .BONES, .SKINNING, .VERTICES, .SKIN_OWNERS, .SKINNED_VERTICES}, {.COMPUTE}, {.SKINNED_VERTICES}},
   .USER              = {{.VIEWS}, {.VERTEX, .FRAGMENT, .COMPUTE}, {}},
+  .OVERLAY           = {{.VIEWS, .OVERLAY_SHAPES}, {.VERTEX, .FRAGMENT}, {}},
 }
 
 // Texture groups of a device without bindless: each slot is a texture of this kind.

@@ -35,6 +35,8 @@ Config :: struct {
   // the overlay's vertices and indices per frame
   overlay_vertices: u32,
   overlay_indices:  u32,
+  // the overlay's procedural shapes (ui.shape), in 16-byte words: ui.SHAPE_WORDS (24) a shape and its dividers
+  overlay_shapes:   u32,
   gpu_buffers:      u32,
   shaders:          u32,
   // fixed, not grown: the particle ring (the oldest particle makes way), the debug line rings
@@ -66,6 +68,7 @@ DEFAULT_CONFIG :: Config {
   skinning_data    = 1 << 15,
   overlay_vertices = 1 << 14,
   overlay_indices  = 3 << 13,
+  overlay_shapes   = 1 << 13,
   gpu_buffers      = 64,
   shaders          = 16,
   particles        = 65536,
@@ -187,6 +190,7 @@ table_reserves :: proc(config: Config) -> [Table]int {
     .EMITTER_PLACEMENTS     = int(config.emitters),
     .FORCE_FIELD_PLACEMENTS = int(config.force_fields),
     .SPRITE_FRAMES          = int(config.sprite_frames),
+    .OVERLAY_SHAPES         = int(config.overlay_shapes),
   }
 }
 
@@ -385,6 +389,8 @@ Renderer_State :: struct {
   overlay_vertices:       [dynamic]Vertex2D,
   overlay_indices:        [dynamic]u32,
   overlay_batches:        [dynamic]OverlayBatch,
+  // the shape words staged (Table.OVERLAY_SHAPES from 0)
+  overlay_shape_words:    u32,
   // the overlay was drawn or a tick ended since it was staged: the next stage_overlay replaces it
   overlay_stale:          bool,
   // sampled by text commands: each font's uploaded atlas, the least recently used replaced

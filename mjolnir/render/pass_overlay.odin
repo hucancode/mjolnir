@@ -23,12 +23,13 @@ overlay_init :: proc(self: ^Renderer) -> bool {
     {location = 0, format = .F32X2, offset = u32(offset_of(Vertex2D, pos))},
     {location = 1, format = .F32X2, offset = u32(offset_of(Vertex2D, uv))},
     {location = 2, format = .UNORM8X4, offset = u32(offset_of(Vertex2D, color))},
+    {location = 3, format = .U32, offset = u32(offset_of(Vertex2D, shape))},
   }
   streams := [?]rhi.VertexBuffer{{stride = size_of(Vertex2D), attributes = attributes[:]}}
   formats := [?]TextureFormat{.BACKBUFFER}
   desc := rhi.GraphicsPipelineDesc {
     shader = shader_source("ui"),
-    layout = pipeline_layout(self, .NONE, .SINGLE),
+    layout = pipeline_layout(self, .OVERLAY, .SINGLE),
     vertex = streams[:],
     color_formats = formats[:],
     blend = .ALPHA,
@@ -65,7 +66,7 @@ overlay_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32) {
   colors := [1]rhi.ColorTarget{{texture = BACKBUFFER, load = .LOAD}}
   dev.cmd_begin_pass(&self.gpu, cmd, {colors = colors[:]})
   dev.cmd_bind_pipeline(&self.gpu, cmd, self.pipelines[.OVERLAY])
-  scene_bind(self, cmd, .NONE, f)
+  scene_bind(self, cmd, .OVERLAY, f)
   extent := dev.extent(&self.gpu)
   // pixel y grows down, as clip-space y does
   push := OverlayPush{projection = linalg.matrix_ortho3d_f32(0, f32(extent.x), 0, f32(extent.y), -1, 1)}

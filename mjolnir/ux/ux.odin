@@ -106,6 +106,9 @@ Node :: struct {
   style:       StyleHandle,
   // drawn in its ACTIVE look (a selected tab, a checked box), and so is its subtree
   active:      bool,
+  // a style shape's gauge (ui.Gauge): filled to `value`, then to `ghost` in its ghost colour (0..1)
+  value:       f32,
+  ghost:       f32,
   // multiplies every color the node and its subtree draw (fade a toast out with its alpha, dim
   // a disabled slot); zero is none
   tint:        [4]u8,
@@ -139,11 +142,15 @@ Interaction :: enum u8 {
   ACTIVE, // Node.active, unless the node itself is pressed
 }
 
-// Style is one look: a fill, a skin over it (a nine-patch image, its texels in reference units
-// times Skin.scale), a border inside the rect, and the color the content (text, image, caret) is
-// drawn in.
+// Style is one look: a fill, a procedural shape over it (ui.Shape, in reference units), a skin
+// over that (a nine-patch image, its texels in reference units times Skin.scale), a border inside
+// the rect, and the color the content (text, image, caret) is drawn in.
 Style :: struct {
   fill:         [4]u8, // alpha 0 fills nothing
+  // drawn when it has a layer or a fill; its gauge shows the node's value and ghost
+  shape:        ui.Shape,
+  // a grid node's shape draws dividers between its columns and rows, in the middle of its gap
+  dividers:     bool,
   skin:         ui.Skin, // image 0 is none
   border:       f32, // width in reference units
   border_color: [4]u8,
@@ -220,6 +227,10 @@ UI_State :: struct {
   // every shown node's fill, skin, image, border and glyphs, in draw order
   canvas:       ui.Canvas,
   layers:       [dynamic]i32, // the z right over each node (layer)
+  // a grid node's divider centres, in reference units from its top-left: dividers[i] is its
+  // range (first, columns, rows) in divider_offsets
+  dividers:        [dynamic][3]u32,
+  divider_offsets: [dynamic]f32,
   // the focused text: caret and the other end of the selection, byte offsets; a press on it to
   // place the caret at `cursor` once laid out (extending the selection with shift)
   caret, mark:  int,
@@ -287,6 +298,8 @@ shutdown :: proc(self: ^UI) {
   delete(self.styles)
   ui.destroy(&self.canvas)
   delete(self.layers)
+  delete(self.dividers)
+  delete(self.divider_offsets)
   delete(self.copied)
   delete(self.last_nodes)
   delete(self.last_styles)

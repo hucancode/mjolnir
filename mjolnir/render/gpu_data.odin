@@ -133,6 +133,8 @@ Table :: enum {
   FORCE_FIELD_PLACEMENTS,
   // the frames of every sprite frame set (sprite_frames_create)
   SPRITE_FRAMES,
+  // the staged overlay's shape records (ui.shape), 16-byte words
+  OVERLAY_SHAPES,
 }
 
 // SkinnedVertex is a vertex the skinning pass wrote, read by vertex shaders in place of the

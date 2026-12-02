@@ -3,6 +3,7 @@ package ux
 import "../containers"
 import "../font"
 import "../ui"
+import "core:math"
 import "core:mem"
 import "core:slice"
 import "core:strings"
@@ -102,6 +103,7 @@ layout :: proc(self: ^UI, frame: ui.Frame, f: ^font.Font) {
   n := int(self.slots.high_water)
   resize(&self.rects, n)
   resize(&self.clips, n)
+  resize(&self.dividers, n)
   resize(&self.line_ranges, n)
   resize(&self.fit, n)
   resize(&self.shown, n)
@@ -173,6 +175,26 @@ build_tree :: proc(self: ^UI) {
   for k := 0; k < len(self.topo); k += 1 do append(&self.topo, ..children_of(self, self.topo[k]))
 }
 
+// measure and line_height are font's, in reference units, at the size the text is drawn at: the
+// framebuffer pixels of `size` reference units, rounded as paint rounds them. Glyph advances are
+// whole pixels at each size, so text measured at the reference size and drawn larger comes out
+// wider than measured (a long line overflowing its box).
+@(private = "file")
+text_scale :: proc(self: ^UI) -> f32 {
+  k := self.frame.scale * (self.dpi if self.dpi > 0 else 1)
+  return k if k > 0 else 1
+}
+@(private = "file")
+measure :: proc(self: ^UI, f: ^font.Font, text: string, size: f32) -> f32 {
+  k := text_scale(self)
+  return font.measure(f, text, max(math.round(size * k), 1)) / k
+}
+@(private = "file")
+line_height :: proc(self: ^UI, f: ^font.Font, size: f32) -> f32 {
+  k := text_scale(self)
+  return font.line_height(f, max(math.round(size * k), 1)) / k
+}
+
 // The font size a text node is laid out at, in reference units.
 @(private = "file")
 text_size :: proc(self: ^UI, nd: ^Node) -> f32 {
@@ -232,12 +254,12 @@ fit_axis :: proc(self: ^UI, f: ^font.Font, axis: int) {
         // wrapped text breaks down to its longest word
         text := nd.text
         if nd.wrap {
-          for word in strings.fields_iterator(&text) do content = max(content, font.measure(f, word, size))
+          for word in strings.fields_iterator(&text) do content = max(content, measure(self, f, word, size))
         } else {
-          for line in strings.split_lines_iterator(&text) do content = max(content, font.measure(f, line, size))
+          for line in strings.split_lines_iterator(&text) do content = max(content, measure(self, f, line, size))
         }
       } else {
-        content = max(content, f32(self.line_ranges[i][1]) * font.line_height(f, size))
+        content = max(content, f32(self.line_ranges[i][1]) * line_height(self, f, size))
       }
     }
     self.fit[i][axis] = content + padding(nd, axis)
@@ -406,7 +428,7 @@ wrap_text :: proc(self: ^UI, f: ^font.Font) {
         for space := line_start; space < end; {
           next := strings.index_byte(nd.text[space + 1:end], ' ')
           next = end if next < 0 else space + 1 + next
-          if next > line_start && space > line_start && font.measure(f, nd.text[line_start:next], size) > width {
+          if next > line_start && space > line_start && measure(self, f, nd.text[line_start:next], size) > width {
             append(&self.lines, Line{start = line_start, end = space})
             line_start = space + 1
           }
@@ -417,7 +439,7 @@ wrap_text :: proc(self: ^UI, f: ^font.Font) {
       start = end + 1
     }
     self.line_ranges[i] = {first, len(self.lines) - first}
-    for &line in self.lines[first:] do line.width = font.measure(f, nd.text[line.start:line.end], size)
+    for &line in self.lines[first:] do line.width = measure(self, f, nd.text[line.start:line.end], size)
     if nd.truncate && !nd.wrap do truncate(self, nd, self.lines[first:], width, size, f)
   }
 }
@@ -425,17 +447,17 @@ wrap_text :: proc(self: ^UI, f: ^font.Font) {
 // Cuts the lines wider than `width` before the last character that leaves room for ELLIPSIS.
 @(private = "file")
 truncate :: proc(self: ^UI, nd: ^Node, lines: []Line, width, size: f32, f: ^font.Font) {
-  dots := font.measure(f, ELLIPSIS, size)
+  dots := measure(self, f, ELLIPSIS, size)
   for &line in lines {
     if line.width <= width do continue
     end := line.end
     for end > line.start {
       end -= 1
       for end > line.start && !utf8.rune_start(nd.text[end]) do end -= 1
-      if font.measure(f, nd.text[line.start:end], size) + dots <= width do break
+      if measure(self, f, nd.text[line.start:end], size) + dots <= width do break
     }
     line.end, line.ellipsis = end, true
-    line.width = font.measure(f, nd.text[line.start:end], size) + dots
+    line.width = measure(self, f, nd.text[line.start:end], size) + dots
   }
 }
 
@@ -444,7 +466,9 @@ truncate :: proc(self: ^UI, nd: ^Node, lines: []Line, width, size: f32, f: ^font
 // breaking ties.
 @(private = "file")
 place :: proc(self: ^UI, f: ^font.Font) {
+  clear(&self.divider_offsets)
   for i in self.topo {
+    self.dividers[i] = {}
     nd := &self.nodes[i]
     r := &self.rects[i]
     if parent_of(self, i) < 0 {
@@ -457,7 +481,7 @@ place :: proc(self: ^UI, f: ^font.Font) {
     content_size := r.size - {padding(nd, 0), padding(nd, 1)}
     // text lines, aligned in the content box, scrolled with the children
     if lr := self.line_ranges[i]; lr[1] > 0 {
-      lh := font.line_height(f, text_size(self, nd))
+      lh := line_height(self, f, text_size(self, nd))
       y := content_pos.y + (content_size.y - lh * f32(lr[1])) * ALIGN_FACTOR[nd.align[1]]
       for &line, k in self.lines[lr[0]:][:lr[1]] {
         line.pos = {content_pos.x + (content_size.x - line.width) * ALIGN_FACTOR[nd.align[0]], y + f32(k) * lh} - nd.scroll
@@ -483,6 +507,11 @@ place :: proc(self: ^UI, f: ^font.Font) {
       col_x, row_y = make([]f32, len(col_w), context.temp_allocator), make([]f32, len(row_h), context.temp_allocator)
       for w, t in col_w do col_x[t] = (col_x[t - 1] + col_w[t - 1] + nd.gap) if t > 0 else 0
       for h, t in row_h do row_y[t] = (row_y[t - 1] + row_h[t - 1] + nd.gap) if t > 0 else 0
+      // the dividers sit in the middle of the gaps
+      first := u32(len(self.divider_offsets))
+      for t in 1 ..< len(col_x) do append(&self.divider_offsets, origin.x - r.pos.x + col_x[t] - nd.gap / 2)
+      for t in 1 ..< len(row_y) do append(&self.divider_offsets, origin.y - r.pos.y + row_y[t] - nd.gap / 2)
+      self.dividers[i] = {first, u32(max(len(col_x) - 1, 0)), u32(max(len(row_y) - 1, 0))}
     }
     cell := 0
     for c in kids {

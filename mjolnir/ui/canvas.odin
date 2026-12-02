@@ -42,6 +42,8 @@ Canvas_State :: struct {
   vertices: [dynamic]Vertex2D,
   indices:  [dynamic]u32,
   batches:  [dynamic]Batch,
+  // shape records (shape.odin), which vertices name by Vertex2D.shape
+  shape_words: [dynamic][4]u32,
 }
 
 @(private)
@@ -55,6 +57,7 @@ reset :: proc(self: ^Canvas) {
   clear(&self.vertices)
   clear(&self.indices)
   clear(&self.batches)
+  clear(&self.shape_words)
   self.z, self.clip = 0, {}
 }
 
@@ -63,6 +66,7 @@ destroy :: proc(self: ^Canvas) {
   delete(self.vertices)
   delete(self.indices)
   delete(self.batches)
+  delete(self.shape_words)
   self^ = {}
 }
 
@@ -150,7 +154,7 @@ batch :: proc(self: ^Canvas, texture: u32, smooth: bool) -> ^Batch {
 quad :: proc(self: ^Canvas, p0, p1: [2]f32, uv: [4][2]f32, color: [4]u8, texture: u32, smooth := false) {
   b := batch(self, texture, smooth)
   base := b.vertex_count
-  append(&self.vertices, Vertex2D{p0, uv[0], color}, Vertex2D{{p1.x, p0.y}, uv[1], color}, Vertex2D{p1, uv[2], color}, Vertex2D{{p0.x, p1.y}, uv[3], color})
+  append(&self.vertices, Vertex2D{p0, uv[0], color, 0}, Vertex2D{{p1.x, p0.y}, uv[1], color, 0}, Vertex2D{p1, uv[2], color, 0}, Vertex2D{{p0.x, p1.y}, uv[3], color, 0})
   append(&self.indices, base, base + 1, base + 2, base, base + 2, base + 3)
   b.vertex_count += 4
   b.index_count += 6

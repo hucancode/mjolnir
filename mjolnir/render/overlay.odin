@@ -32,6 +32,7 @@ overlay_clear :: proc(self: ^Renderer) {
   clear(&self.overlay_vertices)
   clear(&self.overlay_indices)
   clear(&self.overlay_batches)
+  self.overlay_shape_words = 0
 }
 
 // A batch takes the texture and sampler of its first draw.
@@ -87,6 +88,30 @@ batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font
   // synced before any uv is divided by the atlas size: new glyphs grew it
   atlas := sync_font_atlas(self, text_font) if text && text_font != nil else nil
   scale := self.dpi_scale
+  // each canvas's shape records go after those staged before; its vertices' shape indices follow.
+  // A canvas whose records did not fit (the table would not grow) draws its shapes invisible.
+  shape_base := make([]u32, len(canvases), context.temp_allocator)
+  shape_ok := make([]bool, len(canvases), context.temp_allocator)
+  first_word := self.overlay_shape_words
+  for c, ci in canvases {
+    if c == nil do continue
+    shape_base[ci] = self.overlay_shape_words
+    self.overlay_shape_words += u32(len(ui.shapes(c)))
+  }
+  if self.overlay_shape_words > first_word {
+    if table_grow(self, .OVERLAY_SHAPES, int(self.overlay_shape_words)) {
+      table := write_table(self, .OVERLAY_SHAPES, [4]u32)
+      for c, ci in canvases {
+        if c == nil do continue
+        copy(table[shape_base[ci]:], ui.shapes(c))
+        shape_ok[ci] = true
+      }
+      mark_dirty(self, .OVERLAY_SHAPES, int(first_word), int(self.overlay_shape_words - first_word))
+    } else {
+      log.errorf("Overlay shapes do not fit: %d words", self.overlay_shape_words)
+      self.overlay_shape_words = first_word
+    }
+  }
   scissor := [4]i32{-1, -1, 0, 0}
   for key in keys {
     vertices, indices, batches := ui.mesh(canvases[key.canvas])
@@ -104,7 +129,16 @@ batch_canvases :: proc(self: ^Renderer, canvases: []^ui.Canvas, text_font: ^font
     }
     use_texture(self, texture, b.smooth)
     base := u32(len(self.overlay_vertices))
-    for v in vertices[b.first_vertex:][:b.vertex_count] do append(&self.overlay_vertices, Vertex2D{v.pos * scale, v.uv / texels, v.color})
+    for v in vertices[b.first_vertex:][:b.vertex_count] {
+      if v.shape == 0 {
+        append(&self.overlay_vertices, Vertex2D{v.pos * scale, v.uv / texels, v.color, 0})
+      } else if shape_ok[key.canvas] {
+        // shape uvs are in shape units, not texels
+        append(&self.overlay_vertices, Vertex2D{v.pos * scale, v.uv, v.color, v.shape + shape_base[key.canvas]})
+      } else {
+        append(&self.overlay_vertices, Vertex2D{v.pos * scale, {}, {}, 0})
+      }
+    }
     for i in indices[b.first_index:][:b.index_count] do append(&self.overlay_indices, base + i)
   }
 }

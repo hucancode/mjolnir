@@ -144,3 +144,97 @@ test_text_draws_glyphs_on_the_atlas :: proc(t: ^testing.T) {
 	testing.expect_value(t, batches[0].vertex_count, 2 * 4)
 	testing.expect(t, abs(w - font.measure(&f, "Hi", 32) / 2) < 1e-4, "width in window units")
 }
+
+// The shape record a vertex names, as words.
+shape_record :: proc(c: ^Canvas, v: Vertex2D) -> [][4]u32 {
+	return shapes(c)[v.shape - 1:]
+}
+
+@(test)
+test_shapes_join_solid_batches_and_pack_records :: proc(t: ^testing.T) {
+	c: Canvas
+	defer destroy(&c)
+	rect(&c, {{0, 0}, {10, 10}}, WHITE)
+	s := Shape {
+		layers = {0 = {width = 1, paint = {kind = .SOLID}}, 1 = {width = 2, paint = {kind = .GRADIENT}}},
+		fill = {kind = .GRADIENT},
+		gauge = {paint = {kind = .SOLID}, value = 0.25, ghost = 2},
+		hide = FRAME_CORNERS,
+	}
+	shape(&c, {{0, 0}, {40, 20}}, s, scale = 2, columns = {5, 10}, rows = {4})
+	shape(&c, {{0, 0}, {8, 8}}, {fill = {kind = .SOLID}})
+	vertices, _, batches := mesh(&c)
+	testing.expect_value(t, len(batches), 1)
+	testing.expect_value(t, len(vertices), 12)
+	testing.expect_value(t, vertices[0].shape, 0)
+	a, b := vertices[4], vertices[8]
+	testing.expect_value(t, a.shape, 1)
+	// the first record: its words and one word of three dividers
+	testing.expect_value(t, b.shape, u32(SHAPE_WORDS + 1 + 1))
+	// uvs are in shape units: 40 x 20 window units at 2 a unit
+	testing.expect_value(t, vertices[6].uv, [2]f32{20, 10})
+	r := shape_record(&c, a)
+	testing.expect_value(t, transmute(f32)r[SHAPE_HEAD].x, 20)
+	bits := r[SHAPE_BITS].x
+	testing.expect_value(t, bits & 15, 2)
+	testing.expect(t, bits & (1 << 4) != 0, "a gauge")
+	testing.expect_value(t, (bits >> 16) & 255, u32(transmute(u8)FRAME_CORNERS))
+	// the core is the thicker gradient layer
+	testing.expect_value(t, (bits >> 7) & 7, 1)
+	testing.expect_value(t, r[SHAPE_GAUGE].w & 255, 2)
+	testing.expect_value(t, r[SHAPE_GAUGE].w >> 8, 1)
+	// the gauge's value and ghost are clamped to 0..1
+	testing.expect_value(t, transmute(f32)r[SHAPE_GAUGE].y, 1)
+	testing.expect_value(t, transmute(f32)r[SHAPE_WORDS].z, 4)
+	testing.expect_value(t, border_width(s), 3)
+}
+
+@(test)
+test_reset_drops_shapes :: proc(t: ^testing.T) {
+	c: Canvas
+	defer destroy(&c)
+	shape(&c, {{0, 0}, {8, 8}}, {fill = {kind = .SOLID}})
+	reset(&c)
+	testing.expect_value(t, len(shapes(&c)), 0)
+	shape(&c, {{0, 0}, {0, 8}}, {fill = {kind = .SOLID}})
+	vertices, _, _ := mesh(&c)
+	testing.expect_value(t, len(vertices), 0)
+}
+
+@(test)
+test_shape_bleed_grows_the_quad_past_its_rect :: proc(t: ^testing.T) {
+	c: Canvas
+	defer destroy(&c)
+	shape(&c, {{10, 10}, {40, 20}}, {fill = {kind = .SOLID}, bleed = {0, 2, 0, 1}}, scale = 2, columns = {10})
+	vertices, _, _ := mesh(&c)
+	// 2 units (4 window units) above, 1 (2) below; the uv runs past 0..size by as much
+	testing.expect_value(t, vertices[0].pos, [2]f32{10, 6})
+	testing.expect_value(t, vertices[2].pos, [2]f32{50, 32})
+	testing.expect_value(t, vertices[0].uv, [2]f32{0, -2})
+	testing.expect_value(t, vertices[2].uv, [2]f32{20, 11})
+	// the record's size is still the rect's
+	testing.expect_value(t, transmute(f32)shapes(&c)[SHAPE_HEAD].y, 10)
+}
+
+@(test)
+test_shape_packs_its_inner_shadow :: proc(t: ^testing.T) {
+	c: Canvas
+	defer destroy(&c)
+	shape(&c, {{0, 0}, {20, 20}}, {fill = {kind = .SOLID}, shadow = {color = {0, 0, 0, 200}, blur = 5, offset = {2, 3}}})
+	w := shapes(&c)[SHAPE_SHADOW]
+	testing.expect_value(t, w.x >> 24, 200)
+	testing.expect_value(t, transmute(f32)w.y, 5)
+	testing.expect_value(t, transmute(f32)w.w, 3)
+}
+
+@(test)
+test_shape_dividers_cap_at_max_lines :: proc(t: ^testing.T) {
+	c: Canvas
+	defer destroy(&c)
+	columns := make([]f32, MAX_LINES + 20, context.temp_allocator)
+	shape(&c, {{0, 0}, {100, 100}}, {fill = {kind = .SOLID}}, columns = columns, rows = {1, 2})
+	w := shapes(&c)[SHAPE_GAUGE].w
+	// columns take the budget first; no row fits after them
+	testing.expect_value(t, w & 255, MAX_LINES)
+	testing.expect_value(t, w >> 8, 0)
+}

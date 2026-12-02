@@ -48,6 +48,7 @@ paint :: proc(self: ^UI, f: ^font.Font, dpi: f32) {
     st := self.styles[nd.style][self.interaction[i]] if int(nd.style) < len(self.styles) else {}
     tint := tints[i]
     if st.fill.a > 0 do ui.rect(c, r, multiply(st.fill, tint))
+    if st.shape.layers[0].width > 0 || st.shape.fill.kind != .NONE do paint_shape(self, i, r, st, tint)
     if st.skin.image != 0 do ui.skin(c, r, st.skin, tint, self.frame.scale)
     color := multiply(st.color, tint)
     if nd.image != 0 && color.a > 0 do ui.rect(c, r, color, nd.image, nd.image_uv, nd.smooth)
@@ -61,6 +62,22 @@ paint :: proc(self: ^UI, f: ^font.Font, dpi: f32) {
       if line.ellipsis do ui.text(c, f, ELLIPSIS, line.pos + {w, 0}, line.size, color)
     }
   }
+}
+
+// The node's style shape, its gauge at the node's value, its grid's dividers when it asks;
+// a tint other than white multiplies it through a vertex colour.
+@(private = "file")
+paint_shape :: proc(self: ^UI, i: u32, r: Rect, st: Style, tint: [4]u8) {
+  nd := &self.nodes[i]
+  s := st.shape
+  s.gauge.value, s.gauge.ghost = nd.value, max(nd.ghost, nd.value)
+  columns, rows: []f32
+  if st.dividers && int(i) < len(self.dividers) {
+    g := self.dividers[i]
+    columns = self.divider_offsets[g[0]:][:g[1]]
+    rows = self.divider_offsets[g[0] + g[1]:][:g[2]]
+  }
+  ui.shape(&self.canvas, r, s, self.frame.scale, columns, rows, tint)
 }
 
 // The selection under the focused text and the caret, in its color.

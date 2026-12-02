@@ -1,4 +1,4 @@
-// A game HUD on the retained ux, over sample data: bars, hotbar, a skinned minimap, quest tracker, chat, toasts, draggable inventory, quest log and settings windows, and pause and quit dialogs.
+// A game HUD on the retained ux, over sample data: procedural shape panels, gauge bars with a lagging damage ghost (H hurts, a potion heals), hotbar, a skinned minimap, quest tracker, chat, toasts, draggable inventory with a divided stats grid, quest log and settings windows, and pause and quit dialogs.
 package main
 
 import "core:fmt"
@@ -28,6 +28,8 @@ BAG_SIZE :: 24
 HOTBAR :: 8
 TOASTS :: 5
 TOAST_SECONDS :: 4
+MAX_HEALTH :: 300
+GHOST_DRAIN :: 0.3
 KNIGHT_PROPS :: [?]string{"1H_Sword_Offhand", "2H_Sword", "Badge_Shield", "Rectangle_Shield", "Spike_Shield"}
 
 Item :: enum u8 {
@@ -95,6 +97,8 @@ QUESTS := [?]Quest {
   {"Hoarder", "Every adventure needs funding. Save up a respectable sum.", "Gold 35 / 300"},
 }
 
+STATS := [?][3]string{{"Strength", "14", "+2"}, {"Agility", "11", "+0"}, {"Wisdom", "9", "+1"}, {"Vitality", "13", "+3"}}
+
 MAP_MARKERS := [?][2]f32{{0.2, 0.3}, {0.75, 0.2}, {0.8, 0.7}, {0.3, 0.8}, {0.55, 0.4}}
 
 Window :: enum u8 {
@@ -117,7 +121,7 @@ MENU_BUTTONS := [Window]struct {
 Styles :: struct {
   text, dim, gold, small:                    ux.StyleHandle,
   panel, button, slot, icon, badge:          ux.StyleHandle,
-  bar, hp, mp, xp, map_, enemy, player:      ux.StyleHandle,
+  hp, mp, xp, map_, enemy, player, stats:    ux.StyleHandle,
   tooltip, dim_screen, toast, row, row_text: ux.StyleHandle,
 }
 
@@ -154,6 +158,7 @@ App :: struct {
   tiles:       []render.SpriteFrame,
   s:           Styles,
   hero_name:   ux.NodeHandle,
+  health_bar:  Bar,
   map_frame:   ux.NodeHandle,
   tracker:     ux.NodeHandle,
   chat:        ux.NodeHandle,
@@ -185,6 +190,7 @@ App :: struct {
   quest:       int,
   dragging:    int,
   quitting:    bool,
+  health:      f32,
 }
 
 main :: proc() {
@@ -234,6 +240,7 @@ sample_data :: proc(app: ^App) {
   app.actions = {Skill.SPIKES, Skill.THORNS, Skill.FROST, Skill.RALLY, Item.POTION, Item.MUSHROOM, nil, nil}
   app.tracked[0], app.tracked[1] = true, true
   app.dragging = -1
+  app.health = 240
 }
 
 shutdown :: proc(app: ^App) {
@@ -271,7 +278,17 @@ create_styles :: proc(app: ^App) {
   s.dim = ux.style_create(gui, {color = rgba(160, 166, 184)})
   s.gold = ux.style_create(gui, {color = GOLD})
   s.small = ux.style_create(gui, {color = rgba(210, 214, 228)})
-  s.panel = ux.style_create(gui, {fill = rgba(16, 18, 26, 215), border = 1, border_color = EDGE})
+  s.panel = ux.style_create(
+    gui,
+    {
+      shape = {
+        layers = {0 = {width = 1, paint = {kind = .SOLID, a = rgba(0, 0, 0)}}, 1 = {width = 1, paint = {kind = .SOLID, a = EDGE, bevel = 0.6}}},
+        fill = {kind = .GRADIENT, a = rgba(28, 30, 42, 225), b = rgba(12, 14, 20, 225)},
+        radius = 4,
+        shadow = {color = rgba(0, 0, 0, 150), blur = 5, offset = {0, 1}},
+      },
+    },
+  )
   button := ux.Style{fill = rgba(48, 54, 74), border = 1, border_color = rgba(88, 96, 124), color = WHITE}
   hover := button
   hover.fill, hover.border_color = rgba(66, 74, 100), GOLD
@@ -288,14 +305,28 @@ create_styles :: proc(app: ^App) {
   s.slot = ux.style_create(gui, slot, slot_hover, slot_hover, slot_active)
   s.icon = ux.style_create(gui, {color = WHITE}, nil, nil, ux.Style{color = rgba(255, 255, 255, 70)})
   s.badge = ux.style_create(gui, {skin = tile_skin(app, BOX_TILE, 1, 6, 2)})
-  s.bar = ux.style_create(gui, {fill = rgba(8, 8, 12, 200), border = 1, border_color = rgba(0, 0, 0, 255), color = WHITE})
-  s.hp = ux.style_create(gui, {fill = rgba(196, 48, 52)})
-  s.mp = ux.style_create(gui, {fill = rgba(52, 108, 220)})
-  s.xp = ux.style_create(gui, {fill = rgba(160, 120, 236)})
+  s.hp = ux.style_create(gui, gauge_look(rgba(196, 48, 52), rgba(250, 210, 120)))
+  s.mp = ux.style_create(gui, gauge_look(rgba(52, 108, 220), rgba(150, 190, 255)))
+  s.xp = ux.style_create(gui, gauge_look(rgba(160, 120, 236), rgba(220, 200, 255)))
   s.map_ = ux.style_create(gui, {fill = rgba(28, 52, 40, 225), skin = tile_skin(app, BUSH_TILE, 3, TILE, 1, {.REPEAT, .REPEAT})})
   s.enemy = ux.style_create(gui, {fill = rgba(230, 70, 60)})
   s.player = ux.style_create(gui, {fill = rgba(250, 230, 120)})
-  s.tooltip = ux.style_create(gui, {fill = rgba(10, 10, 16), border = 1, border_color = rgba(130, 108, 66)})
+  s.tooltip = ux.style_create(
+    gui,
+    {shape = {layers = {0 = {width = 2, paint = {kind = .SOLID, a = rgba(190, 154, 84)}}}, fill = {kind = .SOLID, a = rgba(10, 10, 16, 245)}, hide = ui.FRAME_CORNERS, corner = 8}},
+  )
+  s.stats = ux.style_create(
+    gui,
+    {
+      shape = {
+        layers = {0 = {width = 1, paint = {kind = .SOLID, a = EDGE}}},
+        fill = {kind = .SOLID, a = rgba(10, 12, 18)},
+        emboss = 2,
+        shadow = {color = rgba(0, 0, 0, 140), blur = 4, offset = {0, 2}},
+      },
+      dividers = true,
+    },
+  )
   s.dim_screen = ux.style_create(gui, {fill = rgba(0, 0, 0, 150)})
   s.toast = ux.style_create(gui, {fill = rgba(10, 10, 16, 190), color = WHITE})
   row := ux.Style{color = WHITE}
@@ -309,6 +340,31 @@ create_styles :: proc(app: ^App) {
   t.title = ux.style_create(gui, {fill = rgba(38, 34, 30)}, ux.Style{fill = rgba(48, 42, 34)})
   t.close = ux.style_create(gui, {color = rgba(200, 190, 170)}, ux.Style{fill = rgba(170, 50, 45), color = WHITE})
   t.panel = ux.style_create(gui, {fill = rgba(10, 12, 18), border = 1, border_color = EDGE})
+}
+
+shade :: proc(c: [4]u8, k: f32) -> [4]u8 {
+  return {u8(clamp(f32(c.r) * k, 0, 255)), u8(clamp(f32(c.g) * k, 0, 255)), u8(clamp(f32(c.b) * k, 0, 255)), c.a}
+}
+
+gauge_look :: proc(color, ghost: [4]u8) -> ux.Style {
+  glass := ui.Paint {
+    kind  = .GRADIENT,
+    axis  = .VERTICAL,
+    a     = shade(color, 1.4),
+    b     = shade(color, 1.1),
+    c     = shade(color, 0.8),
+    d     = shade(color, 0.6),
+    split = 0.5,
+  }
+  return {
+    shape = {
+      layers = {0 = {width = 1, paint = {kind = .SOLID, a = rgba(0, 0, 0)}}, 1 = {width = 1, paint = {kind = .SOLID, a = rgba(96, 90, 76), bevel = 0.5}}},
+      fill = {kind = .SOLID, a = rgba(8, 8, 12, 220)},
+      gauge = {paint = glass, ghost_paint = {kind = .SOLID, a = ghost}},
+      radius = 3,
+      shadow = {color = rgba(0, 0, 0, 170), blur = 4, offset = {0, 1}},
+    },
+  }
 }
 
 add :: proc(app: ^App, parent: ux.NodeHandle, n: ux.Node) -> ux.NodeHandle {
@@ -326,11 +382,10 @@ slot :: proc(app: ^App, parent: ux.NodeHandle, size: f32, key := "") -> Slot {
   return s
 }
 
-bar :: proc(app: ^App, parent: ux.NodeHandle, width, height: f32, fill: ux.StyleHandle, font_size: f32 = 13) -> Bar {
-  back := add(app, parent, {size = ux.fixed(width, height), style = app.s.bar})
+bar :: proc(app: ^App, parent: ux.NodeHandle, width, height: f32, look: ux.StyleHandle, font_size: f32 = 13) -> Bar {
   b: Bar
-  b.fill = add(app, back, {size = {ux.percent(1), ux.percent(1)}, style = fill})
-  if font_size > 0 do b.label = add(app, back, {font_size = font_size, style = app.s.text, position = .ABSOLUTE, anchor = {0.5, 0.5}})
+  b.fill = add(app, parent, {size = ux.fixed(width, height), style = look})
+  if font_size > 0 do b.label = add(app, b.fill, {font_size = font_size, style = app.s.text, position = .ABSOLUTE, anchor = {0.5, 0.5}})
   return b
 }
 
@@ -345,7 +400,7 @@ build_hud :: proc(app: ^App) {
   ux.label(gui, badge, "7", 24, s.gold)
   column := add(app, frame, {direction = .COLUMN, gap = 5})
   app.hero_name = ux.label(gui, column, "Sir Aldric", 17, s.gold)
-  set_bar(app, bar(app, column, 250, 18, s.hp), 240, 300)
+  app.health_bar = bar(app, column, 250, 18, s.hp)
   set_bar(app, bar(app, column, 250, 14, s.mp, 11), 90, 130)
   set_bar(app, bar(app, column, 250, 6, s.xp, 0), 140, 200)
 
@@ -403,6 +458,12 @@ build_windows :: proc(app: ^App) {
   footer := add(app, body, {size = {ux.grow(), {}}, gap = 8, align = {.START, .CENTER}})
   add(app, footer, {size = ux.fixed(20, 20), style = s.icon, image = u32(app.sheet), image_uv = app.tiles[COIN_TILE].uv})
   ux.label(gui, footer, "35 gold", 16, s.gold)
+  stats := add(app, body, {size = {ux.grow(), {}}, columns = 3, gap = 12, padding = {12, 8, 12, 8}, style = s.stats})
+  for row in STATS {
+    ux.label(gui, stats, row[0], 14, s.small)
+    ux.label(gui, stats, row[1], 14, s.text)
+    ux.label(gui, stats, row[2], 14, s.gold)
+  }
   add(app, body, {text = "Drag to move, drop on the hotbar to bind, right click to use.", font_size = 13, style = s.dim, size = {ux.grow(), {}}, wrap = true})
 
   body = window(app, .QUESTS, "Quest Log", 560, {120, 120})
@@ -532,6 +593,7 @@ handle_keys :: proc(app: ^App) {
   if is_open(app, .PAUSE) do return
   for w in Window do if w != .PAUSE && input.key_pressed(s, MENU_BUTTONS[w].key) do open_window(app, w, !is_open(app, w))
   if input.key_pressed(s, .ENTER) do ux.focus(&app.gui, app.chat)
+  if input.key_pressed(s, .H) do app.health = max(app.health - 60, 0) if app.health > 0 else MAX_HEALTH
   if input.key_pressed(s, .M) {
     check := ux.node(&app.gui, app.map_check)
     check.active = !check.active
@@ -554,6 +616,7 @@ use_item :: proc(app: ^App, item: Item) -> bool {
   if !ITEMS[item].consumable do return false
   for &stack in app.bag do if stack.item == item {
     toast(app, fmt.tprintf("Used %s", ITEMS[item].name))
+    if item == .POTION do app.health = min(app.health + 120, MAX_HEALTH)
     stack.count -= 1
     if stack.count == 0 do stack = {}
     return true
@@ -583,12 +646,15 @@ set_icon :: proc(app: ^App, s: Slot, tile: u32, shown: bool) {
 }
 
 set_bar :: proc(app: ^App, b: Bar, value, total: f32) {
-  ux.node(&app.gui, b.fill).size.x = {.PERCENT, clamp(value / max(total, 1), 0, 1)}
+  ux.node(&app.gui, b.fill).value = clamp(value / max(total, 1), 0, 1)
   if b.label != {} do ux.set_text(&app.gui, b.label, fmt.tprintf("%.0f / %.0f", value, total))
 }
 
 refresh :: proc(app: ^App, dt: f32) {
   gui := &app.gui
+  set_bar(app, app.health_bar, app.health, MAX_HEALTH)
+  health := ux.node(gui, app.health_bar.fill)
+  health.ghost = max(health.ghost - GHOST_DRAIN * dt, health.value)
   ux.node(gui, app.map_frame).hidden = !ux.node(gui, app.map_check).active
 
   b := strings.builder_make(context.temp_allocator)

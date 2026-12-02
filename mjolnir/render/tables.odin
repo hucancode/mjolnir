@@ -26,6 +26,7 @@ TABLE_STRIDES := [Table]int {
   .EMITTER_PLACEMENTS     = size_of(EmitterPlacement),
   .FORCE_FIELD_PLACEMENTS = size_of(ForceFieldPlacement),
   .SPRITE_FRAMES          = size_of(SpriteFrame),
+  .OVERLAY_SHAPES         = size_of([4]u32),
 }
 
 // The most entries a table may grow to, where something packs its indices into fewer bits:
@@ -49,6 +50,7 @@ TABLE_CEILINGS := [Table]int {
   .EMITTER_PLACEMENTS     = max(int),
   .FORCE_FIELD_PLACEMENTS = max(int),
   .SPRITE_FRAMES          = max(int),
+  .OVERLAY_SHAPES         = max(int),
 }
 
 // The frame in flight frame records next: it picks this frame's copy of per-frame resources.
