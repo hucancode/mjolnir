@@ -50,6 +50,7 @@ paint :: proc(self: ^UI, fonts: []^font.Font, dpi: f32) {
     if st.fill.a > 0 do ui.rect(c, r, multiply(st.fill, tint))
     if st.shape.layers[0].width > 0 || st.shape.fill.kind != .NONE do paint_shape(self, i, r, st, tint)
     if st.skin.image != 0 do ui.skin(c, r, st.skin, tint, self.frame.scale)
+    if st.column_skin.image != 0 || st.row_skin.image != 0 do paint_divider_skins(self, i, r, st, tint)
     color := multiply(st.color, tint)
     if nd.image != 0 && color.a > 0 do ui.rect(c, r, color, nd.image, nd.image_uv, nd.smooth)
     if st.border > 0 && st.border_color.a > 0 do ui.border(c, r, st.border * self.frame.scale, multiply(st.border_color, tint))
@@ -74,12 +75,33 @@ paint_shape :: proc(self: ^UI, i: u32, r: Rect, st: Style, tint: [4]u8) {
   s := st.shape
   s.gauge.value, s.gauge.ghost = nd.value, max(nd.ghost, nd.value)
   columns, rows: []f32
-  if st.dividers && int(i) < len(self.dividers) {
-    g := self.dividers[i]
-    columns = self.divider_offsets[g[0]:][:g[1]]
-    rows = self.divider_offsets[g[0] + g[1]:][:g[2]]
-  }
+  if st.dividers do columns, rows = divider_centres(self, i)
   ui.shape(&self.canvas, r, s, self.frame.scale, columns, rows, tint)
+}
+
+// A grid node's column and row divider centres, in reference units from its top-left; none for
+// another node.
+@(private = "file")
+divider_centres :: proc(self: ^UI, i: u32) -> (columns, rows: []f32) {
+  if int(i) >= len(self.dividers) do return
+  g := self.dividers[i]
+  return self.divider_offsets[g[0]:][:g[1]], self.divider_offsets[g[0] + g[1]:][:g[2]]
+}
+
+// The style's divider skins over a grid node's dividers (Style.column_skin, row_skin).
+@(private = "file")
+paint_divider_skins :: proc(self: ^UI, i: u32, r: Rect, st: Style, tint: [4]u8) {
+  k := self.frame.scale
+  b := st.shape.bleed * k // left, top, right, bottom
+  columns, rows := divider_centres(self, i)
+  if s := st.column_skin; s.image != 0 {
+    w := s.size.x * (s.scale if s.scale > 0 else 1) * k
+    for x in columns do ui.skin(&self.canvas, {{r.pos.x + x * k - w / 2, r.pos.y - b[1]}, {w, r.size.y + b[1] + b[3]}}, s, tint, k)
+  }
+  if s := st.row_skin; s.image != 0 {
+    h := s.size.y * (s.scale if s.scale > 0 else 1) * k
+    for y in rows do ui.skin(&self.canvas, {{r.pos.x - b[0], r.pos.y + y * k - h / 2}, {r.size.x + b[0] + b[2], h}}, s, tint, k)
+  }
 }
 
 // The selection under the focused text and the caret, in its color.

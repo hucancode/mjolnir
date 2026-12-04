@@ -130,6 +130,8 @@ Node :: struct {
   // Behaviour, handled by update_input.
   // a click flips `active` (a check box, a toggle button)
   toggle:      bool,
+  // a click makes it `active` and its exclusive siblings not (a tab, a radio option; select)
+  exclusive:   bool,
   // a press inside raises it (raise), as a window comes to the front
   front:       bool,
   // dragging this node moves that one (move): a title bar its window, a slider knob itself
@@ -157,6 +159,12 @@ Style :: struct {
   // a grid node's shape draws dividers between its columns and rows, in the middle of its gap
   dividers:     bool,
   skin:         ui.Skin, // image 0 is none
+  // a grid node's dividers in a texture, over the shape and skin (with or without `dividers`): each
+  // column divider gets `column_skin`, as wide as its texels (times Skin.scale), centred on the
+  // divider and stretched down the node's height; each row divider `row_skin`, as high, across its
+  // width. Both run on into Shape.bleed; their end cuts (Skin.border) lie over the frame
+  column_skin:  ui.Skin,
+  row_skin:     ui.Skin,
   border:       f32, // width in reference units
   border_color: [4]u8,
   color:        [4]u8, // text color, image tint
@@ -497,6 +505,42 @@ place :: proc(self: ^UI, handle: NodeHandle, at: [2]f32) {
   window := self.frame.size * self.frame.scale
   p := [2]f32{max(min(at.x, window.x - size.x), 0), max(min(at.y, window.y - size.y), 0)}
   n.anchor, n.offset = {}, p / self.frame.scale
+}
+
+// Side is a side of a rect.
+Side :: enum u8 {
+  TOP,
+  RIGHT,
+  BOTTOM,
+  LEFT,
+}
+
+// place_near puts a root beside the window rect `target` (a hovered node's rect): `gap` reference
+// units off its `side`, centred along it; on the opposite side when the window has no room there,
+// then pulled back inside the window (place), as of the last update. A tooltip over its slot, a
+// popup under its button.
+place_near :: proc(self: ^UI, handle: NodeHandle, target: Rect, side := Side.TOP, gap: f32 = 8) {
+  if _, ok := node(self, handle); !ok || self.frame.scale <= 0 do return
+  size := rect(self, handle).size
+  window := self.frame.size * self.frame.scale
+  g := gap * self.frame.scale
+  lo, hi := target.pos, target.pos + target.size
+  at := lo + (target.size - size) / 2
+  switch side {
+  case .TOP, .BOTTOM:
+    above, below := lo.y - g - size.y, hi.y + g
+    fits_above, fits_below := above >= 0, below + size.y <= window.y
+    at.y = above if side == .TOP else below
+    if side == .TOP && !fits_above && fits_below do at.y = below
+    if side == .BOTTOM && !fits_below && fits_above do at.y = above
+  case .LEFT, .RIGHT:
+    left, right := lo.x - g - size.x, hi.x + g
+    fits_left, fits_right := left >= 0, right + size.x <= window.x
+    at.x = left if side == .LEFT else right
+    if side == .LEFT && !fits_left && fits_right do at.x = right
+    if side == .RIGHT && !fits_right && fits_left do at.x = left
+  }
+  place(self, handle, at)
 }
 
 // within reports whether `handle` is `h` or one of its ancestors; false for none.

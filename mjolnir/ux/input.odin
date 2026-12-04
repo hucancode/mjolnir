@@ -1,5 +1,6 @@
 package ux
 
+import "../containers"
 import "../input"
 import "../ui"
 import "core:strings"
@@ -34,8 +35,8 @@ nearest :: proc(self: ^UI, h: NodeHandle, which: proc(n: ^Node) -> bool) -> Node
 // update_input runs one input tick against the last layout. The picked node is hovered; a press
 // makes it pressed (until every button releases), focuses its nearest focusable or editable node
 // (or clears focus over nothing), raises its `front` ancestors and starts its nearest `drags`;
-// releasing over the pressed node clicks it; a left click flips its nearest `toggle` node and
-// hides the `hides` target. While held, a drag moves its target by mouse_delta. The wheel scrolls the
+// releasing over the pressed node clicks it; a left click flips its nearest `toggle` node, selects
+// its nearest `exclusive` node (select) and hides the `hides` target. While held, a drag moves its target by mouse_delta. The wheel scrolls the
 // nearest clipping node under the cursor that overflows. A focused editable node takes the typed
 // text and Backspace, Delete, Left, Right, Home, End (Shift selects), Ctrl or Cmd with A, C, X
 // and V (pasting `clipboard`; copied returns what to put on the clipboard), Enter (submitted) and
@@ -109,10 +110,27 @@ release :: proc(self: ^UI, b: input.MouseButton) {
     n.active = !n.active
     self.changed = t
   }
+  if t := nearest(self, self.clicked, proc(n: ^Node) -> bool {return n.exclusive}); t != {} {
+    if n := node(self, t); !n.active do select(self, t)
+  }
   h := nearest(self, self.clicked, proc(n: ^Node) -> bool {return n.hides != {}})
   if n, ok := node(self, h); ok {
     if target, live := node(self, n.hides); live do target.hidden = true
   }
+}
+
+// select makes an `exclusive` node active and its exclusive siblings (of the same parent) not, as
+// a click on it does: the tab shown, the option picked. It reports changed when it was not active.
+select :: proc(self: ^UI, handle: NodeHandle) {
+  n, ok := node(self, handle)
+  if !ok do return
+  if !n.active do self.changed = handle
+  c: u32
+  for i in containers.slots_next(&self.slots, &c) {
+    s := &self.nodes[i]
+    if s.exclusive && s.parent == n.parent do s.active = false
+  }
+  n.active = true
 }
 
 // Scrolls the nearest clipping node under the cursor that has room to, three lines a notch.

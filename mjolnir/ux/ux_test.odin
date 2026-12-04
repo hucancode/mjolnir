@@ -1019,3 +1019,78 @@ test_password_box_masks_and_keeps_its_text_private :: proc(t: ^testing.T) {
 	type(&f, {held = {.LEFT_CONTROL}, keys = {.C}})
 	testing.expect_value(t, copied(&f.ui), "")
 }
+
+@(test)
+test_exclusive_click_selects_one_sibling :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	row := node_create(&f.ui, {gap = 4})
+	a := node_create(&f.ui, {parent = row, size = fixed(40, 20), interactive = true, exclusive = true, active = true})
+	b := node_create(&f.ui, {parent = row, size = fixed(40, 20), interactive = true, exclusive = true})
+	// another group: not touched
+	other := node_create(&f.ui, {size = fixed(40, 20), offset = {0, 100}, exclusive = true, active = true})
+	update(&f.ui, VIEWPORT, {&f.font})
+	click_at(&f, rect(&f.ui, b).pos + 4)
+	testing.expect(t, node(&f.ui, b).active && !node(&f.ui, a).active, "the clicked one is the selected one")
+	testing.expect(t, changed(&f.ui, b), "changed the tick it is selected")
+	testing.expect(t, node(&f.ui, other).active, "siblings only")
+	click_at(&f, rect(&f.ui, b).pos + 4)
+	testing.expect(t, node(&f.ui, b).active, "a second click keeps it")
+	testing.expect(t, !changed(&f.ui, b), "and changes nothing")
+	select(&f.ui, a)
+	testing.expect(t, node(&f.ui, a).active && !node(&f.ui, b).active, "select does what a click does")
+}
+
+@(test)
+test_place_near_flips_and_clamps :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	tip := node_create(&f.ui, {size = fixed(100, 40)})
+	update(&f.ui, VIEWPORT, {&f.font})
+	// room above: centred over the target, gap off its top
+	place_near(&f.ui, tip, {{200, 300}, {40, 40}})
+	update(&f.ui, VIEWPORT, {&f.font})
+	testing.expect_value(t, rect(&f.ui, tip).pos, [2]f32{170, 300 - 8 - 40})
+	// no room above: under it
+	place_near(&f.ui, tip, {{200, 10}, {40, 20}})
+	update(&f.ui, VIEWPORT, {&f.font})
+	testing.expect_value(t, rect(&f.ui, tip).pos, [2]f32{170, 38})
+	// to the left, no room there: right of it; pulled inside the window down the side
+	place_near(&f.ui, tip, {{20, 590}, {10, 10}}, .LEFT, 4)
+	update(&f.ui, VIEWPORT, {&f.font})
+	testing.expect_value(t, rect(&f.ui, tip).pos, [2]f32{34, 560})
+	// pulled inside along its side
+	place_near(&f.ui, tip, {{780, 300}, {20, 20}}, .TOP)
+	update(&f.ui, VIEWPORT, {&f.font})
+	testing.expect_value(t, rect(&f.ui, tip).pos, [2]f32{700, 252})
+}
+
+@(test)
+test_divider_skins_lie_over_the_dividers :: proc(t: ^testing.T) {
+	f: Fixture
+	setup(&f)
+	defer teardown(&f)
+	// one-texel-cut skins 4 texels thick, without a shape's flat dividers, running 2 into the bleed
+	column := ui.Skin{image = 7, size = {4, 16}}
+	row := ui.Skin{image = 8, size = {16, 4}}
+	look := Style{shape = {bleed = {0, 2, 0, 2}}, column_skin = column, row_skin = row}
+	g := node_create(&f.ui, {columns = 2, gap = 4, style = style_create(&f.ui, look)})
+	for _ in 0 ..< 4 do node_create(&f.ui, {parent = g, size = fixed(10, 10)})
+	update(&f.ui, VIEWPORT, {&f.font})
+	vertices, _, batches := ui.mesh(canvas(&f.ui))
+	testing.expect_value(t, len(batches), 2)
+	testing.expect_value(t, batches[0].texture, 7)
+	testing.expect_value(t, batches[1].texture, 8)
+	// the column divider: centred at 12, 4 wide, down the 24 high grid and 2 past each end
+	down := vertices[batches[0].first_vertex:]
+	testing.expect_value(t, down[0].pos, [2]f32{10, -2})
+	testing.expect_value(t, down[batches[0].vertex_count - 2].pos, [2]f32{14, 26})
+	// the row divider: centred at 12, 4 high, across the 24 wide grid
+	across := vertices[batches[1].first_vertex:]
+	testing.expect_value(t, across[0].pos, [2]f32{0, 10})
+	testing.expect_value(t, across[batches[1].vertex_count - 2].pos, [2]f32{24, 14})
+	// no shape drawn: it has no layer or fill
+	testing.expect_value(t, len(ui.shapes(&f.ui.canvas)), 0)
+}
