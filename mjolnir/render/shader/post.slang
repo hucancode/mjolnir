@@ -141,4 +141,12 @@ float4 post_input_level(float2 uv)
 #endif
 }
 
-
+// post_second at lod 0: for loops and branches, where implicit derivatives are not allowed.
+float4 post_second_level(float2 uv)
+{
+#if BACKEND_WGPU
+    return second_texture.SampleLevel(linear_clamp, uv, 0.0);
+#else
+    return textures[NonUniformResourceIndex(post_push.second_image_index)].SampleLevel(samplers[SAMPLER_LINEAR_CLAMP], uv, 0.0);
+#endif
+}

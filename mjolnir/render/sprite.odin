@@ -99,3 +99,21 @@ sprite_clip_frame :: proc(clip: SpriteClip, time: f32) -> (frame: u32, done: boo
   if clip.once do return clip.first + min(step, clip.count - 1), step >= clip.count
   return clip.first + step % clip.count, false
 }
+
+// SpriteEffect is what a .SPRITE material reads of Material.params (make_sprite_effect). Zero
+// is no effect.
+//   fill:      replaces the sprite's color by rgb, alpha of the way: 1 is a flat silhouette (a hit
+//              flash); the sprite's own alpha stays
+//   highlight: the color HighlightEffect draws around it; alpha 0 leaves it out
+SpriteEffect :: struct {
+  fill:      [4]f32,
+  highlight: [4]f32,
+  _:         [2][4]f32,
+}
+#assert(size_of(SpriteEffect) == size_of([4][4]f32))
+
+// make_sprite_effect returns the Material.params that give a sprite material `fill` and
+// `highlight`.
+make_sprite_effect :: proc(fill: [4]f32 = {}, highlight: [4]f32 = {}) -> [4][4]f32 {
+  return transmute([4][4]f32)SpriteEffect{fill = fill, highlight = highlight}
+}

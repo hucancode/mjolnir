@@ -28,6 +28,7 @@ PassKind :: enum u8 {
   AMBIENT_OCCLUSION,
   LIGHTING,
   FORWARD,
+  HIGHLIGHT,
   EFFECT,
   POST_SHADER,
   PRESENT,
@@ -175,7 +176,12 @@ camera_declare :: proc(self: ^Renderer, c: u32, present: bool) {
     gpu_draws_use(self, &uses)
     declare(self, "forward", .RASTER, .FORWARD, c, ..uses[:])
   }
-  post_declare(self, c, lit, final, normal)
+  mask := NO_USE
+  if _, on := camera_has(self, c, HighlightEffect); on {
+    mask = transient_use(self, camera_image_desc(.HIGHLIGHT, targets.extent), .COLOR)
+    declare(self, "highlight", .RASTER, .HIGHLIGHT, c, mask, texture_use(targets.depth, .DEPTH_READ), list, as(list, .READ), skinned)
+  }
+  post_declare(self, c, lit, final, normal, mask)
   if present do declare(self, "present", .RASTER, .PRESENT, c, as(final, .READ), texture_use(BACKBUFFER, .COLOR))
 }
 
@@ -210,6 +216,8 @@ pass_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, pass: GraphPa
     lighting_record(self, cmd, f, pass)
   case .FORWARD:
     material_record(self, cmd, f, pass, .FORWARD)
+  case .HIGHLIGHT:
+    highlight_record(self, cmd, f, pass)
   case .EFFECT:
     effect_record(self, cmd, f, pass)
   case .POST_SHADER:

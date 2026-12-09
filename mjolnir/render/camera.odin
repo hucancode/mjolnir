@@ -76,8 +76,8 @@ DEFAULT_AMBIENT_OCCLUSION :: AmbientOcclusion {
 
 // CameraEffect is one of a camera's techniques with its settings (camera_effect). The effects
 // run over the camera's image in this order, after the lighting: outline, fog, depth of field,
-// bloom, FXAA, blur, cross-hatch, grayscale, tone map, then your post shaders. Without a tone map
-// the image stays HDR.
+// bloom, FXAA, blur, cross-hatch, grayscale, tone map, highlight, then your post shaders. Without
+// a tone map the image stays HDR.
 CameraEffect :: union {
   AmbientOcclusion,
   OutlineEffect,
@@ -89,6 +89,7 @@ CameraEffect :: union {
   CrossHatchEffect,
   GrayscaleEffect,
   ToneMapEffect,
+  HighlightEffect,
 }
 
 @(private)

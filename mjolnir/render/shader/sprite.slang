@@ -4,6 +4,8 @@
 // turned sprite's quad lies in the node's XY plane instead, through its whole transform.
 // Opaque pixels write depth, so depth orders overlapping sprites; semi-transparent pixels are
 // blended in a second draw over them, depth-tested without writing, in no particular order.
+// The material's params are a SpriteEffect (sprite.odin): fill recolors the sprite, and highlight
+// is what the highlight pass draws where the sprite shows (HighlightEffect outlines it).
 #include "common.slang"
 
 SCENE_BUFFER(Node, nodes, 1, 1)
@@ -11,7 +13,10 @@ SCENE_BUFFER(SpriteFrame, sprite_frames, 21, 2)
 SCENE_BUFFER(Material, materials, 3, 3)
 #include "sprite_frame.slang"
 
-struct MeshPush { uint camera_index; uint sun_light; uint sun_node; uint sprite_blend; }
+static const uint DRAW_COLOR = 0;
+static const uint DRAW_BLENDED = 1;
+static const uint DRAW_HIGHLIGHT = 2;
+struct MeshPush { uint camera_index; uint sun_light; uint sun_node; uint draw; }
 PUSH_BLOCK(MeshPush, mesh_push)
 
 // SPRITE_INDEXED (sprite_indexed.slang defines it): the albedo texture holds palette indices (R8) and the
@@ -41,6 +46,8 @@ struct VertexOut {
     [vk::location(0)] float3 position : POSITION;
     [vk::location(1)] float4 color : COLOR0;
     [vk::location(2)] float2 uv : TEXCOORD0;
+    [vk::location(5)] nointerpolation float4 fill : FILL;
+    [vk::location(6)] nointerpolation float4 highlight : HIGHLIGHT;
 #if !BACKEND_WGPU
     [vk::location(3)] nointerpolation uint texture_index : TEXTURE_INDEX;
 #ifdef SPRITE_INDEXED
@@ -84,6 +91,8 @@ VertexOut vs_main(VertexIn v)
     o.uv = lerp(top, bottom, v.uv.y);
     o.color = v.color * sprite.base_color_factor;
     o.position = vertex_pos;
+    o.fill = sprite.params[0];
+    o.highlight = sprite.params[1];
 #if !BACKEND_WGPU
     o.texture_index = sprite.albedo_index;
 #ifdef SPRITE_INDEXED
@@ -91,6 +100,9 @@ VertexOut vs_main(VertexIn v)
 #endif
 #endif
     o.clip = clip_output(mul(mul(camera.projection, camera.view), float4(vertex_pos, 1.0)));
+    if (mesh_push.draw == DRAW_HIGHLIGHT && sprite.params[1].a <= 0.0) {
+        o.clip = CLIP_DISCARD;
+    }
     return o;
 }
 
@@ -110,10 +122,17 @@ float4 fs_main(VertexOut v) : SV_Target0
 #else
     float4 color = textures[NonUniformResourceIndex(v.texture_index)].Sample(samplers[SAMPLER_NEAREST_CLAMP], v.uv) * v.color;
 #endif
+    if (mesh_push.draw == DRAW_HIGHLIGHT) {
+        if (color.a < 0.5) {
+            discard;
+        }
+        return float4(v.highlight.rgb, 1.0);
+    }
     // the first draw keeps the opaque pixels (they write depth), the second blends the rest
     bool opaque = color.a >= 0.999;
-    if (opaque == (mesh_push.sprite_blend != 0) || color.a <= 0.0) {
+    if (opaque == (mesh_push.draw == DRAW_BLENDED) || color.a <= 0.0) {
         discard;
     }
+    color.rgb = lerp(color.rgb, v.fill.rgb, v.fill.a);
     return color;
 }

@@ -13,6 +13,11 @@ import "../containers"
 // near them) and see only the sun: the brightest visible directional light (scene_sun() in
 // material.slang). There is room for MAX_MATERIAL_SHADERS at once.
 //
+// With `highlight` its materials also take part in HighlightEffect: the shader is drawn once more
+// into the camera's highlight mask, with mesh_push.draw == DRAW_HIGHLIGHT (mesh.slang), where its
+// fs_main returns the color to outline in (alpha 1) on the pixels that show, and its vs_main
+// returns CLIP_DISCARD for a material that has none.
+//
 // Write the shader in Slang against shader/material.slang, which declares the scene buffers, the
 // mesh vertex stage's outputs and the material's textures; load the compiled result with
 // #load("name." + SHADER_EXT). It reads the material's params (Material.params), render's time
@@ -23,6 +28,7 @@ material_shader_create :: proc(
   blend: BlendMode = .ALPHA,
   cull: CullMode = .BACK,
   depth_write := true,
+  highlight := false,
 ) -> (
   type: MaterialType,
   ok: bool,
@@ -36,6 +42,15 @@ material_shader_create :: proc(
   }
   type = shader_type(slot)
   self.material_pipelines[.FORWARD][type] = pipeline
+  if highlight {
+    self.material_pipelines[.HIGHLIGHT][type], created = material_pipeline_create(self, .HIGHLIGHT, {source = source, cull = cull})
+    if !created {
+      dev.pipeline_retire(&self.gpu, pipeline)
+      self.material_pipelines[.FORWARD][type] = 0
+      containers.slots_free(&self.slots[.MATERIAL_SHADERS], slot)
+      return {}, false
+    }
+  }
   return type, true
 }
 
@@ -45,8 +60,10 @@ material_shader_destroy :: proc(self: ^Renderer, type: MaterialType) {
   lock(self)
   if type < MaterialType(len(MaterialType)) || type >= MaterialType(DRAW_LISTS) do return
   if !containers.slots_free(&self.slots[.MATERIAL_SHADERS], u32(type) - len(MaterialType) + 1) do return
-  dev.pipeline_retire(&self.gpu, self.material_pipelines[.FORWARD][type])
-  self.material_pipelines[.FORWARD][type] = 0
+  for pass in ([2]MaterialPass{.FORWARD, .HIGHLIGHT}) {
+    dev.pipeline_retire(&self.gpu, self.material_pipelines[pass][type])
+    self.material_pipelines[pass][type] = 0
+  }
 }
 
 // The material type of material shader slot `slot` (from 1).

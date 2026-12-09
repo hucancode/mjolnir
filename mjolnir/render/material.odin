@@ -36,8 +36,8 @@ Material :: struct {
   // the whole albedo texture
   sprite_frames:              SpriteFramesHandle,
   _:                          [3]u32,
-  // your shader's own values (material_shader_create), read as m.params[i]; the built-in types
-  // ignore them
+  // your shader's own values (material_shader_create), read as m.params[i]; the sprite types read
+  // a SpriteEffect, the other built-in types ignore them
   params:                     [4][4]f32,
 }
 #assert(size_of(Material) == 128)

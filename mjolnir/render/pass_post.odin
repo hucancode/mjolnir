@@ -75,12 +75,14 @@ POST_STEPS := [CAMERA_EFFECTS]struct {
   7 = {true, .POST_CROSS_HATCH, false},
   8 = {true, .POST_GRAYSCALE, false},
   9 = {true, .POST_TONE_MAP, false},
+  10 = {true, .POST_HIGHLIGHT, false},
 }
 #assert(intrinsics.type_variant_index_of(CameraEffect, AmbientOcclusion) == 0)
 #assert(intrinsics.type_variant_index_of(CameraEffect, OutlineEffect) == 1)
 #assert(intrinsics.type_variant_index_of(CameraEffect, BloomEffect) == 4)
 #assert(intrinsics.type_variant_index_of(CameraEffect, BlurEffect) == 6)
 #assert(intrinsics.type_variant_index_of(CameraEffect, ToneMapEffect) == 9)
+#assert(intrinsics.type_variant_index_of(CameraEffect, HighlightEffect) == 10)
 // an effect's params are the payload at the head of the union
 #assert(size_of(CameraEffect) <= POST_PARAMS_BYTES)
 
@@ -103,6 +105,7 @@ post_init :: proc(self: ^Renderer) -> bool {
     {.POST_CROSS_HATCH, shader_source("post_crosshatch"), HDR_COLOR_FORMAT, .NONE},
     {.POST_GRAYSCALE, shader_source("post_grayscale"), HDR_COLOR_FORMAT, .NONE},
     {.POST_TONE_MAP, shader_source("post_tonemap"), HDR_COLOR_FORMAT, .NONE},
+    {.POST_HIGHLIGHT, shader_source("post_highlight"), HDR_COLOR_FORMAT, .NONE},
     {.POST_COPY, shader_source("post_copy"), HDR_COLOR_FORMAT, .NONE},
     {.PRESENT, shader_source("post_copy"), .BACKBUFFER, .NONE},
   }
@@ -156,9 +159,9 @@ bloom_levels :: proc(extent: [2]u32) -> (n: int) {
 // Camera c's effects and post shaders, from `lit` into `final`, each pass reading the one
 // before; `normal` is its G-buffer normals (none without the G-buffer). A post pass's uses are
 // its input, the image it writes, a second image, the normals and the depth, each none where the
-// pass does not read it.
+// pass does not read it. `mask` is the camera's highlight mask (none without HighlightEffect).
 @(private)
-post_declare :: proc(self: ^Renderer, c: u32, lit, final, normal: GraphUse) {
+post_declare :: proc(self: ^Renderer, c: u32, lit, final, normal, mask: GraphUse) {
   targets := &self.camera_targets[c]
   steps := post_steps(self, c)
   hdr := camera_image_desc(.FINAL_IMAGE, targets.extent)
@@ -185,6 +188,10 @@ post_declare :: proc(self: ^Renderer, c: u32, lit, final, normal: GraphUse) {
       declare(self, "blur", .RASTER, .EFFECT, effect_arg(c, v, 0), input, across)
       out := next(self, &steps, hdr, final)
       declare(self, "blur", .RASTER, .EFFECT, effect_arg(c, v, 1), as(across, .READ), out)
+      input = as(out, .READ)
+    case HighlightEffect:
+      out := next(self, &steps, hdr, final)
+      declare(self, "highlight effect", .RASTER, .EFFECT, effect_arg(c, v, 0), input, out, as(mask, .READ))
       input = as(out, .READ)
     case:
       out := next(self, &steps, hdr, final)

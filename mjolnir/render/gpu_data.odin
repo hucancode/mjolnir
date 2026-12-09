@@ -47,6 +47,8 @@ CameraImage :: enum {
   DEPTH              = 5,
   // how much ambient light reaches each pixel, 1 unoccluded (AmbientOcclusion)
   AMBIENT_OCCLUSION  = 6,
+  // the highlighted sprites' colors, alpha 1 where one shows (HighlightEffect)
+  HIGHLIGHT          = 7,
 }
 
 // Each camera attachment's texture; pipelines drawing into an attachment take its format.
@@ -63,6 +65,7 @@ CAMERA_IMAGES :: [CameraImage]TextureDesc {
   .DEPTH              = {format = .D32F, usage = {.DEPTH_TARGET, .SAMPLED}, shared = true},
   // written by the ambient occlusion dispatch; RGBA8 is a storage format WebGPU can filter
   .AMBIENT_OCCLUSION  = {format = .RGBA8_UNORM, usage = {.SAMPLED, .STORAGE}},
+  .HIGHLIGHT          = {format = .RGBA8_UNORM, usage = {.COLOR_TARGET, .SAMPLED}},
 }
 
 // How a material is drawn, in this order. PBR is opaque: lit, occlusion-culled and casting
@@ -75,7 +78,7 @@ MaterialType :: enum u32 {
   RANDOM_COLOR,
   // camera-facing billboard showing the node's frame of the material's sprite frames, unlit; a
   // negative scale mirrors it, pixels under half alpha are cut out and depth orders overlapping
-  // sprites
+  // sprites. Material.params are a SpriteEffect: a fill color and a highlight color
   SPRITE,
   // a SPRITE whose albedo texture is one-byte palette indices (.R8_UNORM) and whose emissive texture
   // is the palette (256 x 1, RGBA8_SRGB): the same frames, depth and blending, a quarter of the
@@ -208,6 +211,18 @@ BloomEffect :: struct {
 OutlineEffect :: struct {
   color:     [3]f32,
   thickness: f32,
+}
+
+// MAX_HIGHLIGHT_PIXELS is the most HighlightEffect's outline and glow each reach.
+MAX_HIGHLIGHT_PIXELS :: 16
+
+// HighlightEffect draws an outline and a glow, in pixels, around the sprites whose materials
+// have a highlight color (SpriteEffect), in that color: around the union of the sprites sharing
+// one, so a unit of several parts has one outline. Sprites hidden behind nearer geometry do not
+// show. Material shaders of yours take part with material_shader_create's `highlight`.
+HighlightEffect :: struct {
+  outline: f32,
+  glow:    f32,
 }
 
 // FogEffect blends toward color between view depth start and end. Above height (world y) it

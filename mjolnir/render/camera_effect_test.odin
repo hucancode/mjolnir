@@ -102,3 +102,30 @@ test_sprite_camera_declares_no_gbuffer :: proc(t: ^testing.T) {
   graph_compile(&r.frame_graph)
   testing.expect(t, len(r.frame_graph.physical) > 1)
 }
+
+// The highlight mask exists only for a camera with HighlightEffect, between its forward pass and
+// the effect that reads it; without the effect the frame has neither.
+@(test)
+test_highlight_pass_runs_between_forward_and_its_effect :: proc(t: ^testing.T) {
+  r := effect_renderer()
+  defer effect_renderer_destroy(r)
+  sprite := add_camera(r, SPRITE_ONLY)
+  camera_declare(r, u32(sprite), false)
+  for p in r.frame_graph.passes do testing.expect(t, p.kind != .HIGHLIGHT && p.kind != .EFFECT)
+  graph_reset(&r.frame_graph)
+  camera_effect(r, sprite, HighlightEffect{outline = 2, glow = 4})
+  camera_declare(r, u32(sprite), false)
+  order: [dynamic]PassKind
+  defer delete(order)
+  for p in r.frame_graph.passes do append(&order, p.kind)
+  testing.expect_value(t, len(order), 3)
+  testing.expect_value(t, order[0], PassKind.FORWARD)
+  testing.expect_value(t, order[1], PassKind.HIGHLIGHT)
+  testing.expect_value(t, order[2], PassKind.EFFECT)
+  graph_compile(&r.frame_graph)
+  batch_of_pass :: proc(g: ^FrameGraph, pass: u32) -> int {
+    for bt, b in g.batches do if pass >= bt.first && pass < bt.first + bt.count do return b
+    return -1
+  }
+  testing.expect(t, batch_of_pass(&r.frame_graph, 1) < batch_of_pass(&r.frame_graph, 2), "the effect reads the finished mask")
+}

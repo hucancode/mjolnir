@@ -9,11 +9,19 @@ SCENE_BUFFER(Material, materials, 3, 3)
 // what the skinning pass wrote
 SCENE_BUFFER(SkinnedVertex, skinned, 16, 4)
 
+// Which draw of a pass this is (pass_material.odin MeshDraw): the first, a sprite's blended pixels
+// after it, or the highlight pass's (HighlightEffect), in which a material returns its highlight
+// color where it shows.
+static const uint DRAW_COLOR = 0;
+static const uint DRAW_BLENDED = 1;
+static const uint DRAW_HIGHLIGHT = 2;
+
 struct MeshPush {
     uint camera_index;
     // the sun's light and node (pass_material.odin), light 0 for none
     uint sun_light;
     uint sun_node;
+    uint draw;
 }
 PUSH_BLOCK(MeshPush, mesh_push)
 

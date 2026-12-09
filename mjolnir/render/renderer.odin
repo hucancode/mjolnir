@@ -271,6 +271,7 @@ BuiltinPipeline :: enum {
   POST_CROSS_HATCH,
   POST_GRAYSCALE,
   POST_TONE_MAP,
+  POST_HIGHLIGHT,
   // a post shader gone since: its input passes through
   POST_COPY,
   // the presented camera's image to the window

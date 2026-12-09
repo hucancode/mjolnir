@@ -12,18 +12,22 @@ MaterialPass :: enum {
   GBUFFER,
   // alpha-blends into the lit image, depth-tested; only sprites and opaque custom shaders write depth
   FORWARD,
+  // the highlighted sprites' colors (HighlightEffect), depth-tested against the forward pass's depth
+  HIGHLIGHT,
 }
 
 @(private = "file")
 MATERIAL_PASS_TARGETS := [MaterialPass][]CameraImage {
-  .GBUFFER = {.NORMAL, .ALBEDO, .METALLIC_ROUGHNESS, .EMISSIVE},
-  .FORWARD = {.FINAL_IMAGE},
+  .GBUFFER   = {.NORMAL, .ALBEDO, .METALLIC_ROUGHNESS, .EMISSIVE},
+  .FORWARD   = {.FINAL_IMAGE},
+  .HIGHLIGHT = {.HIGHLIGHT},
 }
 
 @(private = "file")
 MATERIAL_PASS_TYPES := [MaterialPass][2]MaterialType {
-  .GBUFFER = {MaterialType(0), FIRST_FORWARD_TYPE},
-  .FORWARD = {FIRST_FORWARD_TYPE, MaterialType(DRAW_LISTS)},
+  .GBUFFER   = {MaterialType(0), FIRST_FORWARD_TYPE},
+  .FORWARD   = {FIRST_FORWARD_TYPE, MaterialType(DRAW_LISTS)},
+  .HIGHLIGHT = {.SPRITE, MaterialType(DRAW_LISTS)},
 }
 
 // How a material shader draws, built-in or yours (material_shader_create): its source, face
@@ -69,7 +73,7 @@ material_pipeline_create :: proc(self: ^Renderer, pass: MaterialPass, desc: Mate
       topology = .LINE_LIST if desc.wireframe && !BINDLESS else .TRIANGLE_LIST,
       cull = desc.cull,
       color_formats = material_pass_formats(pass),
-      blend = desc.blend,
+      blend = .NONE if pass == .HIGHLIGHT else desc.blend,
       depth = material_pass_depth(pass, desc.opaque),
       wireframe = desc.wireframe,
     },
@@ -88,10 +92,10 @@ material_pass_formats :: proc(pass: MaterialPass) -> []TextureFormat {
 
 // The depth the pipelines of a pass test: the G-buffer writes it, the forward pass reads, unless
 // the pipeline is opaque (a sprite, whose cut-out pixels are, or a custom shader without
-// blending), which writes it too.
+// blending), which writes it too; the highlight pass only reads.
 @(private)
 material_pass_depth :: proc(pass: MaterialPass, opaque := false) -> rhi.DepthState {
-  return {write = pass == .GBUFFER || opaque, compare = .LESS_EQUAL}
+  return {write = pass == .GBUFFER || (pass == .FORWARD && opaque), compare = .LESS_EQUAL}
 }
 
 // The vertex stream of mesh draws: the vertex, then on a device that cannot tag draws with a
@@ -133,6 +137,15 @@ material_init :: proc(self: ^Renderer) -> bool {
 @(private = "file")
 SPRITE_TYPES :: [2]MaterialType{.SPRITE, .SPRITE_INDEXED}
 
+// Which draw of a pass a mesh shader is in (shader/mesh.slang DRAW_*): the sprite shader's
+// cut-out pixels, then its blended ones; the highlight pass's.
+@(private)
+MeshDraw :: enum u32 {
+  COLOR,
+  BLENDED,
+  HIGHLIGHT,
+}
+
 // Matches the push block of the mesh shaders (shader/mesh.slang).
 @(private = "file")
 MeshPush :: struct {
@@ -140,12 +153,37 @@ MeshPush :: struct {
   // the sun's light and node (Renderer.sun), light 0 for none
   sun_light:    u32,
   sun_node:     u32,
-  // 1 in the sprite shader's blended draw
-  sprite_blend: u32,
+  draw:         MeshDraw,
+}
+
+// The draw list keys and pipelines of the types `filter` draws in `pass`, in type order; a type's
+// draw list key (material_list) is the type, and a free shader's has no pipeline.
+@(private = "file")
+material_draws :: proc(self: ^Renderer, pass: MaterialPass, filter: CameraFilter, keys: ^[DRAW_LISTS]u32, pipelines: ^[DRAW_LISTS]rhi.Pipeline) -> (count: int) {
+  types := MATERIAL_PASS_TYPES[pass]
+  for t in types[0] ..< types[1] {
+    p := self.material_pipelines[pass][int(t)]
+    if p == 0 || int(t) not_in filter.types do continue
+    keys[count], pipelines[count] = u32(t), p
+    count += 1
+  }
+  return
+}
+
+// Every mesh draw reads the camera it draws for, and custom materials the sun.
+@(private = "file")
+mesh_push :: proc(self: ^Renderer, cam: u32, draw: MeshDraw) -> MeshPush {
+  push := MeshPush{camera_index = cam, draw = draw}
+  if self.sun != 0 {
+    p := write_table(self, .LIGHT_PLACEMENTS, LightPlacement)[self.sun - 1]
+    push.sun_light, push.sun_node = u32(p.light), p.node
+  }
+  return push
 }
 
 // Camera g.arg's pass: its uses are its color targets (MATERIAL_PASS_TARGETS) then its depth.
-// The forward pass draws particles first.
+// The forward pass draws the staged draws and the particles last, over everything its material
+// lists drew.
 @(private)
 material_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, g: GraphPass, pass: MaterialPass) {
   cam := g.arg
@@ -158,31 +196,16 @@ material_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, g: GraphP
   for _, i in targets do colors[i] = {texture = pass_texture(self, g, i), load = load, clear = clear}
   depth := rhi.DepthTarget{texture = pass_texture(self, g, len(targets)), load = load, clear = 1, store = true}
   dev.cmd_begin_pass(&self.gpu, cmd, {colors = colors, depth = depth})
-  if pass == .FORWARD {
+  defer dev.cmd_end_pass(&self.gpu, cmd)
+  defer if pass == .FORWARD {
     gpu_draws_record(self, cmd, f, cam)
     particles_draw(self, cmd, f, cam)
   }
-  types := MATERIAL_PASS_TYPES[pass]
-  // a type's draw list key (material_list) is the type; a free shader's has no pipeline
   keys: [DRAW_LISTS]u32
   pipelines: [DRAW_LISTS]rhi.Pipeline
-  count := 0
-  for t in types[0] ..< types[1] {
-    p := self.material_pipelines[pass][int(t)]
-    if p == 0 || int(t) not_in filter.types do continue
-    keys[count], pipelines[count] = u32(t), p
-    count += 1
-  }
-  // every mesh draw reads the camera it draws for, and custom materials the sun
-  push := MeshPush{camera_index = cam}
-  if self.sun != 0 {
-    p := write_table(self, .LIGHT_PLACEMENTS, LightPlacement)[self.sun - 1]
-    push.sun_light, push.sun_node = u32(p.light), p.node
-  }
-  if count == 0 {
-    dev.cmd_end_pass(&self.gpu, cmd)
-    return
-  }
+  count := material_draws(self, pass, filter, &keys, &pipelines)
+  if count == 0 do return
+  push := mesh_push(self, cam, .COLOR)
   pipeline_bind(self, cmd, pipelines[0], .MESH, f, &push, .MATERIAL)
   // the lists this frame's cull just wrote: the camera's slot
   mesh_buffers_bind(self, cmd)
@@ -197,11 +220,30 @@ material_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, g: GraphP
       n += 1
     }
     if n > 0 {
-      push.sprite_blend = 1
+      push.draw = .BLENDED
       pipeline_bind(self, cmd, blend_pipelines[0], .MESH, f, &push, .MATERIAL)
       mesh_buffers_bind(self, cmd)
       draw_list_draw(self, cmd, cam, 0, blend_keys[:n], blend_pipelines[:n], f, transmute(u32)(filter.types))
     }
   }
-  dev.cmd_end_pass(&self.gpu, cmd)
+}
+
+// Camera g.arg's highlight pass: its uses are the mask, then the depth the forward pass wrote.
+// The types that take part draw their highlight colors into a cleared mask where they are nearest.
+@(private)
+highlight_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, g: GraphPass) {
+  cam := g.arg
+  filter := self.camera_targets[cam].filter
+  colors := [1]rhi.ColorTarget{{texture = pass_texture(self, g, 0), load = .CLEAR}}
+  depth := rhi.DepthTarget{texture = pass_texture(self, g, 1), load = .LOAD, read_only = true}
+  dev.cmd_begin_pass(&self.gpu, cmd, {colors = colors[:], depth = depth})
+  defer dev.cmd_end_pass(&self.gpu, cmd)
+  keys: [DRAW_LISTS]u32
+  pipelines: [DRAW_LISTS]rhi.Pipeline
+  count := material_draws(self, .HIGHLIGHT, filter, &keys, &pipelines)
+  if count == 0 do return
+  push := mesh_push(self, cam, .HIGHLIGHT)
+  pipeline_bind(self, cmd, pipelines[0], .MESH, f, &push, .MATERIAL)
+  mesh_buffers_bind(self, cmd)
+  draw_list_draw(self, cmd, cam, 0, keys[:count], pipelines[:count], f, transmute(u32)(filter.types))
 }
