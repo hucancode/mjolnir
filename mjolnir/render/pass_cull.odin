@@ -234,6 +234,7 @@ cull_declare :: proc(self: ^Renderer) {
     declare(self, "depth pyramid", .COMPUTE, .PYRAMID, i, texture_use(targets.depth, .READ), texture_use(targets.pyramid, .WRITE), buffer_use(counter, .WRITE_CONCURRENT))
     append(&culls, texture_use(targets.pyramid, .READ))
   }
+  append(&culls, mesh_particles_use(self))
   declare(self, "cull", .COMPUTE, .CULL, 0, ..culls[:])
 }
 

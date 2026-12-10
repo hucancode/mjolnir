@@ -1,38 +1,9 @@
-// Advances every live particle and appends it to the alive list, whose header is the indirect
-// draw: Vulkan draws one instance per live particle, growing vertex_count with one atomic per
-// group; wgpu grows the instance count (word 1) the same way, the vertex count stays six.
+// Advances every live particle and appends it to its blend's alive list, whose header is the
+// indirect draw: Vulkan draws one instance per live particle, growing vertex_count with one
+// atomic per group and list; wgpu grows the instance count (word 1) the same way, the vertex
+// count stays six. List l starts at word l * (4 + capacity).
 #include "common.slang"
-
-static const float3 GRAVITY = float3(0.0, -9.8, 0.0);
-
-struct Particle {
-    float3 position;
-    float size_start;
-    float3 velocity;
-    float size_end;
-    float4 color_start;
-    float4 color_end;
-    float life;
-    float max_life;
-    float weight;
-    uint texture_index;
-    float drag;
-    float _pad0;
-    float _pad1;
-    float _pad2;
-}
-
-struct ForceField {
-    float tangent_strength;
-    float strength;
-    float area_of_effect;
-}
-
-struct ForceFieldPlacement {
-    uint force_field;
-    uint node;
-}
-
+#include "particle_common.slang"
 
 SCENE_BUFFER(Node, nodes, 1, 0)
 SCENE_BUFFER(ForceField, force_fields, 7, 1)
@@ -57,72 +28,45 @@ struct ParticleSystemParams {
 }
 PUSH_BLOCK(ParticleSystemParams, params)
 
-// Advance live particle i; returns whether it is still alive.
-bool simulate(uint i)
-{
-    float3 p = particles[i].position;
-    float3 v = particles[i].velocity;
-    uint n = params.force_field_placement_count;
-    for (uint f = 0; f < n; f++) {
-        ForceFieldPlacement placed = placements[f];
-        // free rows and destroyed force fields are zero: area_of_effect 0
-        ForceField ff = force_fields[placed.force_field];
-        if (ff.area_of_effect <= 0.0 || placed.node == 0) { continue; }
-        float4x4 ff_world = nodes[placed.node].world_matrix;
-        float3 ff_pos = float3(ff_world[0][3], ff_world[1][3], ff_world[2][3]);
-        float dist = length(p - ff_pos);
-        if (dist > ff.area_of_effect) { continue; }
-        float effect = 1.0 - clamp(dist / ff.area_of_effect, 0.0, 1.0);
-        float3 dir = (ff_pos - p) / max(dist, 1e-4);
-        float3 reference = lerp(float3(0.0, 1.0, 0.0), float3(1.0, 0.0, 0.0), step(0.99, abs(dir.y)));
-        float3 tangent = normalize(cross(reference, dir));
-        float3 force = dir * ff.strength + tangent * ff.tangent_strength;
-        v += force * effect * params.delta_time;
-    }
-    v += GRAVITY * particles[i].weight * params.delta_time;
-    // drag bleeds speed off exponentially, so a burst slows down without ever reversing
-    v *= exp(-particles[i].drag * params.delta_time);
-    // limit speed (branchless div-by-zero guard)
-    float speed = length(v);
-    v *= min(speed, 50.0) / max(speed, 1e-6);
-    particles[i].velocity = v;
-    particles[i].position = p + v * params.delta_time;
-    float life = particles[i].life - params.delta_time;
-    particles[i].life = life;
-    return life > 0.0;
-}
+#include "particle_motion.slang"
 
-// live particles of this group, appended to the alive list with one global atomic per group
-groupshared Atomic<uint> group_alive;
-groupshared uint group_first;
+static const uint LISTS = 2;
+
+// live particles of this group per list, appended to the lists with one global atomic per group
+// and list
+groupshared Atomic<uint> group_alive[LISTS];
+groupshared uint group_first[LISTS];
 
 [shader("compute")]
 [numthreads(256, 1, 1)]
 void main(uint3 gid : SV_DispatchThreadID, uint local : SV_GroupIndex)
 {
     uint i = gid.x;
-    if (local == 0) {
-        group_alive.store(0);
+    if (local < LISTS) {
+        group_alive[local].store(0);
     }
     GroupMemoryBarrierWithGroupSync();
     bool live = i < params.capacity && particles[i].life > 0.0;
     uint slot = 0;
+    uint list = 0;
     if (live) {
-        live = simulate(i);
+        live = simulate(i, params.delta_time, params.force_field_placement_count);
+        list = min(particles[i].list, LISTS - 1);
         if (live) {
-            slot = group_alive.add(1);
+            slot = group_alive[list].add(1);
         }
     }
     GroupMemoryBarrierWithGroupSync();
-    if (local == 0) {
+    if (local < LISTS) {
+        uint base = local * (4 + params.capacity);
 #if BACKEND_WGPU
-        group_first = alive_words[1].add(group_alive.load());
+        group_first[local] = alive_words[base + 1].add(group_alive[local].load());
 #else
-        group_first = alive_words[0].add(group_alive.load());
+        group_first[local] = alive_words[base].add(group_alive[local].load());
 #endif
     }
     GroupMemoryBarrierWithGroupSync();
     if (live) {
-        alive_words[4 + group_first + slot].store(i);
+        alive_words[list * (4 + params.capacity) + 4 + group_first[list] + slot].store(i);
     }
 }

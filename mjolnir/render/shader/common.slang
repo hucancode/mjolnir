@@ -101,6 +101,8 @@ struct Node {
     // a sprite's frame in its material's frame set, and how far toward the camera it is drawn
     uint frame;
     float depth_offset;
+    // multiplies the vertex color: white for an attachment, a mesh particle's tint
+    float4 tint;
 }
 
 struct MeshData {

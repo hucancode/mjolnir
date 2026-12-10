@@ -3,23 +3,7 @@
 // particle, instanced, sized in pixels as the Vulkan point size; textures come from the
 // PARTICLES group: slot j holds the texture handle push.textures[j].
 #include "common.slang"
-
-struct Particle {
-    float3 position;
-    float size_start;
-    float3 velocity;
-    float size_end;
-    float4 color_start;
-    float4 color_end;
-    float life;
-    float max_life;
-    float weight;
-    uint texture_index;
-    float drag;
-    float _pad0;
-    float _pad1;
-    float _pad2;
-}
+#include "particle_common.slang"
 
 SCENE_BUFFER(Particle, particles, 8, 1)
 // the indirect draw header (4 words), then the alive particles' indices
@@ -40,8 +24,9 @@ SCENE_BUFFER(uint, alive, 9, 2)
 
 struct ParticleDrawPush {
     uint camera_index;
+    // the word its alive list starts at
+    uint alive_base;
 #if BACKEND_WGPU
-    uint _pad0;
     uint _pad1;
     uint _pad2;
     // the texture handle each slot of the group holds
@@ -90,10 +75,10 @@ VS_OUT vs_main(
 #if BACKEND_WGPU
     static const float2 corners[6] = { float2(-1.0, -1.0), float2(1.0, -1.0), float2(1.0, 1.0), float2(-1.0, -1.0), float2(1.0, 1.0), float2(-1.0, 1.0) };
     float2 corner = corners[vertex_index];
-    Particle p = particles[alive[ALIVE_HEADER + instance]];
+    Particle p = particles[alive[push.alive_base + ALIVE_HEADER + instance]];
 #else
     // one vertex per live particle
-    Particle p = particles[alive[ALIVE_HEADER + vertex_index]];
+    Particle p = particles[alive[push.alive_base + ALIVE_HEADER + vertex_index]];
 #endif
     float ratio = p.life / p.max_life;
     float size = lerp(p.size_end, p.size_start, ratio);

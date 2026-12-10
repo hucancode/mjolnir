@@ -42,6 +42,7 @@ material_shader_create :: proc(
   }
   type = shader_type(slot)
   self.material_pipelines[.FORWARD][type] = pipeline
+  self.material_blended[type] = blend != .NONE && !depth_write
   if highlight {
     self.material_pipelines[.HIGHLIGHT][type], created = material_pipeline_create(self, .HIGHLIGHT, {source = source, cull = cull})
     if !created {

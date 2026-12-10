@@ -25,7 +25,7 @@ VertexOut vs_main(VertexIn v)
     o.normal = normalize(mul(mat3_of(world), model_normal));
     o.tangent = float4(normalize(mul(mat3_of(world), model_tangent.xyz)), model_tangent.w);
     o.uv = v.uv;
-    o.color = v.color;
+    o.color = v.color * node.tint;
     o.position = world_position.xyz;
     o.node_index = v.node_index;
     o.clip = clip_output(mul(mul(camera.projection, camera.view), world_position));

@@ -29,6 +29,8 @@ ScenePass :: enum {
   PARTICLE_EMIT,
   PARTICLE_SIMULATE,
   PARTICLE_DRAW,
+  // the update shaders of mesh particles, which write their nodes
+  PARTICLE_UPDATE,
   DEBUG_LINE,
   // the skinning compute shader
   SKIN,
@@ -138,6 +140,7 @@ SCENE_PASSES := [ScenePass]struct {
   .PARTICLE_EMIT     = {{.NODES, .EMITTERS, .PARTICLES, .EMITTER_PLACEMENTS}, {.COMPUTE}, {.PARTICLES}},
   .PARTICLE_SIMULATE = {{.NODES, .FORCE_FIELDS, .PARTICLES, .PARTICLE_ALIVE, .FORCE_FIELD_PLACEMENTS}, {.COMPUTE}, {.PARTICLES, .PARTICLE_ALIVE}},
   .PARTICLE_DRAW     = {{.VIEWS, .PARTICLES, .PARTICLE_ALIVE}, {.VERTEX}, {}},
+  .PARTICLE_UPDATE   = {{.NODES, .EMITTERS, .PARTICLES, .FORCE_FIELDS, .FORCE_FIELD_PLACEMENTS}, {.COMPUTE}, {.NODES, .PARTICLES}},
   .DEBUG_LINE        = {{.VIEWS, .DEBUG_LINES}, {.VERTEX}, {}},
   .SKIN              = {{.NODES, .MESHES, .BONES, .SKINNING, .VERTICES, .SKIN_OWNERS, .SKINNED_VERTICES}, {.COMPUTE}, {.SKINNED_VERTICES}},
   .USER              = {{.VIEWS}, {.VERTEX, .FRAGMENT, .COMPUTE}, {}},
@@ -236,8 +239,8 @@ resources_init :: proc(self: ^Renderer) -> bool {
     buffer_replace(self, mesh_scene_buffer(stream), 0, size) or_return
   }
   buffer_replace(self, .SKINNED_VERTICES, 0, table_capacity(self, .SKIN_OWNERS) * size_of(SkinnedVertex)) or_return
-  buffer_replace(self, .PARTICLE_ALIVE, 0, (PARTICLE_ALIVE_HEADER + int(self.config.particles)) * size_of(u32)) or_return
-  buffer_replace(self, .PARTICLES, 0, int(self.config.particles) * size_of(Particle)) or_return
+  buffer_replace(self, .PARTICLE_ALIVE, 0, len(ParticleBlend) * (PARTICLE_ALIVE_HEADER + int(self.config.particles)) * size_of(u32)) or_return
+  buffer_replace(self, .PARTICLES, 0, int(self.config.particles + self.config.mesh_particles) * size_of(Particle)) or_return
   for f in 0 ..< FRAMES_IN_FLIGHT {
     buffer_replace(self, .OVERLAY_VERTICES, f, int(self.config.overlay_vertices) * size_of(Vertex2D)) or_return
     buffer_replace(self, .OVERLAY_INDICES, f, int(self.config.overlay_indices) * size_of(u32)) or_return

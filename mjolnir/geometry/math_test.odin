@@ -437,3 +437,13 @@ test_exp_smooth_frame_rate_independent :: proc(t: ^testing.T) {
   testing.expectf(t, math.abs(x60 - x10) < 1e-4, "60 fps %v vs 10 fps %v", x60, x10)
   testing.expect(t, exp_smooth(5, 0) == 0, "no time, no motion")
 }
+
+// The frame turns +Z onto the forward, and keeps +Y up unless the forward is itself vertical.
+@(test)
+test_frame_from_forward_points_z_along_forward :: proc(t: ^testing.T) {
+  for forward in ([?][3]f32{{0, 0, 1}, {1, 0.2, -0.5}, {0, 1, 0}, {0, -1, 0}}) {
+    q := frame_from_forward(forward)
+    testing.expect(t, vector_equal(linalg.mul(q, [3]f32{0, 0, 1}), linalg.normalize(forward)))
+  }
+  testing.expect(t, vector_equal(linalg.mul(frame_from_forward({1, 0, 0}), [3]f32{0, 1, 0}), {0, 1, 0}), "it keeps up up")
+}

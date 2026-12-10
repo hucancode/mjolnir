@@ -89,7 +89,7 @@ VertexOut vs_main(VertexIn v)
     float2 bottom = lerp(frame.uv[3], frame.uv[2], v.uv.x);
     VertexOut o;
     o.uv = lerp(top, bottom, v.uv.y);
-    o.color = v.color * sprite.base_color_factor;
+    o.color = v.color * sprite.base_color_factor * node.tint;
     o.position = vertex_pos;
     o.fill = sprite.params[0];
     o.highlight = sprite.params[1];

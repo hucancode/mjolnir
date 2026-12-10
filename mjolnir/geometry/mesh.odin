@@ -109,25 +109,16 @@ positions :: proc(self: Mesh, allocator := context.allocator) -> [][3]f32 {
 // make_mesh_from_triangles builds a Mesh from bare triangles: smooth normals, white color and
 // planar xz UVs. The input arrays are copied.
 make_mesh_from_triangles :: proc(positions: [][3]f32, indices: []u32) -> Mesh {
-  n := len(positions)
-  vertices := make([]Vertex, n)
-  normals := make([][3]f32, n, context.temp_allocator)
-  for i := 0; i + 2 < len(indices); i += 3 {
-    i0, i1, i2 := indices[i], indices[i + 1], indices[i + 2]
-    p0, p1, p2 := positions[i0], positions[i1], positions[i2]
-    face := linalg.normalize0(linalg.cross(p1 - p0, p2 - p0))
-    normals[i0] += face
-    normals[i1] += face
-    normals[i2] += face
-  }
+  vertices := make([]Vertex, len(positions))
   for &v, i in vertices {
     v.position = positions[i]
-    v.normal = linalg.normalize0(normals[i])
-    if v.normal == {} do v.normal = linalg.VECTOR3F32_Y_AXIS
     v.color = {1, 1, 1, 1}
     v.uv = v.position.xz * 0.1
   }
-  return make_mesh(vertices, slice.clone(indices))
+  mesh := Mesh{vertices = vertices, indices = slice.clone(indices)}
+  mesh_renormal(mesh)
+  for &v in vertices do if v.normal == {} do v.normal = linalg.VECTOR3F32_Y_AXIS
+  return mesh
 }
 
 // mesh_transform moves a mesh's vertices by t in place: positions, normals and tangents. A
@@ -144,21 +135,30 @@ mesh_transform :: proc(mesh: Mesh, t: Transform) {
 }
 
 // mesh_merge returns one mesh holding every part placed by its transform (transforms[i] places
-// parts[i]), e.g. the pieces of a procedural prop; the parts are copied, not freed, and their
-// skinning is dropped.
+// parts[i]), e.g. the pieces of a procedural prop; the parts are copied, not freed. When any part
+// is skinned the result is too, a part without skinning riding joint 0.
 mesh_merge :: proc(parts: []Mesh, transforms: []Transform) -> Mesh {
   vertex_count, index_count := 0, 0
-  for p in parts do vertex_count, index_count = vertex_count + len(p.vertices), index_count + len(p.indices)
+  skinned := false
+  for p in parts {
+    vertex_count, index_count = vertex_count + len(p.vertices), index_count + len(p.indices)
+    skinned ||= len(p.skinnings) > 0
+  }
   vertices := make([]Vertex, vertex_count)
   indices := make([]u32, index_count)
+  skinnings := make([]SkinningData, vertex_count if skinned else 0)
   v, i := 0, 0
   for p, k in parts {
     copy(vertices[v:], p.vertices)
+    if skinned {
+      rigid := SkinningData{weights = {1, 0, 0, 0}}
+      for &s, j in skinnings[v:][:len(p.vertices)] do s = p.skinnings[j] if len(p.skinnings) > 0 else rigid
+    }
     for index, j in p.indices do indices[i + j] = index + u32(v)
     mesh_transform({vertices = vertices[v:][:len(p.vertices)], indices = indices[i:][:len(p.indices)]}, transforms[k])
     v, i = v + len(p.vertices), i + len(p.indices)
   }
-  return {vertices = vertices, indices = indices}
+  return {vertices = vertices, skinnings = skinnings, indices = indices}
 }
 
 // destroy frees a mesh, BVH, arc or chain, as its *_destroy does.

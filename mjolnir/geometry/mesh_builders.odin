@@ -132,14 +132,16 @@ make_lathe :: proc(
   return make_mesh(vertices, indices)
 }
 
-// make_extrusion builds a prism: a convex `polygon` in the XY plane, counter-clockwise seen from
-// +Z, extruded `depth` along Z and centered on it, with a flat normal per face. Each side maps
+// make_extrusion builds a prism: a simple `polygon` (convex or not, either winding) in the XY
+// plane extruded `depth` along Z and centered on it, with a flat normal per face. Each side maps
 // uv 0..1 along its edge and from front to back; the caps map planar over the polygon's bounds.
-make_extrusion :: proc(polygon: [][2]f32, depth: f32 = 2, color: [4]f32 = {1.0, 1.0, 1.0, 1.0}) -> Mesh {
-  n := len(polygon)
+make_extrusion :: proc(outline: [][2]f32, depth: f32 = 2, color: [4]f32 = {1.0, 1.0, 1.0, 1.0}) -> Mesh {
+  n := len(outline)
   if n < 3 do return {}
+  polygon := counter_clockwise(outline)
+  caps := triangulate_polygon(polygon, context.temp_allocator)
   vertices := make([]Vertex, 6 * n)
-  indices := make([]u32, 6 * (n - 2) + 6 * n)
+  indices := make([]u32, 2 * len(caps) + 6 * n)
   lo, hi := polygon[0], polygon[0]
   for p in polygon do lo, hi = linalg.min(lo, p), linalg.max(hi, p)
   size := linalg.max(hi - lo, 1e-6)
@@ -150,10 +152,10 @@ make_extrusion :: proc(polygon: [][2]f32, depth: f32 = 2, color: [4]f32 = {1.0, 
     vertices[n + j] = {position = {p.x, p.y, -half}, normal = VEC_BACKWARD, color = color, uv = {1 - u, v}}
   }
   i := 0
-  for j in 1 ..< u32(n - 1) {
-    back := u32(n)
+  for k := 0; k + 2 < len(caps); k += 3 {
+    a, b, c, back := caps[k], caps[k + 1], caps[k + 2], u32(n)
     p := indices[i:]
-    p[0], p[1], p[2], p[3], p[4], p[5] = 0, j, j + 1, back, back + j + 1, back + j
+    p[0], p[1], p[2], p[3], p[4], p[5] = a, b, c, back + a, back + c, back + b
     i += 6
   }
   for a, j in polygon {

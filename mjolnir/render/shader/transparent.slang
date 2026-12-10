@@ -17,7 +17,7 @@ float4 fs_main(VertexOut v) : SV_Target0
 
     float4 albedo = v.color * material.base_color_factor;
     if (material.albedo_index != NO_TEXTURE) {
-        albedo = albedo_sample * material.base_color_factor;
+        albedo = albedo_sample * material.base_color_factor * node_tint(v);
     }
     if (albedo.a < 0.001) {
         discard;

@@ -73,8 +73,10 @@ Node :: struct #packed {
   // a sprite's frame in its material's frame set, and how far toward the camera it is drawn
   frame:                 u32,
   depth_offset:          f32,
+  // multiplies the vertex color of its mesh: white for an attachment, a mesh particle's tint
+  tint:                  [4]f32,
 }
-#assert(size_of(Node) == 96)
+#assert(size_of(Node) == 112)
 
 // MeshAttachment draws mesh with material from a slot's transform; a skinned mesh deforms by
 // the palette `bones` (bones_create), else draws as modelled. Cameras with `layer` in
@@ -264,6 +266,7 @@ attach :: proc(self: ^Renderer, slot: $H, attachment: Attachment) {
   unbind(self, slot)
   batch_leave(self, slot)
   node.mesh_id, node.material_id, node.layer, node.frame, node.depth_offset = 0, 0, 0, 0, 0
+  node.tint = {1, 1, 1, 1}
   node.flags -= {.CASTS_SHADOW, .TURNED}
   switch a in attachment {
   case MeshAttachment:

@@ -38,6 +38,7 @@ PassKind :: enum u8 {
   PARTICLES_CLEAR,
   PARTICLES_EMIT,
   PARTICLES_SIMULATE,
+  PARTICLES_UPDATE,
   CAPTURE,
 }
 
@@ -120,7 +121,7 @@ memory_stats :: proc(self: ^Renderer) -> MemoryStats {
   return dev.memory_stats(&self.gpu)
 }
 
-// Every pass of the frame, in the order they run: your work, skinning, the cull (it sees this
+// Every pass of the frame, in the order they run: your work, skinning, the mesh particles' update, the cull (it sees this
 // frame's nodes, so the frame draws what its nodes say), the shadows, each camera's passes and
 // effects one camera after another, what draws over the presented image, then the particles the
 // next frame draws.
@@ -129,6 +130,7 @@ frame_declare :: proc(self: ^Renderer) {
   graph_reset(&self.frame_graph)
   gpu_work_declare(self)
   skin_declare(self)
+  particles_update_declare(self)
   cull_declare(self)
   shadow_declare(self)
   main := u32(MAIN_CAMERA)
@@ -156,11 +158,12 @@ camera_declare :: proc(self: ^Renderer, c: u32, present: bool) {
   depth := texture_use(targets.depth, .DEPTH)
   list := buffer_use(self.draw_lists[c].buffer, .INDIRECT)
   skinned := skinned_use(self)
+  particle_nodes := mesh_particles_use(self)
   normal := NO_USE
   if filter_deferred(targets.filter) {
     gbuffer: [4]GraphUse
     for a, i in ([4]CameraImage{.NORMAL, .ALBEDO, .METALLIC_ROUGHNESS, .EMISSIVE}) do gbuffer[i] = transient_use(self, camera_image_desc(a, targets.extent), .COLOR)
-    declare(self, "gbuffer", .RASTER, .GBUFFER, c, gbuffer[0], gbuffer[1], gbuffer[2], gbuffer[3], depth, list, as(list, .READ), skinned)
+    declare(self, "gbuffer", .RASTER, .GBUFFER, c, gbuffer[0], gbuffer[1], gbuffer[2], gbuffer[3], depth, list, as(list, .READ), skinned, particle_nodes)
     normal = gbuffer[0]
     ao := NO_USE
     if ambient_occlusion_on(self, c) {
@@ -171,7 +174,7 @@ camera_declare :: proc(self: ^Renderer, c: u32, present: bool) {
   }
   if filter_forward(targets.filter) {
     uses := uses_make()
-    append(&uses, as(lit, .COLOR), depth, list, as(list, .READ), skinned, texture_use(self.atlas, .READ))
+    append(&uses, as(lit, .COLOR), depth, list, as(list, .READ), skinned, texture_use(self.atlas, .READ), particle_nodes)
     particles_use(self, &uses)
     gpu_draws_use(self, &uses)
     declare(self, "forward", .RASTER, .FORWARD, c, ..uses[:])
@@ -179,7 +182,7 @@ camera_declare :: proc(self: ^Renderer, c: u32, present: bool) {
   mask := NO_USE
   if _, on := camera_has(self, c, HighlightEffect); on {
     mask = transient_use(self, camera_image_desc(.HIGHLIGHT, targets.extent), .COLOR)
-    declare(self, "highlight", .RASTER, .HIGHLIGHT, c, mask, texture_use(targets.depth, .DEPTH_READ), list, as(list, .READ), skinned)
+    declare(self, "highlight", .RASTER, .HIGHLIGHT, c, mask, texture_use(targets.depth, .DEPTH_READ), list, as(list, .READ), skinned, particle_nodes)
   }
   post_declare(self, c, lit, final, normal, mask)
   if present do declare(self, "present", .RASTER, .PRESENT, c, as(final, .READ), texture_use(BACKBUFFER, .COLOR))
@@ -238,6 +241,8 @@ pass_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, pass: GraphPa
     particles_emit_record(self, cmd, f)
   case .PARTICLES_SIMULATE:
     particles_simulate_record(self, cmd, f)
+  case .PARTICLES_UPDATE:
+    particles_update_record(self, cmd, f)
   case .CAPTURE:
     capture_record(self, cmd)
   }

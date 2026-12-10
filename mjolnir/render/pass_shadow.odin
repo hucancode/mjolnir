@@ -88,9 +88,9 @@ shadow_declare :: proc(self: ^Renderer) {
   list := buffer_use(self.draw_lists[SHADOW_DRAW_SLOT].buffer, .INDIRECT)
   when BINDLESS {
     declare(self, "shadow lists clear", .TRANSFER, .SHADOW_LISTS_CLEAR, 0, as(list, .COPY_DST))
-    declare(self, "shadow cull", .COMPUTE, .SHADOW_CULL, 0, as(list, .WRITE))
+    declare(self, "shadow cull", .COMPUTE, .SHADOW_CULL, 0, as(list, .WRITE), mesh_particles_use(self))
   }
-  declare(self, "shadows", .RASTER, .SHADOW, 0, texture_use(self.atlas, .DEPTH), list, as(list, .READ), skinned_use(self))
+  declare(self, "shadows", .RASTER, .SHADOW, 0, texture_use(self.atlas, .DEPTH), list, as(list, .READ), skinned_use(self), mesh_particles_use(self))
 }
 
 @(private)

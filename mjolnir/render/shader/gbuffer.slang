@@ -31,7 +31,7 @@ GBufferOut fs_main(VertexOut v)
     GBufferOut o;
     o.normal = float4(n * 0.5 + 0.5, 1.0);
     if (material.albedo_index != NO_TEXTURE) {
-        o.albedo = albedo_sample * material.base_color_factor;
+        o.albedo = albedo_sample * material.base_color_factor * node_tint(v);
     } else {
         o.albedo = v.color * material.base_color_factor;
     }

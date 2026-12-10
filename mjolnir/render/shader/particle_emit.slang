@@ -1,52 +1,21 @@
-// Spawns the frame's new particles: one thread per new particle, written to the ring slot
-// after the previous one; once the ring is full new particles overwrite the oldest.
+// Spawns the frame's new particles: one thread per new particle, written after its placement's
+// previous one in the placement's destination, the ring or a mesh emitter's range; once full,
+// new particles overwrite the oldest.
 #include "common.slang"
-
-
-struct Particle {
-    float3 position;
-    float size_start;
-    float3 velocity;
-    float size_end;
-    float4 color_start;
-    float4 color_end;
-    float life;
-    float max_life;
-    float weight;
-    uint texture_index;
-    float drag;
-    float _pad0;
-    float _pad1;
-    float _pad2;
-}
-
-struct Emitter {
-    float3 initial_velocity;
-    float velocity_spread;
-    float4 color_start;
-    float4 color_end;
-    float position_spread;
-    float size_start;
-    float size_end;
-    float particle_lifetime;
-    float weight;
-    float weight_spread;
-    // read by render, which counts each frame's new particles
-    float emission_rate;
-    uint texture;
-    float drag;
-    float _pad0;
-    float _pad1;
-    float _pad2;
-}
+#include "particle_common.slang"
 
 // Where an emitter is attached; placement i emits the frame's new particles
-// [emit_first, the next placement's emit_first).
+// [emit_first, the next placement's emit_first), new particle k of it to
+// particles[dest_base + (dest_cursor + k) % dest_capacity].
 struct EmitterPlacement {
     uint emitter;
     uint node;
     uint emit_first;
     uint burst;
+    uint dest_base;
+    uint dest_capacity;
+    uint dest_cursor;
+    uint _pad;
 }
 
 SCENE_BUFFER(Node, nodes, 1, 0)
@@ -67,33 +36,6 @@ struct ParticleSystemParams {
     uint capacity;
 }
 PUSH_BLOCK(ParticleSystemParams, params)
-
-// PCG hash: independent, well-distributed 32-bit outputs even when inputs differ by 1, so
-// spawn positions do not cluster when the emitter index dominates the seed.
-uint pcg_hash(uint state_in)
-{
-    uint state = state_in * 747796405u + 2891336453u;
-    uint word = ((state >> ((state >> 28) + 4)) ^ state) * 277803737u;
-    return (word >> 22) ^ word;
-}
-
-float rand_unit(uint seed)
-{
-    return float(pcg_hash(seed)) * (1.0 / 4294967296.0);
-}
-
-// A random vector within a sphere of `radius`; each component from an independent hash.
-float3 random_in_sphere(float radius, uint seed)
-{
-    float a = rand_unit(seed);
-    float b = rand_unit(seed + 1);
-    float c = rand_unit(seed + 2);
-    float theta = a * 6.28318530718;
-    float cos_phi = 2.0 * b - 1.0;
-    float sin_phi = sqrt(max(0.0, 1.0 - cos_phi * cos_phi));
-    float r = pow(c, 1.0 / 3.0) * radius;
-    return float3(r * sin_phi * cos(theta), r * sin_phi * sin(theta), r * cos_phi);
-}
 
 // The placement whose range [emit_first, next placement's emit_first) holds new particle
 // `id`: the last placement with emit_first <= id. Placements with no new particles share
@@ -122,7 +64,7 @@ void main(uint3 gid : SV_DispatchThreadID)
     uint placement_index = find_placement(id);
     EmitterPlacement placed = placements[placement_index];
     Emitter emitter = emitters[placed.emitter];
-    uint idx = (params.emit_cursor + id) % params.capacity;
+    uint idx = placed.dest_base + (placed.dest_cursor + id - placed.emit_first) % placed.dest_capacity;
     // varies across frames, placements and particles: without frame_counter low-rate emitters
     // would spawn at the same point every frame
     uint seed = pcg_hash(idx
@@ -152,8 +94,7 @@ void main(uint3 gid : SV_DispatchThreadID)
     p.weight = weight;
     p.texture_index = emitter.texture;
     p.drag = emitter.drag;
-    p._pad0 = 0.0;
-    p._pad1 = 0.0;
-    p._pad2 = 0.0;
+    p.list = emitter.blend;
+    p.values = float2(0.0, 0.0);
     particles[idx] = p;
 }

@@ -43,6 +43,8 @@ Config :: struct {
   // (half depth-tested, half drawn over; the oldest segment makes way) and how many point and
   // spot lights cast shadows at once (at most MAX_SHADOW_MAPS)
   particles:        u32,
+  // fixed: the particles of every mesh emitter together (Emitter.capacity)
+  mesh_particles:   u32,
   debug_lines:      u32,
   shadow_maps:      u32,
   // what the main camera draws and runs (camera_create's filter); no types = FILTER_ALL. A
@@ -72,6 +74,7 @@ DEFAULT_CONFIG :: Config {
   gpu_buffers      = 64,
   shaders          = 16,
   particles        = 65536,
+  mesh_particles   = 4096,
   debug_lines      = 1 << 14,
   shadow_maps      = 16,
   main_filter      = FILTER_ALL,
@@ -255,6 +258,8 @@ BuiltinPipeline :: enum {
   PARTICLE_EMIT,
   PARTICLE_SIMULATE,
   PARTICLE_DRAW,
+  PARTICLE_DRAW_ADD,
+  PARTICLE_UPDATE,
   SKIN,
   // debug line rings: depth-tested, drawn over everything
   DEBUG_LINE,
@@ -339,6 +344,11 @@ Renderer_State :: struct {
   particles_clear:        bool,
   // emit's queue, and the bursts the last flush placed (row != 0)
   bursts:                 [dynamic]Burst,
+  // the mesh emitters' runs of Config.mesh_particles, and each emitter's by handle
+  mesh_particle_ranges:   containers.Ranges,
+  mesh_emitters:          [dynamic]MeshEmitter,
+  // the update pipelines of mesh particles by ParticleShaderHandle, 0 the built-in one's
+  particle_shaders:       [dynamic]rhi.Pipeline,
   // segments added since the last frame, per ring: [0] depth-tested, [1] drawn over the scene
   debug_lines:            [2][dynamic]DebugLineSegment,
   // segments each ring has taken in total (debug_line.odin)
@@ -383,6 +393,8 @@ Renderer_State :: struct {
   batch_order:            [dynamic]u64,
   // by MaterialType, your shaders' after the built-in ones; 0 where free
   material_pipelines:     [MaterialPass][DRAW_LISTS]rhi.Pipeline,
+  // by MaterialType: blended without writing depth, so drawn after the types that write it
+  material_blended:       [DRAW_LISTS]bool,
   // the sprite shader's second draw: its semi-transparent pixels, blended, not writing depth
   sprite_blend_pipelines: [2]rhi.Pipeline, // SPRITE_TYPES' blended draws
   // the 2D overlay (overlay.odin): this frame's vertices and indices, in batches of one
@@ -434,6 +446,7 @@ init :: proc(self: ^Renderer, window: WindowHandle, config := DEFAULT_CONFIG) ->
   containers.ranges_init(&self.mesh_ranges[.INDEX], config.indices)
   containers.ranges_init(&self.mesh_ranges[.SKINNING], max(config.skinning_data, 1))
   containers.ranges_init(&self.storage_views, MAX_STORAGE_VIEWS)
+  containers.ranges_init(&self.mesh_particle_ranges, config.mesh_particles)
   dev.init(&self.gpu, window, BINDLESS_SIZES) or_return
   tables_init(self, table_reserves(config))
   measure_window(self)
@@ -533,6 +546,10 @@ teardown :: proc(self: ^Renderer) {
   self.skinned_vertex_count = 0
   self.shadow_casters = {}
   clear(&self.bursts)
+  containers.ranges_rewind(&self.mesh_particle_ranges)
+  for &m in self.mesh_emitters do m = {}
+  for i in 1 ..< len(self.particle_shaders) do particle_shader_destroy(self, ParticleShaderHandle(i))
+  resize(&self.particle_shaders, 1)
   gpu_reset(self)
   if !particles_reset(self) do log.error("teardown: cannot clear the particles")
   ambient_reset(self)
@@ -570,6 +587,9 @@ shutdown :: proc(self: ^Renderer) {
   delete(self.transients)
   for inbox in self.debug_lines do delete(inbox)
   delete(self.bursts)
+  containers.ranges_destroy(&self.mesh_particle_ranges)
+  delete(self.mesh_emitters)
+  delete(self.particle_shaders)
   for &ranges in self.mesh_ranges do containers.ranges_destroy(&ranges)
   containers.ranges_destroy(&self.bone_ranges)
   containers.ranges_destroy(&self.sprite_frame_ranges)

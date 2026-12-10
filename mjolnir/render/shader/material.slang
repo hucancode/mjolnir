@@ -65,6 +65,13 @@ Material node_material(VertexOut v)
     return materials[nodes[v.node_index].material_id];
 }
 
+// The drawn node's tint (Node.tint): white, or a mesh particle's color, or whatever its update
+// shader wrote; the vertex stage already multiplies it into v.color.
+float4 node_tint(VertexOut v)
+{
+    return nodes[v.node_index].tint;
+}
+
 // The material of the vertex's node.
 Material vertex_material(VertexIn v)
 {
@@ -101,7 +108,7 @@ VertexOut material_vertex(VertexIn v, float3 position, float3 normal)
     o.normal = normalize(mul(mat3_of(world), normal));
     o.tangent = float4(normalize(mul(mat3_of(world), v.tangent.xyz)), v.tangent.w);
     o.uv = v.uv;
-    o.color = v.color;
+    o.color = v.color * nodes[v.node_index].tint;
     o.position = world_position.xyz;
     o.node_index = v.node_index;
     o.clip = clip_output(mul(camera_view().view_projection, world_position));

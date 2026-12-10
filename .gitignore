@@ -1,5 +1,6 @@
 **/*.spv
 mjolnir/render/shader/*.wgsl
+mjolnir/ribbon/*.wgsl
 examples/*/*/*.wgsl
 /bin
 test.bin

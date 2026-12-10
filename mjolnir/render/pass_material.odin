@@ -123,6 +123,7 @@ material_init :: proc(self: ^Renderer) -> bool {
     range := MATERIAL_PASS_TYPES[pass]
     for type in range[0] ..< min(range[1], MaterialType(len(MaterialType))) {
       self.material_pipelines[pass][int(type)] = material_pipeline_create(self, pass, types[type]) or_return
+      self.material_blended[type] = types[type].blend != .NONE && !types[type].opaque
     }
   }
   for type, i in SPRITE_TYPES {
@@ -161,11 +162,13 @@ MeshPush :: struct {
 @(private = "file")
 material_draws :: proc(self: ^Renderer, pass: MaterialPass, filter: CameraFilter, keys: ^[DRAW_LISTS]u32, pipelines: ^[DRAW_LISTS]rhi.Pipeline) -> (count: int) {
   types := MATERIAL_PASS_TYPES[pass]
-  for t in types[0] ..< types[1] {
-    p := self.material_pipelines[pass][int(t)]
-    if p == 0 || int(t) not_in filter.types do continue
-    keys[count], pipelines[count] = u32(t), p
-    count += 1
+  for blended in ([2]bool{false, true}) {
+    for t in types[0] ..< types[1] {
+      p := self.material_pipelines[pass][int(t)]
+      if p == 0 || int(t) not_in filter.types || self.material_blended[t] != blended do continue
+      keys[count], pipelines[count] = u32(t), p
+      count += 1
+    }
   }
   return
 }

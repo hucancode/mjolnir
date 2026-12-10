@@ -6,6 +6,7 @@ import "core:log"
 import "core:math/linalg"
 import mu "vendor:microui"
 import "mjolnir"
+import "mjolnir/asset"
 import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/input"
@@ -66,13 +67,12 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   scales := OBJ_SCALES
   labels := OBJ_LABELS
   for i in 0 ..< 3 {
-    obj, ok := load_obj(obj_files[i], scales[i])
+    geom, ok := asset.load_obj(obj_files[i])
     if !ok {
       log.errorf("failed to load %s", labels[i])
       continue
     }
-    geom := geometry.make_mesh_from_triangles(obj.positions, obj.indices)
-    obj_mesh_destroy(&obj)
+    geometry.mesh_transform(geom, {rotation = linalg.QUATERNIONF32_IDENTITY, scale = scales[i]})
     bounds := geometry.aabb_from_vertices(geom.vertices)
     log.infof("%s: %d verts, %d tris, aabb %v..%v", labels[i], len(geom.vertices), len(geom.indices) / 3, bounds.min, bounds.max)
     app.models[i] = {mesh = render.mesh_create(&app.renderer, geom), bounds = bounds}
