@@ -96,5 +96,7 @@ void main(uint3 gid : SV_DispatchThreadID)
     p.drag = emitter.drag;
     p.list = emitter.blend;
     p.values = float2(0.0, 0.0);
+    float3 scale = sqrt(mul(float3(1, 1, 1), rotation * rotation));
+    p.turn = quaternion_of(float3x3(rotation[0] / scale, rotation[1] / scale, rotation[2] / scale));
     particles[idx] = p;
 }

@@ -71,7 +71,7 @@ void main(uint3 gid : SV_DispatchThreadID)
     float live = float(p.life > 0.0);
     float age = p.max_life - p.life;
     float3 axis = normalize(random_in_sphere(1.0, i * 3u) + float3(0.0, 1e-3, 0.0));
-    float3x3 turn = rotation_about(axis, e.spin * age) * (lerp(p.size_end, p.size_start, ratio) * live);
+    float3x3 turn = mul(rotation_of(p.turn), rotation_about(axis, e.spin * age)) * (lerp(p.size_end, p.size_start, ratio) * live);
     uint slot = e.first_slot + k;
     Node node = nodes[slot];
     node.world_matrix = float4x4(

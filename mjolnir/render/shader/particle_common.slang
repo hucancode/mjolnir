@@ -19,6 +19,8 @@ struct Particle {
     uint list;
     // yours: an update shader keeps what it likes here
     float2 values;
+    // its emitter's orientation (a quaternion x, y, z, w) when it was born
+    float4 turn;
 }
 
 struct Emitter {

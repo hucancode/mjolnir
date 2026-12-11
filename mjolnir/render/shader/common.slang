@@ -273,6 +273,38 @@ float3x3 mat3_of(float4x4 m)
     return float3x3(m[0].xyz, m[1].xyz, m[2].xyz);
 }
 
+// The quaternion (x, y, z, w) of rotation matrix r.
+float4 quaternion_of(float3x3 r)
+{
+    float trace = r[0][0] + r[1][1] + r[2][2];
+    if (trace > 0.0) {
+        float s = sqrt(trace + 1.0) * 2.0;
+        return float4(r[2][1] - r[1][2], r[0][2] - r[2][0], r[1][0] - r[0][1], 0.25 * s * s) / s;
+    }
+    if (r[0][0] > r[1][1] && r[0][0] > r[2][2]) {
+        float s = sqrt(1.0 + r[0][0] - r[1][1] - r[2][2]) * 2.0;
+        return float4(0.25 * s * s, r[0][1] + r[1][0], r[0][2] + r[2][0], r[2][1] - r[1][2]) / s;
+    }
+    if (r[1][1] > r[2][2]) {
+        float s = sqrt(1.0 + r[1][1] - r[0][0] - r[2][2]) * 2.0;
+        return float4(r[0][1] + r[1][0], 0.25 * s * s, r[1][2] + r[2][1], r[0][2] - r[2][0]) / s;
+    }
+    float s = sqrt(1.0 + r[2][2] - r[0][0] - r[1][1]) * 2.0;
+    return float4(r[0][2] + r[2][0], r[1][2] + r[2][1], 0.25 * s * s, r[1][0] - r[0][1]) / s;
+}
+
+// The rotation matrix of unit quaternion q (x, y, z, w).
+float3x3 rotation_of(float4 q)
+{
+    float3 u = q.xyz;
+    float w = q.w;
+    float3 a = u * 2.0;
+    return float3x3(
+        1.0 - a.y * u.y - a.z * u.z, a.x * u.y - a.z * w, a.x * u.z + a.y * w,
+        a.x * u.y + a.z * w, 1.0 - a.x * u.x - a.z * u.z, a.y * u.z - a.x * w,
+        a.x * u.z - a.y * w, a.y * u.z + a.x * w, 1.0 - a.x * u.x - a.y * u.y);
+}
+
 // World position of the G-buffer texel at framebuffer uv, rebuilt from its
 // depth. Clip-space y points down, so ndc follows uv on both axes.
 float3 world_position(View camera, float2 uv, float depth)

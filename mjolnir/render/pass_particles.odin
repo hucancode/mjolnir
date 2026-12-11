@@ -30,6 +30,8 @@ Particle :: struct {
   list:          u32,
   // an update shader's own (particle_update.slang)
   values:        [2]f32,
+  // the orientation (a quaternion x, y, z, w) of its emitter's node when it was born
+  turn:          [4]f32,
 }
 
 // An alive list's indirect draw: vertex count, instance count, first vertex, first instance.
