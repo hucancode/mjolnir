@@ -52,3 +52,14 @@ test_recipe_check_refuses_bad_recipes :: proc(t: ^testing.T) {
   _, ok := recipe_build({nodes = forward})
   testing.expect(t, !ok)
 }
+
+// A torus node is a ring: as far across as twice its radius plus its tube, and as thin as its tube.
+@(test)
+test_recipe_torus_is_a_ring :: proc(t: ^testing.T) {
+  mesh, ok := recipe_build({nodes = {{op = .TORUS, count = 16, values = {0.2, 0, 0, 0}}}})
+  defer mesh_destroy(mesh)
+  testing.expect(t, ok)
+  box := aabb_from_vertices(mesh.vertices)
+  testing.expect(t, abs(box.max.x - 1.2) < 1e-3)
+  testing.expect(t, abs(box.max.z - 0.2) < 1e-3)
+}

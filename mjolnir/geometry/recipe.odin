@@ -12,6 +12,7 @@ import "core:math/linalg"
 //   EXTRUDE    -        points outline in XY, values.x depth (along Z)
 //   SWEEP      -        points path in XY, count section sides, values.xy radius at its start and end
 //   SPHERE     -        count segments
+//   TORUS      -        count segments, values.x the tube's radius (the ring's is 1), in the XY plane around Z
 //   BOX        -        (a 1x1x1 cube)
 //   MODEL      -        count: which of the models passed to recipe_build
 //   TRANSFORM  1        position, rotation (degrees, XYZ), scale
@@ -32,6 +33,7 @@ RecipeOp :: enum u8 {
   EXTRUDE,
   SWEEP,
   SPHERE,
+  TORUS,
   BOX,
   MODEL,
   TRANSFORM,
@@ -55,6 +57,7 @@ RECIPE_OP_NAME := [RecipeOp]string {
   .EXTRUDE   = "extrude",
   .SWEEP     = "sweep",
   .SPHERE    = "sphere",
+  .TORUS     = "torus",
   .BOX       = "box",
   .MODEL     = "model",
   .TRANSFORM = "transform",
@@ -105,6 +108,7 @@ RECIPE_INPUTS := [RecipeOp][2]int {
   .EXTRUDE   = {0, 0},
   .SWEEP     = {0, 0},
   .SPHERE    = {0, 0},
+  .TORUS     = {0, 0},
   .BOX       = {0, 0},
   .MODEL     = {0, 0},
   .TRANSFORM = {1, 1},
@@ -192,6 +196,9 @@ RECIPE_BUILDERS := [RecipeOp]Builder {
   .SPHERE = proc(n: RecipeNode, built: []Mesh, models: []Mesh, seed: u32) -> Mesh {
     s := u32(max(n.count, 4))
     return make_sphere(s, max(s / 2, 2), 0.5)
+  },
+  .TORUS = proc(n: RecipeNode, built: []Mesh, models: []Mesh, seed: u32) -> Mesh {
+    return make_torus(u32(max(n.count, 4)), 12, 1, n.values.x if n.values.x > 0 else 0.25)
   },
   .BOX = proc(n: RecipeNode, built: []Mesh, models: []Mesh, seed: u32) -> Mesh {
     box := make_cube()
