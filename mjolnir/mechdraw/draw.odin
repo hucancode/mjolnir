@@ -1,8 +1,9 @@
-package mech
+package mechdraw
 
 import "../geometry"
 import "../render"
 import "core:log"
+import "../mech"
 
 // Drawer draws the pieces of every mech at once: the pieces added this tick, sorted by unit mesh,
 // one instanced draw per unit (mech.slang), into every camera and casting shadows.
@@ -81,7 +82,7 @@ drawer_unit :: proc(self: ^Drawer, r: ^render.Renderer, mesh: geometry.Mesh) -> 
 // colours times `tint`, a glowing piece's times `glow_tint` as far as it glows. `units` maps the
 // rig's unit ids to the drawer's (drawer_unit), for rigs numbering their units on their own; none:
 // the same ids.
-drawer_add :: proc(self: ^Drawer, rig: Rig, placed: []Mat, tint := [4]f32{1, 1, 1, 1}, glow_tint := [4]f32{1, 1, 1, 1}, units: []i32 = nil) {
+drawer_add :: proc(self: ^Drawer, rig: mech.Rig, placed: []mech.Mat, tint := [4]f32{1, 1, 1, 1}, glow_tint := [4]f32{1, 1, 1, 1}, units: []i32 = nil) {
   for p, i in rig.pieces {
     m := placed[i]
     unit := units[p.unit] if units != nil else p.unit

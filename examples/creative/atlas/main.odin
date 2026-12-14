@@ -1,5 +1,5 @@
 // Atlas: a robot built from hinges and ball joints, driven by channels. Watch it dance, pose it, or
-// watch it assemble out of its scattered pieces. Its pieces are drawn at once by mech.Drawer.
+// watch it assemble out of its scattered pieces. Its pieces are drawn at once by mechdraw.Drawer.
 // Its feet stand on the floor by mjolnir's leg and foot IK (animation.leg_measure, foot_measure,
 // foot_solve): the dance only says where each sole goes, and the foot lands on its heel, stands
 // flat, peels its heel up and rolls over its hinged toes, which follow it through (LagHistory).
@@ -18,6 +18,7 @@ import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/input"
 import "mjolnir/mech"
+import "mjolnir/mechdraw"
 import "mjolnir/platform"
 import "mjolnir/render"
 import "mjolnir/world"
@@ -294,7 +295,7 @@ App :: struct {
   bones:     [dynamic]Bone,
   // the pieces on the bones, drawn at once; a piece's colour is picked by its key and the seed
   body:      mech.Rig,
-  drawer:    mech.Drawer,
+  drawer:    mechdraw.Drawer,
   units:     [Mesh]int,
   keys:      [dynamic]u32,
   build:     struct {
@@ -387,7 +388,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {20, 0.05, 20})
 
-  if !mech.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
+  if !mechdraw.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
   disc_r := shoulder_disc_radius()
   meshes := [Mesh]geometry.Mesh {
     .BOX           = geometry.make_cube(),
@@ -398,7 +399,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
     .FOOT_SLOPE    = geometry.make_wedge(0.55),
     .HEEL_SLOPE    = geometry.make_wedge(0.7),
   }
-  for mesh, m in meshes do app.units[m] = mech.drawer_unit(&app.drawer, r, mesh)
+  for mesh, m in meshes do app.units[m] = mechdraw.drawer_unit(&app.drawer, r, mesh)
   build(app)
   recolor(app)
   stand(app)
@@ -425,7 +426,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 }
 
 shutdown :: proc(app: ^App) {
-  mech.drawer_destroy(&app.drawer, &app.renderer)
+  mechdraw.drawer_destroy(&app.drawer, &app.renderer)
   mech.rig_destroy(&app.body)
   delete(app.keys)
   delete(app.build.begun)
@@ -506,8 +507,8 @@ show :: proc(app: ^App) {
     flight.reach = ROBOT_REACH
     mech.assemble(body, bones, live, app.build.begun[:], app.build.t, flight, placed)
   }
-  mech.drawer_add(&app.drawer, body, placed)
-  mech.drawer_stage(&app.drawer, &app.renderer)
+  mechdraw.drawer_add(&app.drawer, body, placed)
+  mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
 

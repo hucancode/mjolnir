@@ -1,4 +1,6 @@
-// Dragon: a mech dragon bolted together from primitives, riding a loop. Ported from the mech playground on hucancode.com.
+// Dragon: a mech dragon bolted together from primitives on a mech.Rig, riding a loop (mech.track_pin),
+// assembling out of its scattered pieces, drawn by mechdraw.Drawer. Ported from the mech playground on
+// hucancode.com.
 package main
 
 import "core:fmt"
@@ -13,6 +15,7 @@ import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/input"
 import "mjolnir/mech"
+import "mjolnir/mechdraw"
 import "mjolnir/platform"
 import "mjolnir/render"
 import "mjolnir/world"
@@ -95,7 +98,7 @@ App :: struct {
   grouped:  [dynamic]int,
   keys:     [dynamic]Key,
   rig:      mech.Rig,
-  drawer:   mech.Drawer,
+  drawer:   mechdraw.Drawer,
   rest:     []mech.Mat,
   cursor:   struct {
     bone, group: int,
@@ -147,7 +150,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   sun := render.light_create(r, render.make_directional_light())
   mjolnir.spawn(&app.scene, r, sun, rotation = linalg.quaternion_from_forward_and_up([3]f32{-0.4, -1, -0.3}, [3]f32{0, 1, 0}))
   if !debugui.init(&app.debug, r) do return .FAIL
-  if !mech.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
+  if !mechdraw.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {24, 0.05, 24})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 40, radius = 20)), {0, 4, 0})
@@ -159,7 +162,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 }
 
 shutdown :: proc(app: ^App) {
-  mech.drawer_destroy(&app.drawer, &app.renderer)
+  mechdraw.drawer_destroy(&app.drawer, &app.renderer)
   mech.rig_destroy(&app.rig)
   delete(app.rest)
   delete(app.build.begun)
@@ -210,8 +213,8 @@ place :: proc(app: ^App) {
     placed = make([]mech.Mat, len(rig.pieces), context.temp_allocator)
     mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
-  mech.drawer_add(&app.drawer, rig, placed)
-  mech.drawer_stage(&app.drawer, &app.renderer)
+  mechdraw.drawer_add(&app.drawer, rig, placed)
+  mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
 panel :: proc(app: ^App) {
@@ -274,7 +277,7 @@ unit :: proc(app: ^App, unit: Unit) -> int {
   case .SPHERE:
     g = geometry.make_sphere()
   }
-  id := mech.drawer_unit(&app.drawer, &app.renderer, g)
+  id := mechdraw.drawer_unit(&app.drawer, &app.renderer, g)
   app.units[unit] = id
   return id
 }

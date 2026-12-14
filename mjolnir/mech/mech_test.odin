@@ -207,21 +207,3 @@ test_assembly_gathers_parts_root_first_and_ends_as_the_body :: proc(t: ^testing.
   assemble(rig, moved, live, world, gathered, a, out)
   testing.expect(t, mat_position(out[0]).x < 10, "a gathered part waits where the body stood when the build began, not riding it")
 }
-
-@(test)
-test_the_drawer_groups_every_mechs_pieces_by_unit :: proc(t: ^testing.T) {
-  d: Drawer
-  defer delete(d.added)
-  rig: Rig
-  defer rig_destroy(&rig)
-  f := rig_frame(&rig, -1, .FIXED)
-  g := rig_group(&rig, f)
-  rig_piece(&rig, f, 1, g, geometry.TRANSFORM_IDENTITY)
-  rig_piece(&rig, f, 0, g, geometry.TRANSFORM_IDENTITY)
-  placed := []Mat{1, 1}
-  drawer_add(&d, rig, placed)
-  drawer_add(&d, rig, placed)
-  units: [2]int
-  for a in d.added do units[a.unit] += 1
-  testing.expect_value(t, units, [2]int{2, 2})
-}

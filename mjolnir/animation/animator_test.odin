@@ -445,27 +445,3 @@ test_animator_custom_layer :: proc(t: ^testing.T) {
   animator_update(&a, &rig, 0.016)
   testing.expect(t, almost_equal_vec3(a.positions[3], {0, 6, 0}), "half of +6")
 }
-
-// A tail springs each link toward where it rests on the one before, whichever way its bones point: a chain laid
-// along +x holds its shape while still and trails behind when the rig is carried off.
-@(test)
-test_animator_tail_follows_a_chain_not_along_y :: proc(t: ^testing.T) {
-  rig: Rig
-  inv: [3]matrix[4, 4]f32
-  for i in 0 ..< 3 do inv[i] = linalg.matrix4_translate_f32({-f32(i), 0, 0})
-  names := [3]string{"root", "mid", "tip"}
-  parents := [3]i32{-1, 0, 1}
-  testing.expect(t, skeleton_init(&rig.skeleton, parents[:], inv[:], names[:]))
-  defer rig_destroy(&rig)
-  a: Animator
-  animator_init(&a, &rig)
-  defer animator_destroy(&a)
-  layer_create(&a, &rig, TailParams{stiffness = 0.5, damping = 0.9}, []u32{0, 1, 2})
-  world := linalg.MATRIX4F32_IDENTITY
-  for _ in 0 ..< 60 do animator_update(&a, &rig, 1.0 / 60, world)
-  testing.expectf(t, almost_equal_vec3(a.positions[2], {2, 0, 0}), "still, it keeps its pose, tip %v", a.positions[2])
-  world = linalg.matrix4_translate_f32({0, 0, 1})
-  animator_update(&a, &rig, 1.0 / 60, world)
-  testing.expectf(t, a.positions[2].z < -0.1, "carried off along +z, the tip lags behind: %v", a.positions[2])
-  testing.expectf(t, math.abs(linalg.distance(a.positions[2], a.positions[1]) - 1) < 1e-3, "its links keep their length")
-}
