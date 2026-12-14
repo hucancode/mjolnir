@@ -40,7 +40,9 @@ ShaderHandle :: distinct u32
 
 // DrawState is how a draw shader draws into a camera's lit image. With mesh_vertices its vertex
 // shader reads a mesh's vertices (stage_draw with a MeshHandle); without, it makes its own
-// vertices from the vertex index (stage_draw with a vertex count).
+// vertices from the vertex index (stage_draw with a vertex count). With shadow its draws also
+// cast shadows: the shader's vertex entry vs_shadow places each instance in every shadow view
+// (gpu.slang shadow_draw); an indirect draw casts none.
 DrawState :: struct {
   mesh_vertices: bool,
   topology:      Topology,
@@ -48,6 +50,7 @@ DrawState :: struct {
   blend:         BlendMode,
   depth_test:    bool,
   depth_write:   bool,
+  shadow:        bool,
 }
 
 // DEFAULT_DRAW_STATE draws opaque, culled, depth-tested and depth-writing triangles.
@@ -94,6 +97,8 @@ ShaderKind :: enum u8 {
 @(private)
 Shader :: struct {
   pipeline:      rhi.Pipeline,
+  // a draw shader's depth-only pipeline into the shadow views, 0 when it casts none
+  shadow:        rhi.Pipeline,
   group:         rhi.BindGroup,
   kind:          ShaderKind,
   mesh_vertices: bool,
@@ -103,11 +108,13 @@ Shader :: struct {
   bindings:      [MAX_BINDINGS]Binding,
 }
 
-// What a compute or draw shader pushes: the camera it runs for, then the params (gpu.slang).
+// What a compute or draw shader pushes: the camera (or first shadow view) it runs for, a draw's
+// instance count, then the params (gpu.slang).
 @(private)
 ShaderPush :: struct {
   camera_index: u32,
-  _:            [3]u32,
+  instances:    u32,
+  _:            [2]u32,
   params:       [PARAMS_BYTES]u8,
 }
 #assert(size_of(ShaderPush) == PUSH_SIZE)
@@ -235,6 +242,14 @@ draw_shader_create :: proc(
   if state.mesh_vertices do desc.vertex = mesh_vertex_streams()[:1]
   pipeline, created := dev.graphics_pipeline_create(&self.gpu, desc)
   s := Shader{pipeline = pipeline, group = group, kind = .DRAW, mesh_vertices = state.mesh_vertices}
+  if state.shadow && created {
+    shadow := desc
+    shadow.color_formats = nil
+    shadow.blend = .NONE
+    shadow.vertex_entry = "vs_shadow"
+    shadow.depth = rhi.DepthState{write = true, compare = .LESS_EQUAL, clamp = true, slope_bias = SHADOW_SLOPE_BIAS}
+    s.shadow, created = dev.graphics_pipeline_create(&self.gpu, shadow)
+  }
   copy(s.bindings[:], bindings)
   return shader_add(self, s, created)
 }
@@ -246,6 +261,7 @@ shader_destroy :: proc(self: ^Renderer, handle: ShaderHandle) {
   s := shader(self, handle) or_else nil
   if s == nil do return
   dev.pipeline_retire(&self.gpu, s.pipeline)
+  dev.pipeline_retire(&self.gpu, s.shadow)
   dev.bind_group_retire(&self.gpu, s.group)
   s^ = {}
   containers.slots_free(&self.slots[.SHADERS], u32(handle))
@@ -347,6 +363,7 @@ shader_add :: proc(self: ^Renderer, s: Shader, created: bool) -> (handle: Shader
   }
   if !ok {
     dev.pipeline_retire(&self.gpu, s.pipeline)
+    dev.pipeline_retire(&self.gpu, s.shadow)
     dev.bind_group_retire(&self.gpu, s.group)
     return
   }
@@ -436,9 +453,9 @@ gpu_draw_add :: proc(self: ^Renderer, draw: GpuDraw) {
 }
 
 @(private = "file")
-gpu_bind :: proc(self: ^Renderer, cmd: rhi.CommandList, s: ^Shader, f: u32, params: [PARAMS_BYTES]u8, camera: u32) {
-  push := ShaderPush{camera_index = camera, params = params}
-  dev.cmd_bind_pipeline(&self.gpu, cmd, s.pipeline)
+gpu_bind :: proc(self: ^Renderer, cmd: rhi.CommandList, s: ^Shader, pipeline: rhi.Pipeline, f: u32, params: [PARAMS_BYTES]u8, camera: u32, instances: u32 = 0) {
+  push := ShaderPush{camera_index = camera, instances = instances, params = params}
+  dev.cmd_bind_pipeline(&self.gpu, cmd, pipeline)
   scene_bind(self, cmd, .USER, f)
   dev.cmd_bind_group(&self.gpu, cmd, 1, s.group)
   dev.cmd_push(&self.gpu, cmd, &push, size_of(push))
@@ -465,12 +482,14 @@ gpu_work_declare :: proc(self: ^Renderer) {
   }
 }
 
-// What every staged draw reads: what its shader binds (once per shader) and its arguments.
+// What every staged draw (only the shadow-casting ones with `shadow`) reads: what its shader
+// binds (once per shader) and its arguments.
 @(private)
-gpu_draws_use :: proc(self: ^Renderer, uses: ^[dynamic]GraphUse) {
+gpu_draws_use :: proc(self: ^Renderer, uses: ^[dynamic]GraphUse, shadow := false) {
   seen := make([dynamic]ShaderHandle, context.temp_allocator)
   for &draw in self.gpu_draws {
     s := shader_of(self, draw.shader, .DRAW) or_continue
+    if shadow && (s.shadow == 0 || draw.args != 0) do continue
     if !slice.contains(seen[:], draw.shader) {
       append(&seen, draw.shader)
       bindings_use(self, uses, s, .READ)
@@ -505,7 +524,7 @@ gpu_dispatch_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, i: u3
   work := &self.gpu_work[i]
   s := shader_of(self, work.shader, .COMPUTE) or_else nil
   if s == nil do return
-  gpu_bind(self, cmd, s, f, work.params, u32(MAIN_CAMERA))
+  gpu_bind(self, cmd, s, s.pipeline, f, work.params, u32(MAIN_CAMERA))
   if work.buffer != 0 {
     args := gpu_buffer(self, work.buffer) or_else nil
     if args != nil do dev.cmd_dispatch_indirect(&self.gpu, cmd, args.buffer, work.offset)
@@ -526,7 +545,7 @@ readback_record :: proc(self: ^Renderer, cmd: rhi.CommandList, i: u32) {
 gpu_draws_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, cam: u32) {
   for &draw in self.gpu_draws {
     s := shader_of(self, draw.shader, .DRAW) or_continue
-    gpu_bind(self, cmd, s, f, draw.params, cam)
+    gpu_bind(self, cmd, s, s.pipeline, f, draw.params, cam, draw.instances)
     args: ^GpuBuffer
     if draw.args != 0 do args = gpu_buffer(self, draw.args) or_continue
     switch source in draw.source {
@@ -548,6 +567,29 @@ gpu_draws_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, cam: u32
       }
     }
   }
+}
+
+// Inside the shadow pass: every shadow-casting direct draw, its instances into `views` shadow
+// views from `first_view` at once (a layered pass draws them in one draw, gpu.slang shadow_draw).
+@(private)
+gpu_shadow_draws_record :: proc(self: ^Renderer, cmd: rhi.CommandList, f: u32, first_view, views: u32) -> (drew: bool) {
+  for &draw in self.gpu_draws {
+    s := shader_of(self, draw.shader, .DRAW) or_continue
+    if s.shadow == 0 || draw.args != 0 || draw.instances == 0 do continue
+    gpu_bind(self, cmd, s, s.shadow, f, draw.params, first_view, draw.instances)
+    drew = true
+    switch source in draw.source {
+    case MeshHandle:
+      mesh := write_table(self, .MESHES, MeshData)[u32(source)]
+      if mesh.index_count == 0 do continue
+      dev.cmd_bind_vertex(&self.gpu, cmd, 0, mesh_buffer(self, .VERTEX), int(mesh.vertex_offset) * size_of(geometry.Vertex))
+      dev.cmd_bind_index(&self.gpu, cmd, mesh_buffer(self, .INDEX), int(mesh.first_index) * size_of(u32))
+      dev.cmd_draw_indexed(&self.gpu, cmd, mesh.index_count, draw.instances * views, 0, 0, 0)
+    case VertexCount:
+      dev.cmd_draw(&self.gpu, cmd, u32(source), draw.instances * views, 0, 0)
+    }
+  }
+  return
 }
 
 // After a frame submits: its work ran, and its draws stay until a tick stages others.

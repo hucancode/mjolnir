@@ -20,7 +20,8 @@
 
 struct GpuPush {
     uint camera_index;
-    uint _gpu_pad0;
+    // a draw's instance count
+    uint instances;
     uint _gpu_pad1;
     uint _gpu_pad2;
     Params params;
@@ -31,6 +32,32 @@ PUSH_BLOCK(GpuPush, gpu)
 // every texture, by TextureHandle
 [vk::binding(0, 2)] Texture2D textures[];
 #endif
+
+// What one vertex of a shadow-casting draw (DrawState.shadow, entry vs_shadow) renders: instance
+// `instance` into shadow view `view`, every instance into every shadow view. On Vulkan the views
+// are layers of one pass: write view.layer to SV_RenderTargetArrayIndex.
+//
+//     struct ShadowOut { float4 clip : SV_Position; #if !BACKEND_WGPU uint layer : SV_RenderTargetArrayIndex; #endif }
+//     [shader("vertex")] ShadowOut vs_shadow(MeshVertex v, uint id : SV_InstanceID) {
+//         ShadowDraw d = shadow_draw(id);
+//         ShadowOut o; o.clip = clip_output(mul(d.view.view_projection, world_of(d.instance, v.position)));
+//     #if !BACKEND_WGPU
+//         o.layer = d.view.layer;
+//     #endif
+//         return o; }
+struct ShadowDraw {
+    uint instance;
+    View view;
+}
+
+ShadowDraw shadow_draw(uint instance_id)
+{
+    uint n = max(gpu.instances, 1u);
+    ShadowDraw d;
+    d.instance = instance_id % n;
+    d.view = views[gpu.camera_index + instance_id / n];
+    return d;
+}
 
 // A mesh's vertex (DrawState.mesh_vertices); without one, build vertices from SV_VertexID.
 struct MeshVertex {

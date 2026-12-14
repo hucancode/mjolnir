@@ -1,4 +1,5 @@
-// Atlas: a robot built from hinges and ball joints, driven by channels. Watch it dance, or pose it.
+// Atlas: a robot built from hinges and ball joints, driven by channels. Watch it dance, pose it, or
+// watch it assemble out of its scattered pieces. Its pieces are drawn at once by mech.Drawer.
 // Its feet stand on the floor by mjolnir's leg and foot IK (animation.leg_measure, foot_measure,
 // foot_solve): the dance only says where each sole goes, and the foot lands on its heel, stands
 // flat, peels its heel up and rolls over its hinged toes, which follow it through (LagHistory).
@@ -16,6 +17,7 @@ import "mjolnir/animation"
 import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/input"
+import "mjolnir/mech"
 import "mjolnir/platform"
 import "mjolnir/render"
 import "mjolnir/world"
@@ -60,6 +62,10 @@ RIGHT :: len(Channel) - int(Channel.SHOULDER)
 CHANNEL_COUNT :: len(Channel) + RIGHT
 Pose :: [CHANNEL_COUNT]f32
 MAX_JOINT_SPEED :: 3.5
+BUILD_SECONDS :: 6
+// how far the robot's pieces fly to assemble, against the dragon's
+ROBOT_REACH :: 0.3
+MAX_PIECES :: 2048
 
 Tier :: enum u8 {
   CORE,
@@ -229,13 +235,6 @@ Bone :: struct {
   rest:   quaternion128,
   axis:   Axis,
   bind:   Bind,
-  node:   world.NodeHandle,
-}
-
-BonePose :: struct {
-  user:     world.NodeHandle,
-  position: [3]f32,
-  rotation: quaternion128,
 }
 
 Frame :: struct {
@@ -251,12 +250,6 @@ Mesh :: enum {
   SPHERE,
   FOOT_SLOPE,
   HEEL_SLOPE,
-}
-
-Piece :: struct {
-  node: world.NodeHandle,
-  mesh: Mesh,
-  key:  u32,
 }
 
 Leg :: struct {
@@ -299,12 +292,20 @@ App :: struct {
   debug:     debugui.Context,
   orbit:     render.Orbit,
   bones:     [dynamic]Bone,
-  poses:     [dynamic]BonePose,
-  meshes:    [Mesh]render.MeshHandle,
-  materials: [len(PALETTE)]render.MaterialHandle,
-  pieces:    [dynamic]Piece,
+  // the pieces on the bones, drawn at once; a piece's colour is picked by its key and the seed
+  body:      mech.Rig,
+  drawer:    mech.Drawer,
+  units:     [Mesh]int,
+  keys:      [dynamic]u32,
+  build:     struct {
+    t:       f32,
+    playing: bool,
+    // the bones when the build began: where the parts park, fixed in the world
+    begun:   [dynamic]mech.Mat,
+  },
   part:      string,
   count:     int,
+  group:     int,
   seed:      u32,
   leg:       Leg, // the left one: both are alike
   rig:       animation.Pose, // the bones as mjolnir's animation sees them, posed by the channels then IK
@@ -355,6 +356,7 @@ main :: proc() {
   app.current = HOME
   app.dancing = true
   app.foot_ik = true
+  app.build.playing = true
   app.tempo = 60 / PERIOD
   app.seed = rand.uint32()
   if !platform.init(&app.platform, 1280, 720, "Atlas") do return
@@ -385,21 +387,22 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {20, 0.05, 20})
 
+  if !mech.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
   disc_r := shoulder_disc_radius()
-  app.meshes = {
-    .BOX           = render.mesh_create(r, geometry.make_cube()),
-    .CYLINDER      = render.mesh_create(r, geometry.make_cylinder(segments = 24, height = 1)),
-    .HALF_CYLINDER = render.mesh_create(r, geometry.make_cylinder(segments = 16, height = 1, arc = math.PI)),
-    .SHOULDER_CONE = render.mesh_create(r, geometry.make_cone(segments = 24, height = 1, top_radius = disc_r / (disc_r + 0.07))),
-    .SPHERE        = render.mesh_create(r, geometry.make_sphere()),
-    .FOOT_SLOPE    = render.mesh_create(r, geometry.make_wedge(0.55)),
-    .HEEL_SLOPE    = render.mesh_create(r, geometry.make_wedge(0.7)),
+  meshes := [Mesh]geometry.Mesh {
+    .BOX           = geometry.make_cube(),
+    .CYLINDER      = geometry.make_cylinder(segments = 24, height = 1),
+    .HALF_CYLINDER = geometry.make_cylinder(segments = 16, height = 1, arc = math.PI),
+    .SHOULDER_CONE = geometry.make_cone(segments = 24, height = 1, top_radius = disc_r / (disc_r + 0.07)),
+    .SPHERE        = geometry.make_sphere(),
+    .FOOT_SLOPE    = geometry.make_wedge(0.55),
+    .HEEL_SLOPE    = geometry.make_wedge(0.7),
   }
-  for color, i in PALETTE {
-    app.materials[i] = render.material_create(r, render.make_material(base_color_factor = {color.r, color.g, color.b, 1}, metallic_factor = 0.2, roughness_factor = 0.45))
-  }
+  for mesh, m in meshes do app.units[m] = mech.drawer_unit(&app.drawer, r, mesh)
   build(app)
+  recolor(app)
   stand(app)
+  orb_sphere := render.mesh_create(r, geometry.make_sphere())
   for color, i in ORB_COLORS {
     light, ok := render.light_create(r, render.make_point_light(color, 30, 12))
     if !ok do continue
@@ -414,7 +417,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
     }
     orb.node = mjolnir.spawn(&app.scene, r, light, orb_position(orb^, 0))
     material := render.material_create(r, render.make_material(base_color_factor = {color.r, color.g, color.b, 1}, emissive_factor = 5))
-    mjolnir.spawn(&app.scene, r, render.MeshAttachment{mesh = app.meshes[.SPHERE], material = material, no_shadow = true}, scale = ORB_SIZE, parent = orb.node)
+    mjolnir.spawn(&app.scene, r, render.MeshAttachment{mesh = orb_sphere, material = material, no_shadow = true}, scale = ORB_SIZE, parent = orb.node)
   }
 
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 7, target = {0, 2.6, 0}}
@@ -422,7 +425,10 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 }
 
 shutdown :: proc(app: ^App) {
-  delete(app.pieces)
+  mech.drawer_destroy(&app.drawer, &app.renderer)
+  mech.rig_destroy(&app.body)
+  delete(app.keys)
+  delete(app.build.begun)
   for &f in app.feet do animation.lag_history_destroy(&f.history)
   for c in app.bone_corners do delete(c)
   delete(app.corners)
@@ -438,7 +444,6 @@ shutdown :: proc(app: ^App) {
   delete(app.rig.limits)
   choreo_destroy(&app.choreo)
   delete(app.bones)
-  delete(app.poses)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
   render.shutdown(&app.renderer)
@@ -455,6 +460,8 @@ update :: proc(app: ^App, dt: f32) {
   if app.dancing do choreo_step(&app.choreo, dt * app.tempo * PERIOD / 60, &app.pose)
   step := MAX_JOINT_SPEED * dt
   for &v, i in app.current do v += clamp(app.pose[i] - v, -step, step)
+  if app.build.playing do app.build.t = min(1, app.build.t + dt / BUILD_SECONDS)
+  app.build.playing &= app.build.t < 1
   pose(app)
   app.time += dt
   for orb in app.orbs do world.transform(&app.scene, orb.node).position = orb_position(orb, app.time)
@@ -478,8 +485,31 @@ pose :: proc(app: ^App) {
   }
   solve(app, solved[:], {0, app.root_y - drop, 0})
   if app.foot_ik do for side in Side do stand_on(app, side)
-  world.set_world_poses(&app.scene, bone_poses(app))
+  show(app)
 }
+
+// show draws the pieces on the bones as solved, or flying to them while the robot assembles.
+show :: proc(app: ^App) {
+  body := app.body
+  bones := make([]mech.Mat, len(app.bones), context.temp_allocator)
+  for &m, i in bones do m = linalg.matrix4_from_trs_f32(app.rig.positions[i], app.rig.rotations[i], 1)
+  live := make([]mech.Mat, len(body.pieces), context.temp_allocator)
+  mech.pieces_world(body, bones, live)
+  placed := live
+  if app.build.t == 0 || len(app.build.begun) != len(bones) {
+    resize(&app.build.begun, len(bones))
+    copy(app.build.begun[:], bones)
+  }
+  if app.build.t < 1 {
+    placed = make([]mech.Mat, len(body.pieces), context.temp_allocator)
+    flight := mech.ASSEMBLY
+    flight.reach = ROBOT_REACH
+    mech.assemble(body, bones, live, app.build.begun[:], app.build.t, flight, placed)
+  }
+  mech.drawer_add(&app.drawer, body, placed)
+  mech.drawer_stage(&app.drawer, &app.renderer)
+}
+
 
 // stand_on puts foot `side`'s sole where the channels put it, but never below the floor (y = 0),
 // by mjolnir's leg and foot IK: the leg reaches it, the foot lands heel first, stands flat, peels
@@ -502,13 +532,6 @@ stand_on :: proc(app: ^App, side: Side) {
   for b in chain do moved[b] = true
   animation.pose_propagate(p, moved)
   animation.foot_conform(p, f.foot, app.corners[:], app.conforms[:], toes)
-}
-
-// bone_poses is the bones as last solved, for the scene.
-bone_poses :: proc(app: ^App) -> []BonePose {
-  resize(&app.poses, len(app.bones))
-  for b, i in app.bones do app.poses[i] = {b.node, app.rig.positions[i], app.rig.rotations[i]}
-  return app.poses[:]
 }
 
 hip_drop :: proc(app: ^App, level: f32) -> f32 {
@@ -579,13 +602,12 @@ rig_init :: proc(app: ^App) {
   }
 }
 
-// material_of is the color a piece's key gets with the current seed.
-material_of :: proc(app: ^App, key: u32) -> render.MaterialHandle {
-  return app.materials[(key ~ app.seed) % len(PALETTE)]
-}
-
+// recolor gives every piece the colour its key picks with the current seed.
 recolor :: proc(app: ^App) {
-  for p in app.pieces do render.attach(&app.renderer, p.node, render.MeshAttachment{mesh = app.meshes[p.mesh], material = material_of(app, p.key)})
+  for &p, i in app.body.pieces {
+    c := PALETTE[(app.keys[i] ~ app.seed) % len(PALETTE)]
+    p.color = {c.r, c.g, c.b, 1}
+  }
 }
 
 panel :: proc(app: ^App) {
@@ -602,6 +624,8 @@ panel :: proc(app: ^App) {
       recolor(app)
     }
     mu.layout_row(ctx, {110, -1}, 0)
+    if .SUBMIT in mu.button(ctx, "Assemble") do app.build.t, app.build.playing = 0, true
+    if .CHANGE in mu.slider(ctx, &app.build.t, 0, 1, 0, "%.2f") do app.build.playing = false
     mu.label(ctx, "tempo")
     mu.slider(ctx, &app.tempo, 20, 160, 1, "%.0f bpm")
     mu.label(ctx, "antic")
@@ -643,20 +667,19 @@ at :: proc(f: Frame, position: [3]f32, rotation := linalg.QUATERNIONF32_IDENTITY
 }
 
 part :: proc(app: ^App, name: string) {
-  app.part, app.count = name, 0
+  app.part, app.count, app.group = name, 0, -1
 }
 
 piece :: proc(app: ^App, f: Frame, mesh: Mesh, scale: [3]f32, position: [3]f32 = {}, rotation := linalg.QUATERNIONF32_IDENTITY, next := true) {
-  node := world.spawn(&app.scene, parent = app.bones[f.bone].node)
   placed := geometry.transform_mul(f.place, {position, rotation, scale})
-  world.transform(&app.scene, node)^ = placed
   if side, ok := app.collect.?; ok && (mesh == .BOX || mesh == .FOOT_SLOPE || mesh == .HEEL_SLOPE) {
     for c in CUBE_CORNERS do append(&app.bone_corners[side], animation.BoneCorner{u32(f.bone), geometry.transform_point(placed, c)})
   }
   key := hash.fnv32a(transmute([]u8)fmt.tprintf("%s %d", app.part, app.count))
-  append(&app.pieces, Piece{node, mesh, key})
+  if app.group < 0 do app.group = mech.rig_group(&app.body, f.bone)
+  mech.rig_piece(&app.body, f.bone, app.units[mesh], app.group, placed)
+  append(&app.keys, key)
   if next do app.count += 1
-  render.attach(&app.renderer, node, render.MeshAttachment{mesh = app.meshes[mesh], material = material_of(app, key)})
 }
 
 box :: proc(app: ^App, f: Frame, size, position: [3]f32, rotation := linalg.QUATERNIONF32_IDENTITY, mesh := Mesh.BOX) {
@@ -669,7 +692,8 @@ cylinder :: proc(app: ^App, f: Frame, radius, height: f32, position: [3]f32 = {}
 }
 
 bone :: proc(app: ^App, parent: int, offset: [3]f32 = {}, rest := linalg.QUATERNIONF32_IDENTITY, axis := Axis.X, bind := Bind{}) -> int {
-  append(&app.bones, Bone{parent, offset, rest, axis, bind, world.spawn(&app.scene)})
+  append(&app.bones, Bone{parent, offset, rest, axis, bind})
+  mech.rig_frame(&app.body, parent, .FIXED, {offset, rest, 1})
   return len(app.bones) - 1
 }
 

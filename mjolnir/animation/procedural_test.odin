@@ -95,7 +95,7 @@ leg_at :: proc(p: LegParams) -> Leg {
 test_leg_grounded :: proc(t: ^testing.T) {
   p := leg_params({1, 0, 0})
   leg := leg_at(p)
-  leg_step(&leg, p, 0.5)
+  stride_step(&leg, p, 0.5)
   testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
 }
 
@@ -104,7 +104,7 @@ test_leg_lift_at_cycle_start :: proc(t: ^testing.T) {
   p := leg_params({0, 0, 0})
   leg := leg_at(p)
   leg.target = {1, 0, 0}
-  leg_step(&leg, p, 0.1)
+  stride_step(&leg, p, 0.1)
   testing.expect(t, leg.foot.y > 0, "foot lifted")
   testing.expect(t, leg.foot.x > 0 && leg.foot.x < 1, "foot moving horizontally")
 }
@@ -114,7 +114,7 @@ test_leg_lift_peaks_halfway :: proc(t: ^testing.T) {
   p := leg_params({0, 0, 0}, lift_height = 1)
   leg := leg_at(p)
   leg.target = {1, 0, 0}
-  leg_step(&leg, p, 0.2)
+  stride_step(&leg, p, 0.2)
   testing.expectf(t, math.abs(leg.foot.y - 1) < 1e-5, "lift_height at half the lift, got %v", leg.foot)
 }
 
@@ -123,9 +123,9 @@ test_leg_landing :: proc(t: ^testing.T) {
   p := leg_params({0, 0, 0})
   leg := leg_at(p)
   leg.target = {1, 0, 0}
-  leg_step(&leg, p, 0.2)
+  stride_step(&leg, p, 0.2)
   testing.expect(t, leg.foot.y > 0, "foot in the air")
-  leg_step(&leg, p, 0.3)
+  stride_step(&leg, p, 0.3)
   testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
   testing.expect_value(t, leg.last_target, [3]f32{1, 0, 0})
 }
@@ -136,8 +136,8 @@ test_leg_time_offset :: proc(t: ^testing.T) {
   leg1, leg2 := leg_at(p1), leg_at(p2)
   leg1.target = {1, 0, 0}
   leg2.target = {1, 0, 0}
-  leg_step(&leg1, p1, 0.1)
-  leg_step(&leg2, p2, 0.1)
+  stride_step(&leg1, p1, 0.1)
+  stride_step(&leg2, p2, 0.1)
   testing.expect(t, leg1.foot.y > 0, "leg 1 lifting")
   testing.expect_value(t, leg2.foot.y, 0.0)
 }
@@ -147,10 +147,10 @@ test_leg_retarget_mid_flight :: proc(t: ^testing.T) {
   p := leg_params({0, 0, 0})
   leg := leg_at(p)
   leg.target = {1, 0, 0}
-  leg_step(&leg, p, 0.2)
+  stride_step(&leg, p, 0.2)
   mid := leg.foot
   leg.target = {2, 0, 0}
-  leg_step(&leg, p, 0.1)
+  stride_step(&leg, p, 0.1)
   testing.expect(t, leg.foot.x > mid.x, "retargets toward the new spot")
 }
 
@@ -159,7 +159,7 @@ test_leg_zero_duration :: proc(t: ^testing.T) {
   p := leg_params({0, 0, 0}, lift_duration = 0)
   leg := leg_at(p)
   leg.target = {1, 0, 0}
-  leg_step(&leg, p, 0.1)
+  stride_step(&leg, p, 0.1)
   testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
 }
 
@@ -168,7 +168,7 @@ test_leg_skips_lift_for_nearby_target :: proc(t: ^testing.T) {
   p := leg_params({1, 0, 0})
   leg := leg_at(p)
   leg.target = {1.05, 0, 0}
-  leg_step(&leg, p, 0.1)
+  stride_step(&leg, p, 0.1)
   testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
   testing.expect_value(t, leg.last_target, [3]f32{1, 0, 0})
 }
@@ -177,8 +177,8 @@ test_leg_skips_lift_for_nearby_target :: proc(t: ^testing.T) {
 test_leg_target_leads_root_motion :: proc(t: ^testing.T) {
   p := leg_params({1, 0, 0}, lift_duration = 0.5)
   leg := leg_at(p)
-  leg_follow(&leg, p, 0.1, {0, 0, 0})
-  leg_follow(&leg, p, 0.1, {2, 0, 0})
+  stride_follow(&leg, p, 0.1, {0, 0, 0})
+  stride_follow(&leg, p, 0.1, {2, 0, 0})
   testing.expect_value(t, leg.target, [3]f32{13, 0, 0})
 }
 
@@ -187,14 +187,14 @@ test_leg_full_cycle :: proc(t: ^testing.T) {
   p := leg_params({0, 0, 0})
   leg := leg_at(p)
   leg.target = {1, 0, 0}
-  leg_step(&leg, p, 0.2)
+  stride_step(&leg, p, 0.2)
   testing.expect(t, leg.foot.y > 0, "lifting")
-  leg_step(&leg, p, 0.3)
+  stride_step(&leg, p, 0.3)
   testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
-  leg_step(&leg, p, 1.5)
+  stride_step(&leg, p, 1.5)
   testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
   leg.target = {2, 0, 0}
-  leg_step(&leg, p, 0.2)
+  stride_step(&leg, p, 0.2)
   testing.expect(t, leg.foot.y > 0, "lifts again next cycle")
 }
 

@@ -1,0 +1,57 @@
+package mech
+
+import "core:math/linalg"
+
+// Drag is follow-through with nothing authored: a joint value pulled behind the body's own motion,
+// a tail swinging out of a turn and a streamer trailing a dive. The root turning at ω and speeding
+// up by a (both root space) pulls value `value` toward
+//   -gain · dot(axis, ω + cross(arm, a))
+// where axis is the joint's turn axis and arm reaches from it to what it carries, both root space
+// at rest: the turn is resisted and the swung mass lags. A damped spring (stiffness, damping) chases
+// that pull, so a soft link far down a chain whips after a stiff one near the body.
+Drag :: struct {
+  value:              i32,
+  axis, arm:          [3]f32,
+  gain:               f32,
+  stiffness, damping: f32,
+}
+
+// DragState is a drag's spring: how far it has pulled its value, and how fast.
+DragState :: struct {
+  offset, speed: f32,
+}
+
+// drag_chain adds a Drag for every turning value of frames `chain` (head first, each the parent of
+// the next): pulled `gain`, its spring `stiffness` near the body down to stiffness·`soften` at the
+// tip. `rest` are the frames at rest (frames_world of a zero pose under the identity).
+drag_chain :: proc(drags: ^[dynamic]Drag, rig: Rig, rest: []Mat, chain: []int, gain, stiffness, damping: f32, soften: f32 = 0.5) {
+  for i, k in chain {
+    f := rig.frames[i]
+    if f.kind == .SLIDE || f.kind == .FIXED do continue
+    tip := mat_position(rest[chain[k + 1]]) if k + 1 < len(chain) else mat_position(rest[i]) + mat_vector(rest[i], {0, 1, 0})
+    parent := rest[f.parent] if f.parent >= 0 else Mat(1)
+    u := f32(k) / f32(max(len(chain) - 1, 1))
+    for v in 0 ..< KIND_VALUES[f.kind] {
+      append(drags, Drag{
+        value     = f.first + i32(v),
+        axis      = linalg.normalize0(mat_vector(parent, frame_axis(f, v))),
+        arm       = tip - mat_position(rest[i]),
+        gain      = gain,
+        stiffness = stiffness * (1 + (soften - 1) * u),
+        damping   = damping,
+      })
+    }
+  }
+}
+
+// drag_step springs every drag toward its pull by the root's turn `omega` and speeding up `accel`
+// (root space) over dt, and adds what it pulled to `values`.
+drag_step :: proc(drags: []Drag, state: []DragState, omega, accel: [3]f32, dt: f32, values: []f32) {
+  for d, i in drags {
+    s := &state[i]
+    pull := -d.gain * linalg.dot(d.axis, omega + linalg.cross(d.arm, accel))
+    s.speed += (d.stiffness * (pull - s.offset) - d.damping * s.speed) * dt
+    s.offset += s.speed * dt
+    values[d.value] += s.offset
+  }
+}

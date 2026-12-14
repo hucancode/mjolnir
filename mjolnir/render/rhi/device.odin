@@ -316,6 +316,8 @@ GraphicsPipelineDesc :: struct {
   constants:     []u32,
   // lines instead of filled triangles, where the API can (not WebGPU)
   wireframe:     bool,
+  // the vertex stage's entry point; nil is vs_main
+  vertex_entry:  cstring,
 }
 
 // LoadOp is what a pass target holds when the pass begins.

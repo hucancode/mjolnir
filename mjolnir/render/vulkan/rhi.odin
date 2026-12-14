@@ -627,7 +627,7 @@ rhi_graphics_pipeline_create :: proc(b: ^Backend, desc: rhi.GraphicsPipelineDesc
   if !check(module_res, "rhi shader module") do return 0, false
   defer vk.DestroyShaderModule(b.gctx.device, module, nil)
   stage_flags := [2]vk.ShaderStageFlags{{.VERTEX}, {.FRAGMENT}}
-  entry_points := [2]cstring{"vs_main", "fs_main"}
+  entry_points := [2]cstring{desc.vertex_entry if desc.vertex_entry != nil else "vs_main", "fs_main"}
   for i in 0 ..< (2 if len(desc.color_formats) > 0 else 1) {
     stages[stage_count] = {
       sType               = .PIPELINE_SHADER_STAGE_CREATE_INFO,

@@ -492,7 +492,7 @@ rhi_graphics_pipeline_create :: proc(b: ^Backend, desc: rhi.GraphicsPipelineDesc
       layout = layout,
       vertex = {
         module = module,
-        entryPoint = "vs_main",
+        entryPoint = string(desc.vertex_entry) if desc.vertex_entry != nil else "vs_main",
         constantCount = uint(len(constants)),
         constants = raw_data(constants),
         bufferCount = uint(len(buffers)),

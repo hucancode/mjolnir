@@ -12,15 +12,18 @@ import "mjolnir"
 import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/input"
+import "mjolnir/mech"
 import "mjolnir/platform"
 import "mjolnir/render"
 import "mjolnir/world"
 
 DEG :: math.PI / 180
 LAP_SECONDS :: 4
+BUILD_SECONDS :: 6
 STROKES :: 4
 SWING :: 22 * DEG
 BEND :: 20 * DEG
+MAX_PIECES :: 4096
 
 LOOP := [?][3]f32{{7.8, 5.5, 0}, {5.5, 2.7, 5.5}, {0, 5.2, 7.7}, {-5.5, 2.5, 5.5}, {-7.8, 5.6, 0}, {-5.5, 2.6, -5.5}, {0, 5.0, -7.7}, {5.5, 2.8, -5.5}}
 
@@ -49,8 +52,7 @@ Pose :: struct {
 
 REST_POSE :: Pose{0, 12 * DEG, math.PI / 6, math.PI / 4, -25 * DEG, 35 * DEG}
 
-// Axis is what a bone turns about: its x or y by its angle, or FREE, facing its aim (skeleton
-// space).
+// Axis is what a bone turns about: its x or y by its angle, or FREE, placed by the track.
 Axis :: enum u8 {
   X,
   Y,
@@ -58,16 +60,7 @@ Axis :: enum u8 {
 }
 
 @(rodata)
-AXES := [Axis][3]f32{.X = X, .Y = Y, .FREE = {}}
-
-Bone :: struct {
-  parent: int,
-  offset: [3]f32,
-  rest:   quaternion128,
-  axis:   Axis,
-  angle:  f32,
-  aim:    quaternion128,
-}
+KINDS := [Axis]mech.Kind{.X = .PIN, .Y = .SPIN, .FREE = .FIXED}
 
 Link :: struct {
   part:   PartKind,
@@ -82,51 +75,38 @@ Link :: struct {
   first:  int,
   bone:   int,
   seat:   geometry.Transform,
-  depth:  int,
 }
 
-Piece :: struct {
-  node:  world.NodeHandle,
-  bone:  int,
-  group: int,
-  index: int,
-  unit:  Unit,
-  place: geometry.Transform,
-  key:   u32,
-}
-
-Group :: struct {
-  link, count, pieces: int,
-}
-
-Snapshot :: struct {
-  bones:   [dynamic]geometry.Transform,
-  pieces:  [dynamic]geometry.Transform,
-  centers: [dynamic][3]f32,
-  normals: [dynamic][3]f32,
-}
+// what a piece's colour is picked by: its unit and size, mixed with the seed
+Key :: u32
 
 App :: struct {
-  platform:  platform.Platform,
-  scene:     world.World,
-  renderer:  render.Renderer,
-  input:     input.State,
-  debug:     debugui.Context,
-  orbit:     render.Orbit,
-  loop:      geometry.Arc([3]f32),
-  total:     f32,
-  meshes:    map[Unit]render.MeshHandle,
-  materials: [len(PALETTE)]render.MaterialHandle,
-  links:     [dynamic]Link,
-  bones:     [dynamic]Bone,
-  pieces:    [dynamic]Piece,
-  groups:    [dynamic]Group,
-  cursor:    struct {
+  platform: platform.Platform,
+  scene:    world.World,
+  renderer: render.Renderer,
+  input:    input.State,
+  debug:    debugui.Context,
+  orbit:    render.Orbit,
+  loop:     geometry.Arc([3]f32),
+  total:    f32,
+  units:    map[Unit]int,
+  links:    [dynamic]Link,
+  // the link each group gathers, to set its normal once the link is seated
+  grouped:  [dynamic]int,
+  keys:     [dynamic]Key,
+  rig:      mech.Rig,
+  drawer:   mech.Drawer,
+  rest:     []mech.Mat,
+  cursor:   struct {
     bone, group: int,
     seat: geometry.Transform,
   },
-  live:     Snapshot,
-  build:    Build,
+  build:    struct {
+    t:       f32,
+    playing: bool,
+    // the frames when the build began: where the parts park, fixed in the world
+    begun:   [dynamic]mech.Mat,
+  },
   pose:     Pose,
   seed:     u32,
   autoplay: bool,
@@ -140,7 +120,7 @@ main :: proc() {
   app.autoplay = true
   app.spin = 0.3
   app.seed = rand.uint32()
-  build_play(app)
+  app.build.playing = true
   if !platform.init(&app.platform, 1280, 720, "Dragon") do return
   if !render.init(&app.renderer, app.platform.window) do return
   if !world.init(&app.scene) do return
@@ -167,26 +147,25 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   sun := render.light_create(r, render.make_directional_light())
   mjolnir.spawn(&app.scene, r, sun, rotation = linalg.quaternion_from_forward_and_up([3]f32{-0.4, -1, -0.3}, [3]f32{0, 1, 0}))
   if !debugui.init(&app.debug, r) do return .FAIL
+  if !mech.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {24, 0.05, 24})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 40, radius = 20)), {0, 4, 0})
-
-  for color, i in PALETTE {
-    app.materials[i] = render.material_create(r, render.make_material(base_color_factor = {color.r, color.g, color.b, 1}, metallic_factor = 0.2, roughness_factor = 0.45))
-  }
   build(app)
+  recolor(app)
 
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 20, target = {0, 3, 0}}
   return .READY
 }
 
 shutdown :: proc(app: ^App) {
-  snapshot_destroy(&app.live)
-  build_destroy(&app.build)
-  delete(app.meshes)
-  delete(app.groups)
-  delete(app.pieces)
-  delete(app.bones)
+  mech.drawer_destroy(&app.drawer, &app.renderer)
+  mech.rig_destroy(&app.rig)
+  delete(app.rest)
+  delete(app.build.begun)
+  delete(app.units)
+  delete(app.keys)
+  delete(app.grouped)
   delete(app.links)
   geometry.destroy(&app.loop)
   world.shutdown(&app.scene)
@@ -205,18 +184,34 @@ update :: proc(app: ^App, dt: f32) {
   mjolnir.orbit_drag(&app.orbit, render.main_camera(&app.renderer), &app.input)
 
   if app.autoplay do app.pose.offset = math.mod(app.pose.offset + dt / LAP_SECONDS, 1)
-  build_step(app, dt)
+  if app.build.playing do app.build.t = min(1, app.build.t + dt / BUILD_SECONDS)
+  app.build.playing &= app.build.t < 1
   place(app)
   mjolnir.update(&app.scene, &app.renderer, dt)
 }
 
+// place poses the dragon at its loop offset: the spine on the loop, the limbs and jaw by the pose,
+// every piece on its bone, or flying to it while it assembles.
 place :: proc(app: ^App) {
-  snapshot(app, app.pose.offset, &app.live)
-  if app.build.t < 1 {
-    assemble(app)
-    return
+  rig := app.rig
+  values := make([]f32, rig.values, context.temp_allocator)
+  pins := make([]mech.Mat, len(rig.frames), context.temp_allocator)
+  world := make([]mech.Mat, len(rig.frames), context.temp_allocator)
+  live := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
+  ride(app, app.pose, values, pins)
+  mech.frames_world(rig, values, 1, world, pins)
+  mech.pieces_world(rig, world, live)
+  placed := live
+  if app.build.t == 0 || len(app.build.begun) != len(world) {
+    resize(&app.build.begun, len(world))
+    copy(app.build.begun[:], world)
   }
-  for p, i in app.pieces do show(app, p, app.live.pieces[i])
+  if app.build.t < 1 {
+    placed = make([]mech.Mat, len(rig.pieces), context.temp_allocator)
+    mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
+  }
+  mech.drawer_add(&app.drawer, rig, placed)
+  mech.drawer_stage(&app.drawer, &app.renderer)
 }
 
 panel :: proc(app: ^App) {
@@ -236,9 +231,8 @@ panel :: proc(app: ^App) {
       recolor(app)
     }
     mu.layout_row(ctx, {110, -1}, 0)
-    if .SUBMIT in mu.button(ctx, "Assemble") do build_play(app)
-    before := app.build.t
-    if .CHANGE in mu.slider(ctx, &app.build.t, 0, 1, 0, "%.2f") do build_scrub(app, before)
+    if .SUBMIT in mu.button(ctx, "Assemble") do app.build.t, app.build.playing = 0, true
+    if .CHANGE in mu.slider(ctx, &app.build.t, 0, 1, 0, "%.2f") do app.build.playing = false
   }
   if debugui.window(&app.debug, "Rig", {970, 20, 290, 200}, {.RIGHT, .TOP}) {
     mu.layout_row(ctx, {110, -1}, 0)
@@ -262,9 +256,9 @@ angle_slider :: proc(ctx: ^mu.Context, label: string, value: ^f32, lo, hi: f32) 
   if .CHANGE in mu.slider(ctx, &degrees, lo, hi, 1, "%.0f") do value^ = degrees * DEG
 }
 
-mesh :: proc(app: ^App, unit: Unit) -> render.MeshHandle {
-  if handle, ok := app.meshes[unit]; ok do return handle
-  r := &app.renderer
+// unit is the drawer's unit mesh of `unit`, made the first time.
+unit :: proc(app: ^App, unit: Unit) -> int {
+  if id, ok := app.units[unit]; ok do return id
   g: geometry.Mesh
   switch unit.kind {
   case .BOX:
@@ -280,50 +274,40 @@ mesh :: proc(app: ^App, unit: Unit) -> render.MeshHandle {
   case .SPHERE:
     g = geometry.make_sphere()
   }
-  handle := render.mesh_create(r, g)
-  app.meshes[unit] = handle
-  return handle
-}
-
-attach :: proc(app: ^App, p: Piece) {
-  material := app.materials[(p.key ~ app.seed) % len(PALETTE)]
-  render.attach(&app.renderer, p.node, render.MeshAttachment{mesh = mesh(app, p.unit), material = material})
+  id := mech.drawer_unit(&app.drawer, &app.renderer, g)
+  app.units[unit] = id
+  return id
 }
 
 recolor :: proc(app: ^App) {
-  for p in app.pieces do attach(app, p)
+  for &p, i in app.rig.pieces {
+    c := PALETTE[(app.keys[i] ~ app.seed) % len(PALETTE)]
+    p.color = {c.r, c.g, c.b, 1}
+  }
 }
 
 add :: proc(app: ^App, shape: Shape) {
-  s := shape
+  shape := shape
   c := &app.cursor
-  index := app.groups[c.group].count
-  app.groups[c.group].count += 1
-  app.groups[c.group].pieces += s.count
-  for part in s.parts[:s.count] {
+  for part in shape.parts[:shape.count] {
     scale := part.place.scale
     key := fmt.tprintf("%v %.4f %.4f %.4f %.4f", part.unit.kind, part.unit.param, scale.x, scale.y, scale.z)
-    p := Piece {
-      node  = world.spawn(&app.scene),
-      bone  = c.bone,
-      group = c.group,
-      index = index,
-      unit  = part.unit,
-      place = geometry.transform_mul(c.seat, part.place),
-      key   = hash.fnv32a(transmute([]u8)key),
-    }
-    append(&app.pieces, p)
-    attach(app, p)
+    mech.rig_piece(&app.rig, c.bone, unit(app, part.unit), c.group, geometry.transform_mul(c.seat, part.place))
+    append(&app.keys, hash.fnv32a(transmute([]u8)key))
   }
 }
 
 emit :: proc(app: ^App, bone: int, seat := geometry.TRANSFORM_IDENTITY) {
-  app.cursor = {bone, len(app.groups) - 1, seat}
+  app.cursor = {bone, len(app.rig.groups) - 1, seat}
+}
+
+group :: proc(app: ^App, link: int) {
+  mech.rig_group(&app.rig, app.links[link].bone)
+  append(&app.grouped, link)
 }
 
 bone :: proc(app: ^App, parent: int, offset: [3]f32, rest: quaternion128, axis: Axis) -> int {
-  append(&app.bones, Bone{parent = parent, offset = offset, rest = rest, axis = axis, aim = linalg.QUATERNIONF32_IDENTITY})
-  return len(app.bones) - 1
+  return mech.rig_frame(&app.rig, parent, KINDS[axis], {offset, rest, 1})
 }
 
 link :: proc(app: ^App, part: PartKind, parent: int, at: Slot, params: Maybe(Params) = nil, spine := false) -> int {
@@ -361,6 +345,7 @@ build :: proc(app: ^App) {
 
   for &l, i in app.links {
     l.mount = slots(l.part, l.params)[.MOUNT].? or_else {}
+    l.first = len(app.rig.frames)
     if l.parent < 0 {
       l.mount = slots(l.part, l.params)[l.at].?
       l.first = bone(app, -1, {}, linalg.QUATERNIONF32_IDENTITY, .FREE)
@@ -368,7 +353,6 @@ build :: proc(app: ^App) {
       l.seat = {-l.mount.face.position, linalg.QUATERNIONF32_IDENTITY, 1}
     } else {
       parent := &app.links[l.parent]
-      l.depth = parent.depth + 1
       slot := slots(parent.part, parent.params)[l.at].?
       j := l.joint.? or_else slot.joint.?
       a, b := mounts(j)
@@ -376,7 +360,7 @@ build :: proc(app: ^App) {
       if slot.axis do joined.position = slot.face.position
       joined = geometry.transform_mul(parent.seat, joined)
       origin, r := joined.position, joined.rotation
-      append(&app.groups, Group{link = i})
+      group(app, i)
       switch j.kind {
       case .HINGE, .BALL:
         hinge := j.kind == .HINGE
@@ -400,34 +384,27 @@ build :: proc(app: ^App) {
       l.seat = geometry.seat(b, l.mount.face)
       if l.mount.axis do l.seat.position = -linalg.mul(l.seat.rotation, l.mount.face.position)
     }
-    append(&app.groups, Group{link = i})
+    group(app, i)
     emit(app, l.bone, l.seat)
     build_part(app, l.part, l.params)
   }
+  for l, g in app.grouped {
+    link := app.links[l]
+    app.rig.groups[g].normal = -linalg.normalize(linalg.mul(link.seat.rotation, link.mount.face.normal))
+  }
+  app.rest = make([]mech.Mat, len(app.rig.frames))
+  mech.frames_world(app.rig, make([]f32, app.rig.values, context.temp_allocator), 1, app.rest)
 }
 
-ride :: proc(app: ^App, pose: Pose) {
-  wrap :: proc(x: f32) -> f32 {
-    return x - math.floor(x)
-  }
-  s := make([dynamic]f32, 0, 16, context.temp_allocator)
-  append(&s, wrap(pose.offset) * app.total)
-  for l in app.links do if l.spine do append(&s, march_back(app, s[len(s) - 1], linalg.length(app.bones[l.first].offset)))
-  pivots := make([][3]f32, len(s), context.temp_allocator)
-  for v, i in s do pivots[i] = position_at(app, v)
-  tip := position_at(app, march_back(app, s[len(s) - 1], PARAMS[.TAIL].core_len))
-  root := &app.bones[app.links[0].first]
-  root.offset = pivots[0]
-  root.aim = frame_from_z(tangent_at(app, s[0]))
-  k := 1
+// ride poses the dragon at loop offset `pose.offset` into `values` and `pins`: its head and spine
+// riding the loop, its limbs striding and its jaw open by the pose.
+ride :: proc(app: ^App, pose: Pose, values: []f32, pins: []mech.Mat) {
+  spine := make([dynamic]int, 0, 16, context.temp_allocator)
+  for l in app.links do if l.parent < 0 || l.spine do append(&spine, l.first)
+  head := (pose.offset - math.floor(pose.offset)) * app.total
+  mech.track_pin(app.rig, app.rest, spine[:], app.loop, head, 1, {0, 1, 0}, {}, 0, pins)
   for l in app.links {
-    if !l.spine do continue
-    next := pivots[k + 1] if k + 1 < len(pivots) else tip
-    app.bones[l.first].aim = frame_from_z(pivots[k] - next) * linalg.quaternion_inverse(l.seat.rotation)
-    k += 1
-  }
-  for l in app.links {
-    phase := (wrap(pose.offset) * STROKES + l.phase) * 2 * math.PI
+    phase := (pose.offset * STROKES + l.phase) * 2 * math.PI
     angle: f32
     #partial switch l.part {
     case .JAW:
@@ -443,86 +420,6 @@ ride :: proc(app: ^App, pose: Pose) {
     case:
       continue
     }
-    app.bones[l.first].angle = angle
+    values[app.rig.frames[l.first].first] = angle
   }
-}
-
-position_at :: proc(app: ^App, s: f32) -> [3]f32 {
-  return geometry.arc_sample_uniform(app.loop, s - math.floor(s / app.total) * app.total)
-}
-
-tangent_at :: proc(app: ^App, s: f32) -> [3]f32 {
-  return linalg.normalize(position_at(app, s + app.total * 1e-3) - position_at(app, s))
-}
-
-march_back :: proc(app: ^App, s, dist: f32) -> f32 {
-  if dist <= 1e-9 do return s
-  anchor := position_at(app, s)
-  chord :: proc(app: ^App, s, k: f32, anchor: [3]f32) -> f32 {
-    return linalg.length(position_at(app, s - k) - anchor)
-  }
-  lo := dist
-  if chord(app, s, lo, anchor) >= dist - 1e-9 do return s - lo
-  limit := app.total * 0.5
-  hi, step := lo, max(dist * 0.25, app.total / 1500)
-  for hi < limit {
-    hi = min(limit, hi + step)
-    if chord(app, s, hi, anchor) >= dist do break
-    step *= 2
-  }
-  for _ in 0 ..< 24 {
-    m := (lo + hi) / 2
-    if chord(app, s, m, anchor) < dist do lo = m
-    else do hi = m
-  }
-  return s - (lo + hi) / 2
-}
-
-frame_from_z :: proc(z: [3]f32) -> quaternion128 {
-  fz := linalg.normalize(z)
-  fx := linalg.cross(Y, fz)
-  if linalg.length(fx) < 1e-4 do fx = linalg.cross(X, fz)
-  fx = linalg.normalize(fx)
-  fy := linalg.cross(fz, fx)
-  m := matrix[3, 3]f32{
-    fx.x, fy.x, fz.x,
-    fx.y, fy.y, fz.y,
-    fx.z, fy.z, fz.z,
-  }
-  return linalg.normalize(linalg.quaternion_from_matrix3_f32(m))
-}
-
-snapshot :: proc(app: ^App, offset: f32, out: ^Snapshot) {
-  pose := app.pose
-  pose.offset = offset
-  ride(app, pose)
-  resize(&out.bones, len(app.bones))
-  for b, i in app.bones {
-    parent := geometry.TRANSFORM_IDENTITY
-    if b.parent >= 0 do parent = out.bones[b.parent]
-    at := geometry.transform_point(parent, b.offset)
-    // a FREE bone faces its aim; the others turn about their axis from their rest
-    turn := b.aim if b.axis == .FREE else linalg.normalize(parent.rotation * b.rest * linalg.quaternion_angle_axis(b.angle, AXES[b.axis]))
-    out.bones[i] = {at, turn, 1}
-  }
-  resize(&out.pieces, len(app.pieces))
-  resize(&out.centers, len(app.groups))
-  resize(&out.normals, len(app.groups))
-  for &c in out.centers do c = {}
-  for p, i in app.pieces {
-    out.pieces[i] = geometry.transform_mul(out.bones[p.bone], p.place)
-    out.centers[p.group] += out.pieces[i].position
-  }
-  for g, i in app.groups {
-    l := app.links[g.link]
-    out.centers[i] /= f32(max(1, g.pieces))
-    out.normals[i] = -linalg.normalize(linalg.mul(out.bones[l.bone].rotation * l.seat.rotation, l.mount.face.normal))
-  }
-}
-
-snapshot_destroy :: proc(s: ^Snapshot) {
-  delete(s.bones)
-  delete(s.pieces)
-  delete(s.centers)
-  delete(s.normals)
 }

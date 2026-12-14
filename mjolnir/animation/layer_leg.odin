@@ -18,17 +18,23 @@ LegParams :: struct {
   swivel:         f32, // radians turning the knee about the line from hip to foot
 }
 
-// A leg's state: its step, world space; how it bends (leg_measure, at rest) and how the bone it
-// hangs from was turned then, skeleton space.
-@(private)
-Leg :: struct {
+// Stride is a foot stepping after a moving root (LegParams' offset and lift), world space: planted,
+// then lifting along a parabola to a spot ahead once per cycle. stride_follow steps it.
+Stride :: struct {
   target:      [3]f32, // where the foot wants to be
   foot:        [3]f32, // where the foot is
   last_target: [3]f32, // where the foot last landed
   last_root:   [3]f32,
   time:        f32,
-  rig:         LegRig,
-  hip:         [4]f32, // the turn of the bone above the leg at rest (x, y, z, w)
+}
+
+// A leg's state: its stride; how it bends (leg_measure, at rest) and how the bone it hangs from
+// was turned then, skeleton space.
+@(private)
+Leg :: struct {
+  using stride: Stride,
+  rig:          LegRig,
+  hip:          [4]f32, // the turn of the bone above the leg at rest (x, y, z, w)
 }
 
 @(private)
@@ -58,16 +64,15 @@ leg_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: LegParams, del
     leg.hip = {q.x, q.y, q.z, q.w}
   }
   root := pose.positions[bones[0]]
-  leg_follow(leg, params, delta_time, to_world(pose, root))
+  stride_follow(&leg.stride, params, delta_time, to_world(pose, root))
   turn := linalg.QUATERNIONF32_IDENTITY
   if above >= 0 do turn = pose.rotations[above] * linalg.quaternion_inverse(quaternion(x = leg.hip.x, y = leg.hip.y, z = leg.hip.z, w = leg.hip.w))
   leg_reach(pose, bones, leg.rig, to_model(pose, leg.foot), params.swivel, turn)
 }
 
-// Retarget the foot from the leg root's world position, leading it by the root's velocity,
-// then step.
-@(private)
-leg_follow :: proc(self: ^Leg, params: LegParams, delta_time: f32, root: [3]f32) {
+// stride_follow retargets the foot from the leg root's world position, leading it by the root's
+// velocity, then steps (stride_step). Only params' offset and lift fields are read.
+stride_follow :: proc(self: ^Stride, params: LegParams, delta_time: f32, root: [3]f32) {
   root_velocity: [3]f32
   if self.time > 0 && delta_time > 0 do root_velocity = (root - self.last_root) / delta_time
   self.target = root + params.offset + root_velocity * params.lift_duration
@@ -76,13 +81,12 @@ leg_follow :: proc(self: ^Leg, params: LegParams, delta_time: f32, root: [3]f32)
     self.foot = self.target
   }
   self.last_root = root
-  leg_step(self, params, delta_time)
+  stride_step(self, params, delta_time)
 }
 
-// Move the foot toward target: planted, or lifting along a parabola during the cycle's
-// lift_duration, landing on target.
-@(private)
-leg_step :: proc(self: ^Leg, params: LegParams, delta_time: f32) {
+// stride_step moves the foot toward its target: planted, or lifting along a parabola during the
+// cycle's lift_duration, landing on target.
+stride_step :: proc(self: ^Stride, params: LegParams, delta_time: f32) {
   if params.lift_duration <= 0 {
     self.foot = self.target
     self.last_target = self.target
