@@ -96,8 +96,9 @@ assemble :: proc(rig: Rig, world, live, begun: []Mat, u: f32, a: Assembly, out: 
 
 // reassemble places every piece into `out` while the body is p (0..1) through coming apart and back together
 // without a stop: each piece leaves its seat to the park it had when the cycle began, flies on one curve through a
-// scatter point to the park in front of its frame now, and snaps into its seat from there. p of 0 and 1 are both the
-// body itself. `begun` are the frames when the cycle began.
+// scatter point to the park in front of its frame now, and snaps into its seat from there. A piece that is out keeps
+// the turn its frame had when the cycle began and follows only where the frame goes: the body turning under it turns
+// it only as it seats. p of 0 and 1 are both the body itself. `begun` are the frames when the cycle began.
 reassemble :: proc(rig: Rig, world, live, begun: []Mat, p: f32, a: Assembly, out: []Mat) {
   depths := make([]int, len(rig.groups), context.temp_allocator)
   for g, i in rig.groups do depths[i] = frame_depth(rig, int(g.frame))
@@ -115,7 +116,9 @@ reassemble :: proc(rig: Rig, world, live, begun: []Mat, p: f32, a: Assembly, out
     rel := linalg.inverse(world[group.frame]) * live[i]
     away := pick(a.park, g, 22) * a.reach
     leaves := linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(begun[group.frame], group.normal)) * away) * begun[group.frame] * rel
-    arrives := linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(world[group.frame], group.normal)) * away) * live[i]
+    seat := begun[group.frame]
+    seat[0, 3], seat[1, 3], seat[2, 3] = world[group.frame][0, 3], world[group.frame][1, 3], world[group.frame][2, 3]
+    arrives := linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(seat, group.normal)) * away) * seat * rel
     switch {
     case t < a.leave:
       out[i] = blend(live[i], leaves, ease.cubic_out(t / a.leave))
