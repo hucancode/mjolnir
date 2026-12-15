@@ -197,13 +197,36 @@ test_assembly_gathers_parts_root_first_and_ends_as_the_body :: proc(t: ^testing.
   assemble(rig, world, live, world, 1, a, out)
   for p, i in out do testing.expect(t, p == live[i], "fully assembled is the body itself")
   assemble(rig, world, live, world, 0, a, out)
-  for p in out do testing.expect(t, p == Mat{}, "not begun, no piece is out yet")
+  for p in out do testing.expect(t, mat_position(p) != {}, "not begun, a piece hangs scattered rather than vanishing")
+  scattered := mat_position(out[0])
   span := a.gather + a.stagger + a.jitter + a.fly + a.snap + a.travel
   assemble(rig, world, live, world, (a.gather * 0.4) / span, a, out)
-  testing.expect(t, out[0] != Mat{}, "the root part is on its way")
-  testing.expect(t, out[2] == Mat{}, "while the deepest part has not begun")
+  testing.expect(t, linalg.length(mat_position(out[0]) - scattered) > 1, "the root part is on its way")
+  testing.expect(t, mat_position(out[2]) != {}, "while the deepest part has not begun and still hangs scattered")
   gathered := (a.stagger + a.jitter + a.fly + a.snap) / span
   moved, _ := pose(rig, values, linalg.matrix4_translate_f32({50, 0, 0}))
   assemble(rig, moved, live, world, gathered, a, out)
   testing.expect(t, mat_position(out[0]).x < 10, "a gathered part waits where the body stood when the build began, not riding it")
+}
+
+@(test)
+test_a_reassembly_is_whole_at_both_ends_and_never_rests_between :: proc(t: ^testing.T) {
+  rig := arm(3)
+  defer rig_destroy(&rig)
+  values := make([]f32, rig.values, context.temp_allocator)
+  world, live := pose(rig, values)
+  a := ASSEMBLY
+  before, now := make([]Mat, len(rig.pieces), context.temp_allocator), make([]Mat, len(rig.pieces), context.temp_allocator)
+  reassemble(rig, world, live, world, 0, a, before)
+  for p, i in before do testing.expect(t, p == live[i], "whole as the cycle begins")
+  reassemble(rig, world, live, world, 1, a, now)
+  for p, i in now do testing.expect(t, p == live[i], "and whole as it ends")
+  steps := 200
+  for k in 1 ..< steps {
+    reassemble(rig, world, live, world, f32(k) / f32(steps), a, now)
+    travelled: f32
+    for p, i in now do travelled += linalg.length(mat_position(p) - mat_position(before[i]))
+    if k > steps / 10 && k < steps * 9 / 10 do testing.expect(t, travelled > 0, "some piece is on the move at every step")
+    copy(before, now)
+  }
 }
