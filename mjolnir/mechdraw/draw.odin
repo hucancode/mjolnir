@@ -3,6 +3,8 @@ package mechdraw
 import "../geometry"
 import "../render"
 import "core:log"
+import "core:math"
+import "core:math/linalg"
 import "../mech"
 
 // Drawer draws the pieces of every mech at once: the pieces added this tick, sorted by unit mesh,
@@ -78,16 +80,16 @@ drawer_unit :: proc(self: ^Drawer, r: ^render.Renderer, mesh: geometry.Mesh) -> 
   return len(self.units) - 1
 }
 
-// drawer_add adds a mech's pieces this tick: placed by `placed` (pieces_world, assemble), their
-// colours times `tint`, a glowing piece's times `glow_tint` as far as it glows. `units` maps the
-// rig's unit ids to the drawer's (drawer_unit), for rigs numbering their units on their own; none:
-// the same ids.
-drawer_add :: proc(self: ^Drawer, rig: mech.Rig, placed: []mech.Mat, tint := [4]f32{1, 1, 1, 1}, glow_tint := [4]f32{1, 1, 1, 1}, units: []i32 = nil) {
+// drawer_add adds a mech's pieces this tick: placed by `placed` (pieces_world, assemble). A piece's colour is
+// the entry of `palette` its primitive hashes to (its unit and size, so equal primitives share a colour; `seed`
+// reshuffles), a glowing piece's `glow_tint` as far as it glows. `units` maps the rig's unit ids to the drawer's
+// (drawer_unit), for rigs numbering their units on their own; none: the same ids.
+drawer_add :: proc(self: ^Drawer, rig: mech.Rig, placed: []mech.Mat, palette: [][4]f32, glow_tint := [4]f32{1, 1, 1, 1}, seed: u32 = 0, units: []i32 = nil) {
   for p, i in rig.pieces {
     m := placed[i]
     unit := units[p.unit] if units != nil else p.unit
-    shade := tint + (glow_tint - tint) * min(p.glow, 1)
-    c := p.color * shade
+    solid := palette[primitive_hash(p, unit, seed) % u32(len(palette))]
+    c := solid + (glow_tint - solid) * min(p.glow, 1)
     append(&self.added, Added{unit, {{{m[0, 0], m[0, 1], m[0, 2], m[0, 3]}, {m[1, 0], m[1, 1], m[1, 2], m[1, 3]}, {m[2, 0], m[2, 1], m[2, 2], m[2, 3]}}, {c.r, c.g, c.b, p.glow}}})
   }
 }
@@ -123,4 +125,14 @@ drawer_stage :: proc(self: ^Drawer, r: ^render.Renderer, shade := SHADE) {
     params.first = u32(starts[u])
     render.stage_draw(r, self.shader, mesh, u32(count), params)
   }
+}
+
+// primitive_hash is the FNV-1a hash of piece p's primitive: its drawer unit and its size in the frame, to 1/10000.
+@(private)
+primitive_hash :: proc(p: mech.Piece, unit: i32, seed: u32) -> u32 {
+  h := u32(2166136261) ~ (seed * 0x9e3779b1)
+  mix :: proc(h: u32, v: i32) -> u32 {return (h ~ u32(v)) * 16777619}
+  h = mix(h, unit)
+  for c in 0 ..< 3 do h = mix(h, i32(math.round(linalg.length(p.local[c].xyz) * 10000)))
+  return h
 }

@@ -3,10 +3,11 @@ package mech
 import "../geometry"
 import "core:math"
 import "core:math/linalg"
+import "core:slice"
 
 // Wave sways a chain riding a track in a travelling wave, the slither of a snake or a dragon: link k
 // of n moves off the track by amplitude·(k/n)·sin(2π(waves·k/n − speed·t)), sideways by amplitude.x
-// and up by amplitude.y, still at rest at the head and widest at the tail.
+// and up by amplitude.y, still at rest at the head, which keeps facing along the track, and widest at the tail.
 Wave :: struct {
   amplitude:    [2]f32,
   waves, speed: f32,
@@ -26,6 +27,7 @@ track_pin :: proc(rig: Rig, rest: []Mat, chain: []int, arc: geometry.Arc([3]f32)
     s = march_back(arc, s, linalg.length(mat_position(rest[chain[k - 1]]) - mat_position(rest[chain[k]])) * scale)
     points[k] = track_at(arc, s)
   }
+  straight := slice.clone(points, context.temp_allocator)
   for k in 0 ..< n {
     along := points[max(k - 1, 0)] - points[min(k + 1, n - 1)]
     side := linalg.normalize0(linalg.cross(up, along))
@@ -37,7 +39,8 @@ track_pin :: proc(rig: Rig, rest: []Mat, chain: []int, arc: geometry.Arc([3]f32)
     // a link lies from the one behind it to its own pivot, the last one along the link ahead
     back := min(k + 1, n - 1)
     front := max(back - 1, 0)
-    ahead := points[front] - points[back]
+    line := straight if k == 0 else points
+    ahead := line[front] - line[back]
     rest_ahead := mat_position(rest[chain[front]]) - mat_position(rest[chain[back]])
     turn := facing(ahead, up) * linalg.quaternion_inverse(facing(rest_ahead, {0, 1, 0}))
     _, q, sc := geometry.decompose_matrix(rest[i])

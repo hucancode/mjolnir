@@ -37,12 +37,11 @@ Frame :: struct {
 }
 
 // Piece is one rigid primitive: unit mesh `unit` (an id of yours, a Drawer's unit) placed by `local`
-// in its frame, coloured `color`, glowing `glow` (0 none, 1 its colour lit). It belongs to `group`,
+// in its frame, glowing `glow` (0 none, 1 its colour lit). It belongs to `group`,
 // the part it gathers into while the body assembles.
 Piece :: struct {
   frame, unit, group: i32,
   local:              matrix[4, 4]f32,
-  color:              [4]f32,
   glow:               f32,
 }
 
@@ -78,8 +77,8 @@ rig_group :: proc(rig: ^Rig, frame: int, normal := [3]f32{0, 1, 0}) -> int {
 }
 
 // rig_piece adds a piece of unit `unit` seated at `seat` in `frame`, of group `group`.
-rig_piece :: proc(rig: ^Rig, frame, unit, group: int, seat: geometry.Transform, color := [4]f32{1, 1, 1, 1}, glow: f32 = 0) {
-  append(&rig.pieces, Piece{i32(frame), i32(unit), i32(group), linalg.matrix4_from_trs_f32(seat.position, seat.rotation, seat.scale), color, glow})
+rig_piece :: proc(rig: ^Rig, frame, unit, group: int, seat: geometry.Transform, glow: f32 = 0) {
+  append(&rig.pieces, Piece{i32(frame), i32(unit), i32(group), linalg.matrix4_from_trs_f32(seat.position, seat.rotation, seat.scale), glow})
 }
 
 rig_destroy :: proc(rig: ^Rig) {
