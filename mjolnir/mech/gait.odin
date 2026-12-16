@@ -49,11 +49,14 @@ pattern_phase :: proc(pattern: Pattern, side, place, n: int) -> f32 {
 }
 
 // Gait is how legs step: a foot is in the air `swing` of each cycle, arching `height` up; a cycle carries the body
-// `stride`, so it takes stride / speed seconds, held within period. At the top of its arch the distal segments of a leg
-// are folded back `curl` radians off the way they stand. A leg's girdle slides rise `shrug` (0..1) of the way its foot lifts.
+// `stride`, so it takes stride / speed seconds, held within period. A leg's girdle slides rise `shrug` (0..1) of the
+// way its foot lifts, then sinks by SINK of `height` through the stance so it never rests, and its upper leg swings `lean` (0..1) of the way its foot swings about the hip.
+// A planted foot and toe lie flat. Off the ground they relax to the way they stand, then bend by `foot` and `toe` radians
+// (the foot pointing down, the toe curling in, as it lifts off, the foot pointing up and the toe curling out as it
+// comes down); the foot is a leg's distal segments but the last, which is the toe when there are two or more.
 Gait :: struct {
-  stride, swing, height, shrug, curl: f32,
-  period:                             [2]f32,
+  stride, swing, height, shrug, lean, foot, toe: f32,
+  period:                                        [2]f32,
 }
 
 // Ground is how high the ground is under (x, z), world space; nil is the plane y = 0.
@@ -73,9 +76,11 @@ leg_add :: proc(legs: ^[dynamic]Leg, chain: []int, girdle: int, sole: [3]f32, ph
 // under the identity); the body moves at `speed`. Run frames_world again after it for the posed legs.
 //
 // A leg is posed from its foot back, in the plane its hinges bend in:
-//   the foot and the distal segments keep the pitch they stand at (flat paws) and fold back `curl` as the foot arches;
+//   the distal segments lie flat while planted (a frame stands flat with an axis of it along the ground or up, the quarter turn
+//   nearest to the way it stands) and, in the air, bend by `foot` and `toe` about the way they stand (foot_pose);
 //   the lower and upper leg reach their wrist by the law of cosines, bending the way they stand bent;
-//   the girdle lifts with the foot, rolls the plane onto the foot and yaws it to the facing the foot landed with.
+//   the girdle lifts with the foot, rolls the plane onto the foot, yaws it to the facing the foot landed with and swings
+//   the upper leg about the hip with the foot.
 gait_step :: proc(rig: Rig, legs: []Leg, strides: []animation.Stride, gait: Gait, rest, world: []Mat, root: Mat, speed, dt: f32, values: []f32, ground: Ground = nil) {
   period := clamp(gait.stride / max(speed, 1e-4), gait.period[0], gait.period[1])
   scale := linalg.length(mat_vector(root, {0, 1, 0}))
@@ -98,21 +103,26 @@ gait_step :: proc(rig: Rig, legs: []Leg, strides: []animation.Stride, gait: Gait
     }
     animation.stride_follow(&strides[i], params, dt, at, heading)
     stride := strides[i]
-    arch := clamp((stride.foot.y - floor - stand.y * scale) / max(gait.height, 1e-6), 0, 1)
     way := stride.target - stride.last_target
     way.y = 0
-    pose := Pose{rig, l, rest, root, values, stride.foot, stride.yaw, way, gait, scale, arch}
-    leg_lift(pose, world, (stride.foot.y - floor - stand.y * scale) / scale * gait.shrug)
+    pose := Pose{rig, l, rest, root, values, stride.foot, at + offset, stride.yaw, way, gait, scale, stride.step}
+    sink := math.sin(math.PI * max(stride.step - 1, 0)) * SINK * gait.height
+    leg_lift(pose, world, (stride.foot.y - floor - stand.y * scale - sink) / scale * gait.shrug)
     for _ in 0 ..< LEG_PASSES do leg_pose(pose, world)
   }
 }
+
+// SINK is how far the girdle sinks through a stance, as a share of the gait's height: it rises with the foot, sinks
+// after the foot lands and is back level as the next lift begins, so it is always moving.
+@(private = "file")
+SINK :: f32(0.3)
 
 // LEG_PASSES is how many rounds a leg takes to settle: the girdle moves the limb's root, the limb's stops bend its reach.
 @(private = "file")
 LEG_PASSES :: 3
 
-// Pose is one leg being posed: where its foot goes (`target`, world space) facing `yaw`, moving `way`, and how high
-// its arch is (0 planted .. 1 the top), with what the pose is made against.
+// Pose is one leg being posed: where its foot goes (`target`, world space, `home` under the body) facing `yaw`, moving `way`, and how far
+// through its step it is (animation.Stride), with what the pose is made against.
 @(private = "file")
 Pose :: struct {
   rig:    Rig,
@@ -121,11 +131,12 @@ Pose :: struct {
   root:   Mat,
   values: []f32,
   target: [3]f32,
+  home:   [3]f32,
   yaw:    f32,
   way:    [3]f32,
   gait:   Gait,
   scale:  f32,
-  arch:   f32,
+  step:   f32,
 }
 
 UP :: [3]f32{0, 1, 0}
@@ -198,12 +209,28 @@ leg_aim :: proc(p: Pose, world: []Mat, placed: []Mat) {
   toes_rest := mat_vector(p.rest[p.leg.chain[p.leg.count - 1]], {0, 0, 1})
   yaw := p.yaw + math.atan2(toes_rest.x, toes_rest.z) - math.atan2(toes.x, toes.z)
   turn += UP * math.remainder(yaw, math.TAU)
+  hip := 0
+  for hip < g - 1 && p.rig.frames[p.leg.chain[hip]].kind == .SLIDE do hip += 1
+  pl, rest_pl := plane_of(a), plane_of(mat_vector(p.rest[p.leg.chain[g]], {1, 0, 0}))
+  pivot := mat_position(placed[hip])
+  swung := angle2(plane_point(pl, p.target - pivot)) - angle2(plane_point(pl, p.home - pivot))
+  standing := angle2(plane_point(rest_pl, mat_position(p.rest[p.leg.chain[g]]) - mat_position(p.rest[p.leg.chain[hip]])))
+  upper := angle2(plane_point(pl, shoulder - pivot))
+  swing := math.remainder(standing + p.gait.lean * swung - upper, math.TAU)
+  swinging := true
   for k in 0 ..< g {
     f := p.rig.frames[p.leg.chain[k]]
     if f.kind == .SLIDE || f.kind == .FIXED do continue
     for v in 0 ..< KIND_VALUES[f.kind] {
       at := int(f.first) + v
-      p.values[at] += linalg.dot(turn, leg_axis(p, world, placed, k, v)) * f.turn[v]
+      axis := leg_axis(p, world, placed, k, v)
+      about := linalg.dot(axis, a)
+      amount := linalg.dot(turn, axis)
+      if swinging && abs(about) > 0.99 {
+        amount += swing * about
+        swinging = false
+      }
+      p.values[at] += amount * f.turn[v]
       if f.lo[v] < f.hi[v] do p.values[at] = clamp(p.values[at], f.lo[v], f.hi[v])
     }
   }
@@ -263,13 +290,9 @@ leg_reach :: proc(p: Pose, world: []Mat, placed: []Mat) {
     end := mat_position(placed[g + k + 1]) if k + 1 < limb else mat_point(placed[n - 1], p.leg.sole)
     joint[k] = turn2(plane_point(pl, end - mat_position(placed[g + k])), -here[k])
   }
-  // distal segments keep their standing pitch, folded back as the foot arches
-  way := p.way
-  fold: f32 = 1
-  if linalg.length2(way) > 1e-8 {
-    from_wrist := mat_point(placed[n - 1], p.leg.sole) - mat_position(placed[n - 1])
-    fold = -math.sign(linalg.dot(linalg.cross(pl.a, from_wrist), way))
-  }
+  level := angle2(plane_point(pl, UP))
+  tip := math.sign(plane_point(pl, p.way).x) // the turn that tips what points the way the foot goes down
+  shaped, flex := foot_pose(p.step)
   shoulder := mat_position(placed[g])
   target := plane_point(pl, p.target - shoulder)
   turned := make([]f32, limb, context.temp_allocator) // the new turn of each frame
@@ -277,7 +300,11 @@ leg_reach :: proc(p: Pose, world: []Mat, placed: []Mat) {
   for k in 2 ..< limb {
     below, was := here[1], here[1]
     if k > 2 do below, was = turned[k - 1], here[k - 1]
-    turned[k] = below + hinge_turn(p, world, placed, pl, g + k, stand[k] + fold * p.gait.curl * p.arch - below - (here[k] - was)) + (here[k] - was)
+    amount := p.gait.toe if k == limb - 1 && limb > 3 else p.gait.foot
+    flat := level + math.PI / 2 * math.round(math.remainder(stand[k] - level, math.TAU) / (math.PI / 2))
+    relaxed := stand[k] + tip * amount * flex
+    aim := flat + shaped * math.remainder(relaxed - flat, math.TAU)
+    turned[k] = below + hinge_turn(p, world, placed, pl, g + k, math.remainder(aim - below - (here[k] - was), math.TAU)) + (here[k] - was)
   }
   for k := limb - 1; k >= 2; k -= 1 do wrist -= turn2(joint[k], turned[k])
   l1, l2 := linalg.length(joint[0]), linalg.length(joint[1])
@@ -298,6 +325,21 @@ leg_reach :: proc(p: Pose, world: []Mat, placed: []Mat) {
     p.values[at] += hinge_value(p, world, placed, pl, g + k, held)
     if f.lo[0] < f.hi[0] do p.values[at] = clamp(p.values[at], f.lo[0], f.hi[0])
   }
+}
+
+// foot_pose is how far a foot at `step` (animation.Stride) is out of lying flat, as a share (0 flat .. 1 posed), and
+// the bend it is posed to in units of the gait's foot and toe: 1 as it lifts off, easing to -1 as it comes down, held
+// there as it lands and eased flat again.
+@(private = "file")
+foot_pose :: proc(step: f32) -> (shaped, bend: f32) {
+  lifting, landed := min(step, 1), max(step - 1, 0)
+  return smooth(lifting / 0.15) * (1 - smooth(landed / 0.12)), math.cos(math.PI * lifting)
+}
+
+@(private = "file")
+smooth :: proc(x: f32) -> f32 {
+  t := clamp(x, 0, 1)
+  return t * t * (3 - 2 * t)
 }
 
 // hinge_value is how much hinge k of the leg's value changes to turn it `by` about the plane's axis.

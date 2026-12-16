@@ -81,13 +81,15 @@ Dims :: struct {
   round_top, round_bottom:            bool,
   plate:                              [2]f32,
   ball_r, socket_r, stud_r, stud_len: f32,
+  extend:                             f32,
 }
 
 @(private = "file")
 HINGE_REACH :: f32(0.5)
-// A disc hinge's plates are thicker and its lugs and tang longer than a hinge's.
+// A disc hinge's plates are thicker and its lugs and tang longer than a hinge's, long enough that the part, which
+// starts where the male plate ends, clears the female plate's rim (their radius is hypot(1.6, LUG_D) / 2).
 @(private = "file")
-DISC_REACH :: f32(0.8)
+DISC_REACH :: f32(0.95)
 @(private = "file")
 DISC_PLATE :: f32(0.3)
 @(private = "file")
@@ -100,7 +102,7 @@ BALL_R :: 0.5
 BALL_TILT :: 70 * math.RAD_PER_DEG
 
 @(private)
-joint_dims :: proc(kind: JointKind, size: f32, min, max: [3]f32) -> (d: Dims) {
+joint_dims :: proc(kind: JointKind, size: f32, min, max: [3]f32, extend: f32 = 0) -> (d: Dims) {
   switch kind {
   case .PIVOT:
     d.flange_w, d.flange_t = 1, 0.25
@@ -111,6 +113,7 @@ joint_dims :: proc(kind: JointKind, size: f32, min, max: [3]f32) -> (d: Dims) {
     d.reach, d.flange_t, d.shank, d.lug_d = reach, plate, reach - plate, lug
     d.jaw, d.lug_t, d.clr = 0.5, 0.25, 0.05
     d.pin_r, d.pin_out = 0.4 * lug / 2, 0.075
+    d.extend = extend * d.shank
   case .PIN:
     d.jaw, d.clr, d.pin_r, d.pin_out = 1, 0.05, 0.35, 0.1
   case .BALL:
@@ -124,7 +127,7 @@ joint_dims :: proc(kind: JointKind, size: f32, min, max: [3]f32) -> (d: Dims) {
     d.stud_len = top - BALL_R
   case .SLIDE:
   }
-  for p in ([]^f32{&d.reach, &d.jaw, &d.lug_t, &d.lug_d, &d.shank, &d.pin_r, &d.clr, &d.pin_out, &d.flange_t, &d.flange_w, &d.ball_r, &d.socket_r, &d.stud_r, &d.stud_len}) do p^ *= size
+  for p in ([]^f32{&d.reach, &d.jaw, &d.lug_t, &d.lug_d, &d.shank, &d.pin_r, &d.clr, &d.pin_out, &d.flange_t, &d.flange_w, &d.ball_r, &d.socket_r, &d.stud_r, &d.stud_len, &d.extend}) do p^ *= size
   return
 }
 
@@ -165,8 +168,8 @@ ball_tilt :: proc(min, max: [3]f32) -> f32 {
 
 // joint_mounts are the face a joint bolts onto its socket with and the face its part bolts onto, in the joint's
 // frames: the parent's and the last bone's. The hardware takes room, so the pivot sits between them.
-joint_mounts :: proc(kind: JointKind, size: f32, min, max: [3]f32) -> (a, b: geometry.Face) {
-  d := joint_dims(kind, size, min, max)
+joint_mounts :: proc(kind: JointKind, size: f32, min, max: [3]f32, extend: f32 = 0) -> (a, b: geometry.Face) {
+  d := joint_dims(kind, size, min, max, extend)
   switch kind {
   case .BALL:
     return {{0, -(d.ball_r * 0.55 + d.flange_t), 0}, {0, -1, 0}, {0, 0, 1}}, {{0, d.ball_r + d.stud_len + d.flange_t, 0}, {0, 1, 0}, {0, 0, 1}}
@@ -175,7 +178,7 @@ joint_mounts :: proc(kind: JointKind, size: f32, min, max: [3]f32) -> (a, b: geo
   case .HINGE, .PIN:
     return {{0, d.reach, 0}, {0, 1, 0}, {1, 0, 0}}, {{0, -d.reach, 0}, {0, -1, 0}, {1, 0, 0}}
   case .DISC:
-    return {{0, d.reach, 0}, {0, 1, 0}, {1, 0, 0}}, {{}, {0, -1, 0}, {1, 0, 0}}
+    return {{0, d.reach + d.extend, 0}, {0, 1, 0}, {1, 0, 0}}, {{}, {0, -1, 0}, {1, 0, 0}}
   case .CARDAN:
     // the child's yoke is a quarter turn about y from the parent's, so its x runs along the parent's z
     return {{0, d.reach, 0}, {0, 1, 0}, {1, 0, 0}}, {{0, -d.reach, 0}, {0, -1, 0}, {0, 0, 1}}
@@ -186,7 +189,8 @@ joint_mounts :: proc(kind: JointKind, size: f32, min, max: [3]f32) -> (a, b: geo
 
 // Joint is what the engine builds a joint from: its mechanism and size, its stops per value axis, and which of its
 // plates turn round (a hinge's top and bottom, next to a turntable in a stack) and how wide, top and bottom (0: as they
-// fit the fork). joint_stack sizes them so the plates a stack meets at match.
+// fit the fork). A disc's female lugs are `extend` tang lengths longer than its male tang. joint_stack sizes the plates
+// so the ones a stack meets at match.
 Joint :: struct {
   kind:     JointKind,
   size:     f32,
@@ -194,6 +198,7 @@ Joint :: struct {
   round:    [2]bool,
   plate:    [2]f32,
   flip:     [3]bool,
+  extend:   f32,
 }
 
 // Builder is where a joint's pieces go: the rig, the group they belong to and the units they are made of.
@@ -207,10 +212,10 @@ Builder :: struct {
 // value's sign (a mirrored side turns the other way). It returns the mount the next joint or the part bolts onto (with
 // the part's own face) and the first of the joint's frames.
 joint_add :: proc(b: Builder, parent: Mount, socket: geometry.Face, j: Joint, turn: [3]f32) -> (out: Mount, first: int) {
-  a, c := joint_mounts(j.kind, j.size, j.min, j.max)
+  a, c := joint_mounts(j.kind, j.size, j.min, j.max, j.extend)
   female := Mount{parent.bone, geometry.transform_mul(parent.place, geometry.seat(socket, a))}
   axes := joint_axes(j.kind)
-  d := joint_dims(j.kind, j.size, j.min, j.max)
+  d := joint_dims(j.kind, j.size, j.min, j.max, j.extend)
   d.round_top, d.round_bottom = j.round[0], j.round[1]
   d.plate = j.plate
   frame :: proc(b: Builder, parent: int, kind: Kind, rest: geometry.Transform, turn: [3]f32, lo, hi: [3]f32) -> int {
@@ -250,7 +255,9 @@ joint_add :: proc(b: Builder, parent: Mount, socket: geometry.Face, j: Joint, tu
     pin := frame(b, first, .PIN, quarter, {turn[1], 1, 1}, {j.min[0], 0, 0}, {j.max[0], 0, 0})
     next := frame(b, pin, .SPIN, {{0, -d.reach, 0}, linalg.QUATERNIONF32_IDENTITY, 1}, {turn[2], 1, 1}, {j.min[2], 0, 0}, {j.max[2], 0, 0})
     male = {next, geometry.TRANSFORM_IDENTITY}
-    hinge_female(b, Mount{first, geometry.TRANSFORM_IDENTITY}, d)
+    long := d
+    long.shank += d.extend
+    hinge_female(b, Mount{first, geometry.TRANSFORM_IDENTITY}, long)
     hinge_male(b, Mount{pin, geometry.TRANSFORM_IDENTITY}, d)
   case .BALL:
     first = frame(b, bone, .BALL, place, turn, j.min, j.max)

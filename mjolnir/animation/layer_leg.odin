@@ -32,6 +32,7 @@ Stride :: struct {
   last_heading: f32,
   cycle:        f32,
   time:         f32,
+  step:         f32, // how far through its step the foot is: 0..1 lifting (touching down at 1), then 1..2 planted
 }
 
 // A leg's state: its stride; how it bends (leg_measure, at rest) and how the bone it hangs from
@@ -45,6 +46,9 @@ Leg :: struct {
 
 @(private)
 LEG_STATE :: size_of(Leg) / size_of(f32)
+
+// PLANTED is a Stride's step of a foot that is not stepping at all: standing on its spot.
+PLANTED :: f32(2)
 
 // A foot does not lift for a target closer than this fraction of its offset.
 @(private = "file")
@@ -104,6 +108,7 @@ stride_follow :: proc(self: ^Stride, params: LegParams, delta_time: f32, root: [
 // arching ahead (its height a half sine, its way along the ground eased in and out) to land on the target. Its heading
 // turns the same way.
 stride_step :: proc(self: ^Stride, params: LegParams, delta_time: f32) {
+  self.step = PLANTED
   if params.lift_duration <= 0 {
     self.foot, self.last_target = self.target, self.target
     self.yaw, self.last_yaw = self.target_yaw, self.target_yaw
@@ -128,8 +133,10 @@ stride_step :: proc(self: ^Stride, params: LegParams, delta_time: f32) {
   after := math.mod_f32(self.cycle + params.time_offset / params.lift_frequency, 1)
   swing := params.lift_duration / params.lift_frequency
   lifting, was_lifting := after < swing, before < swing
+  self.step = 1 + (after - swing) / max(1 - swing, 1e-6)
   if lifting {
     t := after / swing
+    self.step = t
     eased := t * t * (3 - 2 * t)
     self.foot = linalg.lerp(self.last_target, self.target, eased) + {0, params.lift_height * math.sin(math.PI * t), 0}
     self.yaw = math.lerp(self.last_yaw, self.last_yaw + math.remainder(self.target_yaw - self.last_yaw, math.TAU), eased)

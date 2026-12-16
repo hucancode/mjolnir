@@ -178,7 +178,7 @@ quadruped :: proc(pattern: Pattern) -> (rig: Rig, legs: [dynamic]Leg) {
 }
 
 @(private = "file")
-WALK :: Gait{stride = 0.6, swing = 0.25, height = 0.3, shrug = 0.5, curl = 0.8, period = {0.6, 0.6}}
+WALK :: Gait{stride = 0.6, swing = 0.25, height = 0.3, shrug = 0.5, foot = 0.5, toe = 0.6, period = {0.6, 0.6}}
 
 // Walker is a body walking a circle of `turn` rad/s at speed 1, its legs posed each tick.
 @(private = "file")
@@ -245,6 +245,10 @@ test_gait_patterns_set_when_each_leg_steps :: proc(t: ^testing.T) {
   testing.expect_value(t, pattern_phase(.WALK, 0, 1, 2), 0)
 }
 
+// a landed foot has settled flat from this step on (animation.Stride.step)
+@(private = "file")
+SETTLED :: f32(1.3)
+
 @(test)
 test_a_planted_foot_stands_on_its_spot_flat_and_a_stepping_one_reaches_it :: proc(t: ^testing.T) {
   w := walker(.WALK)
@@ -258,13 +262,57 @@ test_a_planted_foot_stands_on_its_spot_flat_and_a_stepping_one_reaches_it :: pro
       if w.strides[i].foot.y < 1e-3 {
         planted += 1
         testing.expectf(t, miss < 0.02, "leg %d: a planted sole is %.3f off its spot", i, miss)
-        testing.expectf(t, paw_up > 0.98, "leg %d: a planted paw lies flat (up %.3f)", i, paw_up)
+        if w.strides[i].step > SETTLED do testing.expectf(t, paw_up > 0.98, "leg %d: a planted paw lies flat (up %.3f)", i, paw_up)
       }
       reached += int(miss < 0.02)
     }
   }
   testing.expect(t, planted > 400, "most steps are planted")
   testing.expect(t, reached > 900, "feet in the air are reached too")
+}
+
+// A paw that stands tilted at rest still lies flat while planted.
+@(test)
+test_a_planted_paw_lies_flat_however_it_stands_at_rest :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  for l in w.legs {
+    f := &w.rig.frames[l.chain[l.count - 1]]
+    f.rest.rotation = linalg.quaternion_angle_axis_f32(0.4, {1, 0, 0}) * f.rest.rotation
+  }
+  w.rest, _ = pose(w.rig, w.values)
+  planted: int
+  for _ in 0 ..< 240 {
+    walker_step(&w, 1.0 / 60)
+    for l, i in w.legs do if w.strides[i].step > SETTLED {
+      planted += 1
+      paw_up := mat_vector(w.world[l.chain[l.count - 1]], {0, 1, 0}).y
+      testing.expectf(t, paw_up > 0.98, "leg %d: a planted paw lies flat (up %.3f)", i, paw_up)
+    }
+  }
+  testing.expect(t, planted > 400, "most steps are planted")
+}
+
+// How far the first ball frame of leg 0 turns about x over a few strides.
+@(private = "file")
+hip_swing_range :: proc(lean: f32) -> f32 {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  gait := WALK
+  gait.lean = lean
+  lo, hi := f32(math.INF_F32), f32(-math.INF_F32)
+  for _ in 0 ..< 240 {
+    walker_step(&w, 1.0 / 60, gait)
+    v := w.values[w.rig.frames[w.legs[0].chain[1]].first]
+    lo, hi = min(lo, v), max(hi, v)
+  }
+  return hi - lo
+}
+
+@(test)
+test_the_upper_leg_swings_about_the_hip_with_the_foot_by_lean :: proc(t: ^testing.T) {
+  testing.expect(t, hip_swing_range(0) < 1e-3, "no lean, no swing")
+  testing.expect(t, hip_swing_range(0.6) > 0.1, "the hip swings the upper leg with the foot")
 }
 
 @(test)
@@ -284,11 +332,9 @@ test_the_girdle_lifts_with_the_foot_and_never_pitches :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_a_foot_arches_up_before_it_goes_ahead_with_its_paw_folded_back :: proc(t: ^testing.T) {
+test_a_foot_arches_up_before_it_goes_ahead :: proc(t: ^testing.T) {
   w := walker(.WALK)
   defer walker_destroy(&w)
-  l := w.legs[0]
-  fold: f32
   rose_first := true
   start: [3]f32
   for _ in 0 ..< 240 {
@@ -296,11 +342,31 @@ test_a_foot_arches_up_before_it_goes_ahead_with_its_paw_folded_back :: proc(t: ^
     s := w.strides[0]
     if s.foot.y > 0.01 && start == {} do start = s.last_target
     if s.foot.y > 0.01 && s.foot.y < 0.05 && abs(s.foot.z - start.z) > 0.15 do rose_first = false
-    paw := mat_vector(w.world[l.chain[l.count - 1]], {0, 1, 0})
-    fold = max(fold, math.acos(clamp(paw.y, -1, 1)))
   }
   testing.expect(t, rose_first, "a foot is well off the ground before it has gone far")
-  testing.expect(t, abs(fold - WALK.curl) < 0.15, "at the top of its arch the paw is folded back by curl")
+}
+
+@(test)
+test_a_paw_points_down_as_it_lifts_off_and_up_as_it_comes_down :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  lifting, landing: int
+  for _ in 0 ..< 240 {
+    walker_step(&w, 1.0 / 60)
+    for l, i in w.legs {
+      step := w.strides[i].step
+      toes := mat_vector(w.world[l.chain[l.count - 1]], {0, 0, 1}).y
+      if step > 0.15 && step < 0.3 {
+        lifting += 1
+        testing.expectf(t, toes < -0.2, "leg %d: a paw just off the ground points down (%.3f)", i, toes)
+      }
+      if step > 0.7 && step < 0.85 {
+        landing += 1
+        testing.expectf(t, toes > 0.2, "leg %d: a paw about to land points up (%.3f)", i, toes)
+      }
+    }
+  }
+  testing.expect(t, lifting > 0 && landing > 0, "feet lift off and land")
 }
 
 @(test)
