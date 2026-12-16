@@ -21,10 +21,11 @@ Drag :: struct {
   source:             i32,
 }
 
-// DragState is a drag's spring: how far it has pulled its value, and how fast.
+// DragState is a drag's spring: how far it has pulled its value, and how fast; and, for a drag with a `source`, what
+// the source's value was the last two ticks it was seen (drag_seen).
 DragState :: struct {
   offset, speed: f32,
-  seen:          f32,
+  seen, latest:  f32,
   primed:        bool,
 }
 
@@ -68,6 +69,16 @@ drag_recoil :: proc(drags: ^[dynamic]Drag, rig: Rig, rest: []Mat, chain: []int, 
   }
 }
 
+// drag_seen records the source values of the drags as the tick ended (the gait posed the legs), for the next drag_step:
+// a swung leg recoils the spine the tick after.
+drag_seen :: proc(drags: []Drag, state: []DragState, values: []f32) {
+  for d, i in drags do if d.source >= 0 {
+    s := &state[i]
+    s.seen = s.latest if s.primed else values[d.source]
+    s.latest, s.primed = values[d.source], true
+  }
+}
+
 // drag_step springs every drag toward its pull by the root's turn `omega` and speeding up `accel`
 // (root space) over dt, and adds what it pulled to `values`.
 drag_step :: proc(drags: []Drag, state: []DragState, omega, accel: [3]f32, dt: f32, values: []f32) {
@@ -75,8 +86,7 @@ drag_step :: proc(drags: []Drag, state: []DragState, omega, accel: [3]f32, dt: f
     s := &state[i]
     pull := -d.gain * linalg.dot(d.axis, omega + linalg.cross(d.arm, accel))
     if d.source >= 0 {
-      pull = -d.gain * (values[d.source] - s.seen) / max(dt, 1e-4) if s.primed else 0
-      s.seen, s.primed = values[d.source], true
+      pull = -d.gain * (s.latest - s.seen) / max(dt, 1e-4)
     }
     s.speed += (d.stiffness * (pull - s.offset) - d.damping * s.speed) * dt
     s.offset += s.speed * dt

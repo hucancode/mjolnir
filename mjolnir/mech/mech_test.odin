@@ -110,11 +110,13 @@ test_a_swung_arm_recoils_the_spine_then_lets_it_settle :: proc(t: ^testing.T) {
   for k in 0 ..< 10 {
     values[0], values[1] = 0, f32(k) * 0.05
     drag_step(drags[:], state, {}, {}, 1.0 / 60, values)
+    drag_seen(drags[:], state, values)
   }
   testing.expect(t, values[0] < 0, "an arm swung forward pushes the spine back")
   for _ in 0 ..< 600 {
     values[0] = 0
     drag_step(drags[:], state, {}, {}, 1.0 / 60, values)
+    drag_seen(drags[:], state, values)
   }
   testing.expect(t, abs(values[0]) < 1e-3, "an arm held still lets the spine settle")
 }
@@ -142,6 +144,96 @@ test_a_chain_rides_its_track_links_kept_and_swayed_by_its_wave :: proc(t: ^testi
   testing.expect(t, abs(mat_position(pins[chain[3]]).z) > 0.1, "the tail sways off it")
 }
 
+// a leg hanging from `body` at `at`: a girdle (a slide up, a ball) then the upper and lower leg, a wrist and a paw, all
+// hinges about x, standing bent at the lower leg's top and the wrist
+@(private = "file")
+leg_hung :: proc(rig: ^Rig, body: int, at: [3]f32) -> []int {
+  frame :: proc(rig: ^Rig, parent: int, kind: Kind, at: [3]f32, stops: [2][3]f32) -> int {
+    return rig_frame(rig, parent, kind, {position = at, rotation = 1, scale = 1}, stops = stops)
+  }
+  hinge := [2][3]f32{{-2.5, 0, 0}, {2.5, 0, 0}}
+  chain := make([]int, 6, context.temp_allocator)
+  chain[0] = frame(rig, body, .SLIDE, at, {{0, -0.3, 0}, {0, 0.3, 0}})
+  chain[1] = frame(rig, chain[0], .BALL, 0, {{-0.3, -0.3, -0.3}, {0.3, 0.3, 0.3}})
+  chain[2] = frame(rig, chain[1], .PIN, {0, -0.2, 0}, hinge)
+  chain[3] = frame(rig, chain[2], .PIN, {0, -0.6, -0.3}, hinge)
+  chain[4] = frame(rig, chain[3], .PIN, {0, -0.6, 0.3}, hinge)
+  chain[5] = frame(rig, chain[4], .PIN, {0, -0.2, 0}, hinge)
+  return chain
+}
+
+// where the paw's sole is, in the last frame
+@(private = "file")
+SOLE :: [3]f32{0, -0.1, 0.1}
+
+// four legs under a body, a side's front leg first: left (+x) fore, left hind, right fore, right hind
+@(private = "file")
+quadruped :: proc(pattern: Pattern) -> (rig: Rig, legs: [dynamic]Leg) {
+  body := rig_frame(&rig, -1, .FIXED, {position = {0, 0, 0}, rotation = 1, scale = 1})
+  for side in 0 ..< 2 do for place in 0 ..< 2 {
+    chain := leg_hung(&rig, body, {0.5 if side == 0 else -0.5, 1.7, 1 if place == 0 else -1})
+    leg_add(&legs, chain, 2, SOLE, pattern_phase(pattern, side, place, 2))
+  }
+  return
+}
+
+@(private = "file")
+WALK :: Gait{stride = 0.6, swing = 0.25, height = 0.3, shrug = 0.5, curl = 0.8, period = {0.6, 0.6}}
+
+// Walker is a body walking a circle of `turn` rad/s at speed 1, its legs posed each tick.
+@(private = "file")
+Walker :: struct {
+  rig:     Rig,
+  legs:    [dynamic]Leg,
+  strides: []animation.Stride,
+  rest:    []Mat,
+  values:  []f32,
+  world:   []Mat,
+  time:    f32,
+  turn:    f32,
+  root:    Mat,
+}
+
+@(private = "file")
+walker :: proc(pattern: Pattern, turn: f32 = 0) -> (w: Walker) {
+  w.rig, w.legs = quadruped(pattern)
+  w.strides = make([]animation.Stride, len(w.legs), context.temp_allocator)
+  w.values = make([]f32, w.rig.values, context.temp_allocator)
+  w.rest, _ = pose(w.rig, w.values)
+  w.turn = turn
+  return
+}
+
+@(private = "file")
+walker_destroy :: proc(w: ^Walker) {
+  rig_destroy(&w.rig)
+  delete(w.legs)
+}
+
+// walker_step walks dt on: along a circle (a straight line for no turn), the legs posed.
+@(private = "file")
+walker_step :: proc(w: ^Walker, dt: f32, gait := WALK, speed: f32 = 1) {
+  w.time += dt
+  yaw := w.turn * w.time
+  at := [3]f32{speed * w.time, 0, 0}
+  if w.turn != 0 {
+    r := speed / w.turn
+    at = {r * (1 - math.cos(yaw)), 0, r * math.sin(yaw)}
+  } else do at = {0, 0, speed * w.time}
+  w.root = linalg.matrix4_from_trs_f32(at, linalg.quaternion_angle_axis_f32(yaw, {0, 1, 0}), 1)
+  for &v in w.values do v = 0
+  w.world = make([]Mat, len(w.rig.frames), context.temp_allocator)
+  frames_world(w.rig, w.values, w.root, w.world)
+  gait_step(w.rig, w.legs[:], w.strides, gait, w.rest, w.world, w.root, speed, dt, w.values)
+  frames_world(w.rig, w.values, w.root, w.world)
+}
+
+@(private = "file")
+sole_of :: proc(w: Walker, leg: int) -> [3]f32 {
+  l := w.legs[leg]
+  return mat_point(w.world[l.chain[l.count - 1]], l.sole)
+}
+
 @(test)
 test_gait_patterns_set_when_each_leg_steps :: proc(t: ^testing.T) {
   testing.expect_value(t, pattern_phase(.ALTERNATE, 0, 0, 3), 0)
@@ -153,62 +245,123 @@ test_gait_patterns_set_when_each_leg_steps :: proc(t: ^testing.T) {
   testing.expect_value(t, pattern_phase(.WALK, 0, 1, 2), 0)
 }
 
-// a leg hanging from a body at height 2: hip spin, hip pin, knee pin, two shins of 1.2
-@(private = "file")
-leg_rig :: proc() -> (rig: Rig, chain: []int) {
-  body := rig_frame(&rig, -1, .FIXED, {position = {0, 2, 0}, rotation = 1, scale = 1})
-  yaw := rig_frame(&rig, body, .SPIN)
-  hip := rig_frame(&rig, yaw, .PIN, {rotation = linalg.quaternion_angle_axis_f32(math.PI, {1, 0, 0}), scale = 1}, stops = {{-2, 0, 0}, {2, 0, 0}})
-  knee := rig_frame(&rig, hip, .PIN, {position = {0, 1.2, 0}, rotation = 1, scale = 1}, stops = {{0.05, 0, 0}, {2.8, 0, 0}})
-  chain = make([]int, 3, context.temp_allocator)
-  chain[0], chain[1], chain[2] = yaw, hip, knee
-  return
-}
-
 @(test)
-test_a_leg_reaches_its_foot_within_its_stops :: proc(t: ^testing.T) {
-  rig, chain := leg_rig()
-  defer rig_destroy(&rig)
-  legs: [dynamic]Leg
-  defer delete(legs)
-  leg_add(&legs, chain, {0, 1.2, 0}, 0)
-  values := make([]f32, rig.values, context.temp_allocator)
-  values[2] = 0.3
-  world, _ := pose(rig, values)
-  target := [3]f32{0.6, 0.2, 0.5}
-  leg_reach(rig, legs[0], world, values, target, sweeps = 24)
-  world, _ = pose(rig, values)
-  foot := mat_point(world[chain[2]], legs[0].sole)
-  testing.expect(t, near(foot, target, 0.02), "a reachable foot lands on its target")
-  testing.expect(t, values[2] >= 0.05 && values[2] <= 2.8, "the knee bends only within its stops")
-}
-
-@(test)
-test_a_planted_foot_stays_put_while_the_body_walks_on :: proc(t: ^testing.T) {
-  rig, chain := leg_rig()
-  defer rig_destroy(&rig)
-  legs: [dynamic]Leg
-  defer delete(legs)
-  leg_add(&legs, chain, {0, 1.2, 0}, 0.5)
-  values := make([]f32, rig.values, context.temp_allocator)
-  values[2] = 0.3
-  rest, _ := pose(rig, values)
-  strides := make([]animation.Stride, 1, context.temp_allocator)
-  gait := Gait{stride = 1, duty = 0.4, height = 0.3, period = {0.2, 2}}
-  feet: [dynamic][3]f32
-  defer delete(feet)
-  dt :: f32(1.0 / 60)
-  for k in 0 ..< 60 {
-    root := linalg.matrix4_translate_f32({0, 0, f32(k) * dt})
-    world, _ := pose(rig, values, root)
-    gait_step(rig, legs[:], strides, gait, rest, world, root, 1, dt, values)
-    append(&feet, strides[0].foot)
+test_a_planted_foot_stands_on_its_spot_flat_and_a_stepping_one_reaches_it :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  planted, reached: int
+  for _ in 0 ..< 240 {
+    walker_step(&w, 1.0 / 60)
+    for l, i in w.legs {
+      miss := linalg.length(sole_of(w, i) - w.strides[i].foot)
+      paw_up := mat_vector(w.world[l.chain[l.count - 1]], {0, 1, 0}).y
+      if w.strides[i].foot.y < 1e-3 {
+        planted += 1
+        testing.expectf(t, miss < 0.02, "leg %d: a planted sole is %.3f off its spot", i, miss)
+        testing.expectf(t, paw_up > 0.98, "leg %d: a planted paw lies flat (up %.3f)", i, paw_up)
+      }
+      reached += int(miss < 0.02)
+    }
   }
-  testing.expect(t, near(feet[5], feet[20]), "the foot holds still while planted, the first half of its cycle")
-  apex: f32
-  for f in feet do apex = max(apex, f.y)
-  testing.expect(t, abs(apex - gait.height) < 0.05, "a step lifts the foot its height off the ground")
-  testing.expect(t, abs(feet[59].y) < 1e-3, "and lands it back on the ground")
+  testing.expect(t, planted > 400, "most steps are planted")
+  testing.expect(t, reached > 900, "feet in the air are reached too")
+}
+
+@(test)
+test_the_girdle_lifts_with_the_foot_and_never_pitches :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  lift, pitch: f32
+  for _ in 0 ..< 240 {
+    walker_step(&w, 1.0 / 60)
+    for l in w.legs {
+      lift = max(lift, w.values[int(w.rig.frames[l.chain[0]].first) + 1])
+      pitch = max(pitch, abs(w.values[int(w.rig.frames[l.chain[1]].first)]))
+    }
+  }
+  testing.expect(t, abs(lift - WALK.shrug * WALK.height) < 0.05, "the blade rises a share of the way the foot does")
+  testing.expect(t, pitch < 0.02, "the girdle turns only to roll and face the leg, it never pitches")
+}
+
+@(test)
+test_a_foot_arches_up_before_it_goes_ahead_with_its_paw_folded_back :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  l := w.legs[0]
+  fold: f32
+  rose_first := true
+  start: [3]f32
+  for _ in 0 ..< 240 {
+    walker_step(&w, 1.0 / 60)
+    s := w.strides[0]
+    if s.foot.y > 0.01 && start == {} do start = s.last_target
+    if s.foot.y > 0.01 && s.foot.y < 0.05 && abs(s.foot.z - start.z) > 0.15 do rose_first = false
+    paw := mat_vector(w.world[l.chain[l.count - 1]], {0, 1, 0})
+    fold = max(fold, math.acos(clamp(paw.y, -1, 1)))
+  }
+  testing.expect(t, rose_first, "a foot is well off the ground before it has gone far")
+  testing.expect(t, abs(fold - WALK.curl) < 0.15, "at the top of its arch the paw is folded back by curl")
+}
+
+@(test)
+test_a_quadruped_walk_lifts_one_foot_at_a_time_hind_before_fore_side_after_side :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  first_lift := [4]int{-1, -1, -1, -1}
+  for k in 0 ..< 100 {
+    walker_step(&w, 1.0 / 100)
+    airborne := 0
+    for s, i in w.strides do if s.foot.y > 0.01 {
+      airborne += 1
+      if first_lift[i] < 0 do first_lift[i] = k
+    }
+    testing.expectf(t, airborne <= 1, "tick %d: %d feet are in the air", k, airborne)
+  }
+  fore_left, hind_left, fore_right, hind_right := first_lift[0], first_lift[1], first_lift[2], first_lift[3]
+  testing.expect(t, hind_left < fore_left && fore_left < hind_right && hind_right < fore_right, "the feet lift hind left, fore left, hind right, fore right")
+}
+
+@(test)
+test_walking_a_circle_keeps_each_foot_under_its_hip :: proc(t: ^testing.T) {
+  w := walker(.WALK, 0.6)
+  defer walker_destroy(&w)
+  inv: Mat
+  across := [2]f32{1, -1}
+  for _ in 0 ..< 600 {
+    walker_step(&w, 1.0 / 60)
+    if w.time < 2 do continue
+    inv = linalg.inverse(w.root)
+    for l, i in w.legs {
+      in_body := mat_point(inv, w.strides[i].foot)
+      hip := mat_point(inv, mat_position(w.world[l.chain[0]]))
+      across.x, across.y = min(across.x, abs(in_body.x - hip.x)), max(across.y, abs(in_body.x - hip.x))
+    }
+  }
+  testing.expectf(t, across.y - across.x < 0.25, "(%v) a foot's sideways offset from its hip stays about the same as the body turns", across)
+}
+
+@(test)
+test_a_planted_foot_keeps_the_way_it_faces_as_the_body_turns :: proc(t: ^testing.T) {
+  w := walker(.WALK, 0.6)
+  defer walker_destroy(&w)
+  for _ in 0 ..< 600 {
+    walker_step(&w, 1.0 / 60)
+    for l, i in w.legs do if w.strides[i].foot.y < 1e-3 && w.time > 2 {
+      toes := mat_vector(w.world[l.chain[l.count - 1]], {0, 0, 1})
+      testing.expectf(t, abs(math.remainder(math.atan2(toes.x, toes.z) - w.strides[i].yaw, math.TAU)) < 0.12, "leg %d: a planted paw faces the way it landed", i)
+    }
+  }
+}
+
+@(test)
+test_changing_speed_mid_stride_never_lifts_a_planted_foot :: proc(t: ^testing.T) {
+  w := walker(.WALK)
+  defer walker_destroy(&w)
+  for _ in 0 ..< 130 do walker_step(&w, 1.0 / 60, speed = 1)
+  planted := [4]bool{}
+  for s, i in w.strides do planted[i] = s.foot.y < 1e-3
+  walker_step(&w, 1.0 / 60, speed = 3)
+  for s, i in w.strides do if planted[i] do testing.expectf(t, s.foot.y < 0.05, "leg %d: a planted foot stays down when the cycle shortens", i)
 }
 
 @(test)

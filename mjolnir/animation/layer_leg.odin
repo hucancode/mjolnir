@@ -19,13 +19,19 @@ LegParams :: struct {
 }
 
 // Stride is a foot stepping after a moving root (LegParams' offset and lift), world space: planted,
-// then lifting along a parabola to a spot ahead once per cycle. stride_follow steps it.
+// then arching up and ahead to a spot once per cycle, landing facing where the body will face. stride_follow steps it.
+// `cycle` counts whole cycles the leg has run, so changing the cycle's length never moves where in it the foot is.
 Stride :: struct {
-  target:      [3]f32, // where the foot wants to be
-  foot:        [3]f32, // where the foot is
-  last_target: [3]f32, // where the foot last landed
-  last_root:   [3]f32,
-  time:        f32,
+  target:       [3]f32, // where the foot wants to be
+  foot:         [3]f32, // where the foot is
+  last_target:  [3]f32, // where the foot last landed
+  last_root:    [3]f32,
+  target_yaw:   f32, // the heading the foot wants to land with
+  yaw:          f32, // the heading the foot has
+  last_yaw:     f32, // the heading it last landed with
+  last_heading: f32,
+  cycle:        f32,
+  time:         f32,
 }
 
 // A leg's state: its stride; how it bends (leg_measure, at rest) and how the bone it hangs from
@@ -70,54 +76,68 @@ leg_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: LegParams, del
   leg_reach(pose, bones, leg.rig, to_model(pose, leg.foot), params.swivel, turn)
 }
 
-// stride_follow retargets the foot from the leg root's world position, leading it by the root's
-// velocity, then steps (stride_step). Only params' offset and lift fields are read.
-stride_follow :: proc(self: ^Stride, params: LegParams, delta_time: f32, root: [3]f32) {
-  root_velocity: [3]f32
-  if self.time > 0 && delta_time > 0 do root_velocity = (root - self.last_root) / delta_time
-  self.target = root + params.offset + root_velocity * params.lift_duration
-  if self.time == 0 && delta_time > 0 {
-    self.last_target = self.target
-    self.foot = self.target
+// stride_follow retargets the foot from the leg root's world position and heading (yaw about +y), landing it where the
+// root will be, and the offset turned as the root will have turned, halfway through the time the foot is planted: a
+// planted foot passes the rest spot halfway through its stance in a straight walk and in a turn alike. Then it steps
+// (stride_step). Only params' offset and lift fields are read.
+stride_follow :: proc(self: ^Stride, params: LegParams, delta_time: f32, root: [3]f32, heading: f32 = 0) {
+  velocity: [3]f32
+  omega: f32
+  if self.time > 0 && delta_time > 0 {
+    velocity = (root - self.last_root) / delta_time
+    omega = math.remainder(heading - self.last_heading, math.TAU) / delta_time
   }
-  self.last_root = root
+  ahead := max(params.lift_frequency - params.lift_duration, 0) / 2
+  turn := omega * ahead
+  chord := linalg.quaternion_angle_axis(turn / 2, [3]f32{0, 1, 0})
+  self.target = root + linalg.mul(chord, velocity) * ahead + linalg.mul(linalg.quaternion_angle_axis(turn, [3]f32{0, 1, 0}), params.offset)
+  self.target_yaw = heading + turn
+  if self.time == 0 && delta_time > 0 {
+    self.last_target, self.foot = self.target, self.target
+    self.last_yaw, self.yaw = self.target_yaw, self.target_yaw
+  }
+  self.last_root, self.last_heading = root, heading
   stride_step(self, params, delta_time)
 }
 
-// stride_step moves the foot toward its target: planted, or lifting along a parabola during the
-// cycle's lift_duration, landing on target.
+// stride_step moves the foot toward its target: planted, or during the cycle's lift_duration rising straight up and
+// arching ahead (its height a half sine, its way along the ground eased in and out) to land on the target. Its heading
+// turns the same way.
 stride_step :: proc(self: ^Stride, params: LegParams, delta_time: f32) {
   if params.lift_duration <= 0 {
-    self.foot = self.target
-    self.last_target = self.target
+    self.foot, self.last_target = self.target, self.target
+    self.yaw, self.last_yaw = self.target_yaw, self.target_yaw
     return
   }
-  min_step := linalg.length2(params.offset) * LEG_MIN_STEP_RATIO * LEG_MIN_STEP_RATIO
-  if linalg.length2(self.target - self.last_target) <= min_step {
-    self.time += delta_time
-    self.foot = self.last_target
-    return
-  }
-  prev_time := self.time
+  ahead := self.target - self.last_target
+  ahead.y = 0
+  reach := max(linalg.length(params.offset.xz), params.lift_height)
   self.time += delta_time
-  if params.lift_frequency <= 0 {
-    self.foot = self.target
-    self.last_target = self.target
+  if linalg.length2(ahead) <= reach * reach * LEG_MIN_STEP_RATIO * LEG_MIN_STEP_RATIO {
+    self.cycle += delta_time / max(params.lift_frequency, 1e-6)
+    self.foot, self.yaw = self.last_target, self.last_yaw
     return
   }
-  phase := math.mod_f32(self.time + params.time_offset, params.lift_frequency)
-  prev_phase := math.mod_f32(prev_time + params.time_offset, params.lift_frequency)
-  lifting := phase < params.lift_duration
-  was_lifting := prev_phase < params.lift_duration
+  if params.lift_frequency <= 0 {
+    self.foot, self.last_target = self.target, self.target
+    self.yaw, self.last_yaw = self.target_yaw, self.target_yaw
+    return
+  }
+  before := math.mod_f32(self.cycle + params.time_offset / params.lift_frequency, 1)
+  self.cycle += delta_time / params.lift_frequency
+  after := math.mod_f32(self.cycle + params.time_offset / params.lift_frequency, 1)
+  swing := params.lift_duration / params.lift_frequency
+  lifting, was_lifting := after < swing, before < swing
   if lifting {
-    t := phase / params.lift_duration
-    // parabola: 0 at lift-off and landing, lift_height halfway
-    self.foot = linalg.lerp(self.last_target, self.target, t) + {0, 4 * params.lift_height * t * (1 - t), 0}
+    t := after / swing
+    eased := t * t * (3 - 2 * t)
+    self.foot = linalg.lerp(self.last_target, self.target, eased) + {0, params.lift_height * math.sin(math.PI * t), 0}
+    self.yaw = math.lerp(self.last_yaw, self.last_yaw + math.remainder(self.target_yaw - self.last_yaw, math.TAU), eased)
   } else {
-    self.foot = self.last_target
+    self.foot, self.yaw = self.last_target, self.last_yaw
   }
   if was_lifting && !lifting {
-    self.foot = self.target
-    self.last_target = self.target
+    self.foot, self.last_target = self.target, self.target
+    self.yaw, self.last_yaw = self.target_yaw, self.target_yaw
   }
 }

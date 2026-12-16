@@ -174,12 +174,12 @@ test_leg_skips_lift_for_nearby_target :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_leg_target_leads_root_motion :: proc(t: ^testing.T) {
+test_leg_target_leads_root_by_half_the_stance :: proc(t: ^testing.T) {
   p := leg_params({1, 0, 0}, lift_duration = 0.5)
   leg := leg_at(p)
   stride_follow(&leg, p, 0.1, {0, 0, 0})
   stride_follow(&leg, p, 0.1, {2, 0, 0})
-  testing.expect_value(t, leg.target, [3]f32{13, 0, 0})
+  testing.expect_value(t, leg.target, [3]f32{18, 0, 0})
 }
 
 @(test)
@@ -216,4 +216,37 @@ test_leg_apply_short_chain_no_op :: proc(t: ^testing.T) {
   pose := test_chain_pose(2)
   leg_apply(pose, {0}, state, leg_params({0, 0, 0}), 0.1, fresh = true)
   testing.expect(t, pose.positions[0] == {0, 0, 0})
+}
+
+@(test)
+test_leg_rises_before_it_goes_ahead :: proc(t: ^testing.T) {
+  p := leg_params({0, 0, 0}, lift_height = 1)
+  leg := leg_at(p)
+  leg.target = {1, 0, 0}
+  stride_step(&leg, p, 0.04)
+  testing.expect(t, leg.foot.y > 0.2, "the foot is well up")
+  testing.expect(t, leg.foot.x < 0.05, "and has hardly moved ahead")
+}
+
+@(test)
+test_leg_keeps_its_place_in_the_cycle_when_the_cycle_changes_length :: proc(t: ^testing.T) {
+  p := leg_params({0, 0, 0}, lift_frequency = 2, lift_duration = 0.4)
+  leg := leg_at(p)
+  leg.target = {1, 0, 0}
+  stride_step(&leg, p, 0.5)
+  testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
+  longer := leg_params({0, 0, 0}, lift_frequency = 20, lift_duration = 4)
+  leg.target = {2, 0, 0}
+  stride_step(&leg, longer, 0.1)
+  testing.expect_value(t, leg.foot, [3]f32{1, 0, 0})
+}
+
+@(test)
+test_leg_lands_facing_where_the_body_will :: proc(t: ^testing.T) {
+  p := leg_params({1, 0, 0}, lift_frequency = 1, lift_duration = 0.5)
+  leg := leg_at(p)
+  stride_follow(&leg, p, 0.1, {0, 0, 0}, 0)
+  stride_follow(&leg, p, 0.1, {0, 0, 0}, 0.02)
+  testing.expect(t, leg.target_yaw > 0.05, "a turning body's foot is to land turned on")
+  testing.expect(t, leg.yaw == 0, "while it is planted it keeps the way it faced")
 }
