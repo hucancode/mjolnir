@@ -52,8 +52,10 @@ Group :: struct {
   normal: [3]f32,
 }
 
-// Rig is a mech: its frames, pieces and groups, and how many values a pose of it takes.
+// Rig is a mech: its frames, pieces and groups, how many values a pose of it takes, and the unit meshes its joint
+// hardware is made of.
 Rig :: struct {
+  units:  Hardware,
   frames: [dynamic]Frame,
   pieces: [dynamic]Piece,
   groups: [dynamic]Group,

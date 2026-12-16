@@ -80,6 +80,15 @@ drawer_unit :: proc(self: ^Drawer, r: ^render.Renderer, mesh: geometry.Mesh) -> 
   return len(self.units) - 1
 }
 
+// drawer_hardware makes the unit meshes the joint hardware of mech.joint_add is built from.
+drawer_hardware :: proc(self: ^Drawer, r: ^render.Renderer) -> mech.Hardware {
+  return {
+    box = drawer_unit(self, r, geometry.make_cube()),
+    cylinder = drawer_unit(self, r, geometry.make_cylinder(segments = 24, height = 1)),
+    sphere = drawer_unit(self, r, geometry.make_sphere()),
+  }
+}
+
 // drawer_add adds a mech's pieces this tick: placed by `placed` (pieces_world, assemble). A piece's colour is
 // the entry of `palette` its primitive hashes to (its unit and size, so equal primitives share a colour; `seed`
 // reshuffles), a glowing piece's `glow_tint` as far as it glows. `units` maps the rig's unit ids to the drawer's

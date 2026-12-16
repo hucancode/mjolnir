@@ -3,6 +3,7 @@ package main
 import "core:math"
 import "core:math/linalg"
 import "mjolnir/geometry"
+import "mjolnir/mech"
 
 HPI :: math.PI / 2
 X :: [3]f32{1, 0, 0}
@@ -101,101 +102,13 @@ move :: proc(s: Shape, x, y, z: f32) -> Shape {
   return s
 }
 
-JointKind :: enum u8 {
-  BALL,
-  HINGE,
-  DISC_HINGE,
-}
-
-Joint :: struct {
-  kind:                         JointKind,
-  jaw, lug_t, lug_l, lug_d:     f32,
-  pin_r:                        f32,
-  ball_r, socket_t, stud_len:   f32,
-  flange_w, flange_t:           f32,
-}
-
-CLR :: 0.03
-PIN_OUT :: 0.05
-STUD_R :: 0.11
-SOCKET_CUT :: 0.75
-
-SPINE :: Joint{kind = .BALL, ball_r = 0.26, socket_t = 0.09, stud_len = 0.14, flange_t = 0.12, flange_w = 0.8}
-SPINE2 :: Joint{kind = .BALL, ball_r = 0.24, socket_t = 0.08, stud_len = 0.13, flange_t = 0.12, flange_w = 0.7}
-JAW :: Joint{kind = .HINGE, jaw = 0.4, lug_t = 0.1, lug_l = 0.36, lug_d = 0.32, pin_r = 0.09, flange_t = 0.16}
-SHOULDER :: Joint{kind = .DISC_HINGE, jaw = 0.1, lug_t = 0.055, lug_l = 0.34, lug_d = 0.22, pin_r = 0.045, flange_t = 0.16}
-HIP :: Joint{kind = .DISC_HINGE, jaw = 0.12, lug_t = 0.065, lug_l = 0.38, lug_d = 0.26, pin_r = 0.055, flange_t = 0.16}
-ELBOW :: Joint{kind = .HINGE, jaw = 0.14, lug_t = 0.07, lug_l = 0.3, lug_d = 0.28, pin_r = 0.06, flange_t = 0.16}
-KNEE :: Joint{kind = .HINGE, jaw = 0.16, lug_t = 0.075, lug_l = 0.32, lug_d = 0.3, pin_r = 0.07, flange_t = 0.16}
-
-Clevis :: struct {
-  shank, jaw_w, knuckle_r, reach, pin_half: f32,
-}
-
-clevis :: proc(j: Joint) -> Clevis {
-  shank := max(0.05, j.lug_l - min(0.2, j.lug_l * 0.4))
-  jaw_w := j.jaw + 2 * j.lug_t + 2 * CLR
-  return {shank, jaw_w, j.lug_d / 2, shank + j.flange_t, jaw_w / 2 + j.lug_t + PIN_OUT}
-}
-
-mounts :: proc(j: Joint) -> (a, b: geometry.Face) {
-  if j.kind == .BALL {
-    drop, top := j.ball_r * 0.55, j.ball_r + j.stud_len
-    return {{0, -(drop + j.flange_t), 0}, NEG_Y, Z}, {{0, top + j.flange_t, 0}, Y, Z}
-  }
-  r := clevis(j).reach
-  return {{0, r, 0}, Y, X}, {{0, -r, 0}, NEG_Y, X}
-}
-
-lug :: proc(app: ^App, c: Clevis, thickness, x: f32, up: bool) {
-  g := rot_y(rot_x(half_cylinder_box(c.knuckle_r, thickness, c.shank), -HPI), HPI)
-  if up do g = rot_z(g, math.PI)
-  add(app, move(g, x + (-thickness / 2 if up else thickness / 2), 0, 0))
-}
-
-fork :: proc(app: ^App, j: Joint, c: Clevis, jaw: f32, up, tang: bool) {
-  if tang {
-    lug(app, c, jaw + 2 * j.lug_t, 0, up)
-    return
-  }
-  x := jaw / 2 + j.lug_t / 2
-  lug(app, c, j.lug_t, -x, up)
-  lug(app, c, j.lug_t, x, up)
-}
-
-hinge_base :: proc(app: ^App, j: Joint, c: Clevis, female, disc: bool) {
-  width := (c.jaw_w if female else j.jaw) + 2 * j.lug_t
-  y := (1 if female else -1) * (c.shank + j.flange_t / 2)
-  if disc do add(app, move(cylinder(math.hypot(width, j.lug_d) / 2, j.flange_t), 0, y - j.flange_t / 2, 0))
-  else do add(app, move(box(width, j.flange_t, j.lug_d), 0, y, 0))
-}
-
-hinge_female :: proc(app: ^App, j: Joint, disc: bool) {
-  c := clevis(j)
-  fork(app, j, c, c.jaw_w, true, false)
-  hinge_base(app, j, c, true, disc)
-  add(app, move(rot_z(cylinder(j.pin_r, 2 * c.pin_half), -HPI), -c.pin_half, 0, 0))
-}
-
-hinge_male :: proc(app: ^App, j: Joint, disc, tang: bool) {
-  c := clevis(j)
-  fork(app, j, c, j.jaw, false, tang)
-  hinge_base(app, j, c, false, disc)
-}
-
-ball_female :: proc(app: ^App, j: Joint) {
-  drop := j.ball_r * 0.55
-  outer := j.ball_r + 0.02 + j.socket_t
-  add(app, move(cylinder(j.flange_w / 2, j.flange_t), 0, -drop - j.flange_t / 2, 0))
-  add(app, move(cone_cut(outer, outer * math.sqrt(f32(1 - SOCKET_CUT * SOCKET_CUT)), outer * SOCKET_CUT), 0, -drop, 0))
-}
-
-ball_male :: proc(app: ^App, j: Joint) {
-  top := j.ball_r + j.stud_len
-  add(app, sphere(j.ball_r))
-  add(app, cylinder(STUD_R, top))
-  add(app, move(cylinder(j.flange_w * 0.375, j.flange_t), 0, top + j.flange_t / 2, 0))
-}
+SPINE :: mech.Joint{kind = .BALL, size = 0.702}
+SPINE2 :: mech.Joint{kind = .BALL, size = 0.648}
+JAW :: mech.Joint{kind = .HINGE, size = 1.216}
+SHOULDER :: mech.Joint{kind = .DISC, size = 0.736}
+HIP :: mech.Joint{kind = .DISC, size = 0.784}
+ELBOW :: mech.Joint{kind = .HINGE, size = 1.088}
+KNEE :: mech.Joint{kind = .HINGE, size = 1.12}
 
 PartKind :: enum u8 {
   HEAD,
@@ -378,7 +291,7 @@ Slot :: enum u8 {
 
 SlotDef :: struct {
   face:  geometry.Face,
-  joint: Maybe(Joint),
+  joint: Maybe(mech.Joint),
   axis:  bool,
 }
 

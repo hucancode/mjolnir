@@ -4,7 +4,6 @@
 package main
 
 import "core:fmt"
-import "core:hash"
 import "core:log"
 import "core:math"
 import "core:math/linalg"
@@ -30,23 +29,23 @@ MAX_PIECES :: 4096
 
 LOOP := [?][3]f32{{7.8, 5.5, 0}, {5.5, 2.7, 5.5}, {0, 5.2, 7.7}, {-5.5, 2.5, 5.5}, {-7.8, 5.6, 0}, {-5.5, 2.6, -5.5}, {0, 5.0, -7.7}, {5.5, 2.8, -5.5}}
 
-PALETTE := [?][3]f32 {
-  {0.75, 0.22, 0.17},
-  {0.9, 0.49, 0.13},
-  {0.95, 0.77, 0.06},
-  {0.49, 0.8, 0.18},
-  {0.15, 0.68, 0.38},
-  {0.1, 0.74, 0.61},
-  {0.2, 0.6, 0.86},
-  {0.17, 0.35, 0.63},
-  {0.56, 0.27, 0.68},
-  {0.83, 0.33, 0.64},
-  {0.78, 0.63, 0.4},
-  {0.55, 0.43, 0.39},
-  {0.58, 0.65, 0.65},
-  {0.36, 0.43, 0.49},
-  {0.91, 0.89, 0.85},
-  {0.22, 0.28, 0.31},
+PALETTE := [?][4]f32 {
+  {0.75, 0.22, 0.17, 1},
+  {0.9, 0.49, 0.13, 1},
+  {0.95, 0.77, 0.06, 1},
+  {0.49, 0.8, 0.18, 1},
+  {0.15, 0.68, 0.38, 1},
+  {0.1, 0.74, 0.61, 1},
+  {0.2, 0.6, 0.86, 1},
+  {0.17, 0.35, 0.63, 1},
+  {0.56, 0.27, 0.68, 1},
+  {0.83, 0.33, 0.64, 1},
+  {0.78, 0.63, 0.4, 1},
+  {0.55, 0.43, 0.39, 1},
+  {0.58, 0.65, 0.65, 1},
+  {0.36, 0.43, 0.49, 1},
+  {0.91, 0.89, 0.85, 1},
+  {0.22, 0.28, 0.31, 1},
 }
 
 Pose :: struct {
@@ -55,22 +54,12 @@ Pose :: struct {
 
 REST_POSE :: Pose{0, 12 * DEG, math.PI / 6, math.PI / 4, -25 * DEG, 35 * DEG}
 
-// Axis is what a bone turns about: its x or y by its angle, or FREE, placed by the track.
-Axis :: enum u8 {
-  X,
-  Y,
-  FREE,
-}
-
-@(rodata)
-KINDS := [Axis]mech.Kind{.X = .PIN, .Y = .SPIN, .FREE = .FIXED}
-
 Link :: struct {
   part:   PartKind,
   params: Params,
   parent: int,
   at:     Slot,
-  joint:  Maybe(Joint),
+  joint:  Maybe(mech.Joint),
   spine:  bool,
   sign:   f32,
   phase:  f32,
@@ -79,9 +68,6 @@ Link :: struct {
   bone:   int,
   seat:   geometry.Transform,
 }
-
-// what a piece's colour is picked by: its unit and size, mixed with the seed
-Key :: u32
 
 App :: struct {
   platform: platform.Platform,
@@ -94,9 +80,6 @@ App :: struct {
   total:    f32,
   units:    map[Unit]int,
   links:    [dynamic]Link,
-  // the link each group gathers, to set its normal once the link is seated
-  grouped:  [dynamic]int,
-  keys:     [dynamic]Key,
   rig:      mech.Rig,
   drawer:   mechdraw.Drawer,
   rest:     []mech.Mat,
@@ -154,8 +137,8 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {24, 0.05, 24})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 40, radius = 20)), {0, 4, 0})
+  app.rig.units = mechdraw.drawer_hardware(&app.drawer, r)
   build(app)
-  recolor(app)
 
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 20, target = {0, 3, 0}}
   return .READY
@@ -167,8 +150,6 @@ shutdown :: proc(app: ^App) {
   delete(app.rest)
   delete(app.build.begun)
   delete(app.units)
-  delete(app.keys)
-  delete(app.grouped)
   delete(app.links)
   geometry.destroy(&app.loop)
   world.shutdown(&app.scene)
@@ -213,7 +194,7 @@ place :: proc(app: ^App) {
     placed = make([]mech.Mat, len(rig.pieces), context.temp_allocator)
     mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
-  mechdraw.drawer_add(&app.drawer, rig, placed)
+  mechdraw.drawer_add(&app.drawer, rig, placed, PALETTE[:], seed = app.seed)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
@@ -231,7 +212,6 @@ panel :: proc(app: ^App) {
     mu.layout_row(ctx, {-1}, 0)
     if .SUBMIT in mu.button(ctx, "New colors") {
       app.seed = rand.uint32()
-      recolor(app)
     }
     mu.layout_row(ctx, {110, -1}, 0)
     if .SUBMIT in mu.button(ctx, "Assemble") do app.build.t, app.build.playing = 0, true
@@ -282,35 +262,16 @@ unit :: proc(app: ^App, unit: Unit) -> int {
   return id
 }
 
-recolor :: proc(app: ^App) {
-  for &p, i in app.rig.pieces {
-    c := PALETTE[(app.keys[i] ~ app.seed) % len(PALETTE)]
-    p.color = {c.r, c.g, c.b, 1}
-  }
-}
-
 add :: proc(app: ^App, shape: Shape) {
   shape := shape
   c := &app.cursor
   for part in shape.parts[:shape.count] {
-    scale := part.place.scale
-    key := fmt.tprintf("%v %.4f %.4f %.4f %.4f", part.unit.kind, part.unit.param, scale.x, scale.y, scale.z)
     mech.rig_piece(&app.rig, c.bone, unit(app, part.unit), c.group, geometry.transform_mul(c.seat, part.place))
-    append(&app.keys, hash.fnv32a(transmute([]u8)key))
   }
 }
 
 emit :: proc(app: ^App, bone: int, seat := geometry.TRANSFORM_IDENTITY) {
   app.cursor = {bone, len(app.rig.groups) - 1, seat}
-}
-
-group :: proc(app: ^App, link: int) {
-  mech.rig_group(&app.rig, app.links[link].bone)
-  append(&app.grouped, link)
-}
-
-bone :: proc(app: ^App, parent: int, offset: [3]f32, rest: quaternion128, axis: Axis) -> int {
-  return mech.rig_frame(&app.rig, parent, KINDS[axis], {offset, rest, 1})
 }
 
 link :: proc(app: ^App, part: PartKind, parent: int, at: Slot, params: Maybe(Params) = nil, spine := false) -> int {
@@ -320,7 +281,7 @@ link :: proc(app: ^App, part: PartKind, parent: int, at: Slot, params: Maybe(Par
 
 // limb hangs an arm (`arm`) or a leg off `parent`: its upper part, swinging by `sign`, and its
 // lower one, both stepping at `phase`.
-limb :: proc(app: ^App, arm: bool, parent: int, at: Slot, joint: Joint, sign, phase: f32) {
+limb :: proc(app: ^App, arm: bool, parent: int, at: Slot, joint: mech.Joint, sign, phase: f32) {
   up := link(app, .UPPER_ARM if arm else .THIGH, parent, at)
   low := link(app, .FOREARM if arm else .SHIN, up, .ELBOW if arm else .KNEE)
   app.links[up].joint = joint
@@ -346,54 +307,27 @@ build :: proc(app: ^App) {
   limb(app, false, hips, .FLANK_L, HIP, 1, 0.5)
   limb(app, false, hips, .FLANK_R, HIP, -1, 0)
 
-  for &l, i in app.links {
+  for &l in app.links {
     l.mount = slots(l.part, l.params)[.MOUNT].? or_else {}
-    l.first = len(app.rig.frames)
     if l.parent < 0 {
       l.mount = slots(l.part, l.params)[l.at].?
-      l.first = bone(app, -1, {}, linalg.QUATERNIONF32_IDENTITY, .FREE)
+      l.first = mech.rig_frame(&app.rig, -1, .FIXED)
       l.bone = l.first
       l.seat = {-l.mount.face.position, linalg.QUATERNIONF32_IDENTITY, 1}
+      mech.rig_group(&app.rig, l.bone, -l.mount.face.normal)
     } else {
       parent := &app.links[l.parent]
       slot := slots(parent.part, parent.params)[l.at].?
       j := l.joint.? or_else slot.joint.?
-      a, b := mounts(j)
-      joined := geometry.seat(slot.face, a)
-      if slot.axis do joined.position = slot.face.position
-      joined = geometry.transform_mul(parent.seat, joined)
-      origin, r := joined.position, joined.rotation
-      group(app, i)
-      switch j.kind {
-      case .HINGE, .BALL:
-        hinge := j.kind == .HINGE
-        l.first = bone(app, parent.bone, origin, r, .X if hinge else .FREE)
-        l.bone = l.first
-        emit(app, parent.bone, joined)
-        if hinge do hinge_female(app, j, false)
-        else do ball_female(app, j)
-        emit(app, l.first)
-        if hinge do hinge_male(app, j, false, false)
-        else do ball_male(app, j)
-      case .DISC_HINGE:
-        // a turntable, then a hinge on it
-        l.first = bone(app, parent.bone, origin, r, .Y)
-        l.bone = bone(app, l.first, {}, linalg.quaternion_angle_axis(HPI, X), .X)
-        emit(app, l.first)
-        hinge_female(app, j, true)
-        emit(app, l.bone)
-        hinge_male(app, j, true, true)
-      }
-      l.seat = geometry.seat(b, l.mount.face)
+      socket := slot.face
+      a, _ := mech.joint_mounts(j.kind, mech.joint_size(j.kind, j.size), j.min, j.max)
+      if slot.axis do socket.position -= slot.face.normal * a.position.y
+      _, out, first := mech.joint_part(&app.rig, {parent.bone, parent.seat}, socket, {j}, face = l.mount.face)
+      l.first, l.bone, l.seat = first, out.bone, out.place
       if l.mount.axis do l.seat.position = -linalg.mul(l.seat.rotation, l.mount.face.position)
     }
-    group(app, i)
     emit(app, l.bone, l.seat)
     build_part(app, l.part, l.params)
-  }
-  for l, g in app.grouped {
-    link := app.links[l]
-    app.rig.groups[g].normal = -linalg.normalize(linalg.mul(link.seat.rotation, link.mount.face.normal))
   }
   app.rest = make([]mech.Mat, len(app.rig.frames))
   mech.frames_world(app.rig, make([]f32, app.rig.values, context.temp_allocator), 1, app.rest)

@@ -8,6 +8,6 @@ package mech
 
 // Layer 3: glue
 
-// Internals: the tables and their building (rig.odin); joint and frame placement (pose.odin); the
-// motion blocks, one file each (drag.odin, track.odin, gait.odin); a body flying together out of
+// Internals: the tables and their building (rig.odin); joint hardware (joint.odin); frame placement and
+// the rig as an animation pose (pose.odin); the motion blocks, one file each (drag.odin, track.odin, gait.odin); a body flying together out of
 // its scattered pieces (assembly.odin).

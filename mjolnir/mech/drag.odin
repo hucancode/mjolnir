@@ -9,16 +9,23 @@ import "core:math/linalg"
 // where axis is the joint's turn axis and arm reaches from it to what it carries, both root space
 // at rest: the turn is resisted and the swung mass lags. A damped spring (stiffness, damping) chases
 // that pull, so a soft link far down a chain whips after a stiff one near the body.
+//
+// A drag with a `source` is pulled by the turning of another joint's value instead: a swung arm recoils the spine,
+//   -gain · d(source)/dt
+// the push of what turns on what it hangs from.
 Drag :: struct {
   value:              i32,
   axis, arm:          [3]f32,
   gain:               f32,
   stiffness, damping: f32,
+  source:             i32,
 }
 
 // DragState is a drag's spring: how far it has pulled its value, and how fast.
 DragState :: struct {
   offset, speed: f32,
+  seen:          f32,
+  primed:        bool,
 }
 
 // drag_chain adds a Drag for every turning value of frames `chain` (head first, each the parent of
@@ -39,7 +46,24 @@ drag_chain :: proc(drags: ^[dynamic]Drag, rig: Rig, rest: []Mat, chain: []int, g
         gain      = gain,
         stiffness = stiffness * (1 + (soften - 1) * u),
         damping   = damping,
+        source    = -1,
       })
+    }
+  }
+}
+
+// drag_recoil adds, for every turning value of frames `chain` (as drag_chain), a Drag pulled by the turning of each
+// value of frame `source`: `gain` radians per radian it turns, signed by how far the two axes line up at rest.
+drag_recoil :: proc(drags: ^[dynamic]Drag, rig: Rig, rest: []Mat, chain: []int, source: int, gain, stiffness, damping: f32, soften: f32 = 0.5) {
+  from := rig.frames[source]
+  held := make([dynamic]Drag, context.temp_allocator)
+  drag_chain(&held, rig, rest, chain, gain, stiffness, damping, soften)
+  parent := rest[from.parent] if from.parent >= 0 else Mat(1)
+  for d in held {
+    for v in 0 ..< KIND_VALUES[from.kind] {
+      line := linalg.dot(d.axis, linalg.normalize0(mat_vector(parent, frame_axis(from, v))))
+      if abs(line) < 1e-3 do continue
+      append(drags, Drag{value = d.value, gain = gain * line * from.turn[v], stiffness = d.stiffness, damping = damping, source = from.first + i32(v)})
     }
   }
 }
@@ -50,6 +74,10 @@ drag_step :: proc(drags: []Drag, state: []DragState, omega, accel: [3]f32, dt: f
   for d, i in drags {
     s := &state[i]
     pull := -d.gain * linalg.dot(d.axis, omega + linalg.cross(d.arm, accel))
+    if d.source >= 0 {
+      pull = -d.gain * (values[d.source] - s.seen) / max(dt, 1e-4) if s.primed else 0
+      s.seen, s.primed = values[d.source], true
+    }
     s.speed += (d.stiffness * (pull - s.offset) - d.damping * s.speed) * dt
     s.offset += s.speed * dt
     values[d.value] += s.offset
