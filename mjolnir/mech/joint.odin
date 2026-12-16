@@ -278,21 +278,26 @@ joint_stack :: proc(b: Builder, parent: Mount, socket: geometry.Face, joints: []
   out = parent
   face := socket
   stacked := make([]Joint, len(joints), context.temp_allocator)
-  for j, i in joints {
-    stacked[i] = j
-    stacked[i].round = {i > 0 && joints[i - 1].kind == .PIVOT, i + 1 < len(joints) && joints[i + 1].kind == .PIVOT}
-    stacked[i].plate = {plate_width(j, true), plate_width(j, false)}
-    if j.kind == .DISC do stacked[i].plate = math.max(stacked[i].plate[0], stacked[i].plate[1])
-  }
-  for i in 1 ..< len(stacked) {
-    meet := math.max(stacked[i - 1].plate[1], stacked[i].plate[0])
-    stacked[i - 1].plate[1], stacked[i].plate[0] = meet, meet
-  }
+  copy(stacked, joints)
+  stack_plates(stacked)
   for j, i in stacked {
     out, _ = joint_add(b, out, face, j, turns[i])
     face = STRAIGHT
   }
   return
+}
+
+// stack_plates fits `joints` stacked one onto the next: the plates between a pivot and its neighbours turn round and meet in one width.
+stack_plates :: proc(stacked: []Joint) {
+  for &j, i in stacked {
+    j.round = {i > 0 && stacked[i - 1].kind == .PIVOT, i + 1 < len(stacked) && stacked[i + 1].kind == .PIVOT}
+    j.plate = {plate_width(j, true), plate_width(j, false)}
+    if j.kind == .DISC do j.plate = math.max(j.plate[0], j.plate[1])
+  }
+  for i in 1 ..< len(stacked) {
+    meet := math.max(stacked[i - 1].plate[1], stacked[i].plate[0])
+    stacked[i - 1].plate[1], stacked[i].plate[0] = meet, meet
+  }
 }
 
 // plate_width is the radius of the plate on the top (the female side) or bottom of joint `j` as it fits its hardware.

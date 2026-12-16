@@ -9,6 +9,7 @@ import "core:log"
 import "core:math"
 import "core:math/linalg"
 import "core:math/rand"
+import "core:strings"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
@@ -22,11 +23,6 @@ import "mjolnir/render"
 import "mjolnir/world"
 
 DEG :: math.PI / 180
-X :: [3]f32{1, 0, 0}
-Y :: [3]f32{0, 1, 0}
-Z :: [3]f32{0, 0, 1}
-NEG_X :: [3]f32{-1, 0, 0}
-NEG_Y :: [3]f32{0, -1, 0}
 
 Side :: enum u8 {
   L,
@@ -141,81 +137,31 @@ PALETTE := [?][4]f32 {
   {0.12, 0.14, 0.17, 1},
 }
 
-HEAD_R :: 0.28
-HEAD_D :: 0.56
-INNER_R :: 0.24
-CHEST_W :: 1.15
-CHEST_H :: 0.95
-CHEST_D :: 0.68
-TAPER_H :: 0.13
-CHEST_Y :: TAPER_H - 0.04
-CHEST_TOP :: CHEST_Y + CHEST_H
-FLANK_R :: CHEST_D / 2
-NECK_Y :: CHEST_TOP + 0.1
-SHOULDER_Y :: CHEST_TOP - 0.3
-HIP_W :: 0.72
-HIP_H :: 0.25
-DISC_T :: 0.14
-DOME_W :: HIP_W * 0.6
-HIP_Y :: -0.14 - HIP_H * 0.45
-WAIST_GIRTH :: 0.44
-NECK_GIRTH :: 0.34
-LOOSE :: Bind{channel = -1, sign = 1}
-// LOCKED is an axis nothing turns: stops a hair apart, for equal ones leave a joint free
-LOCKED :: Bind{channel = -1, sign = 1, lo = -0.001, hi = 0.001}
-TOE_HINGE :: Bind{channel = -1, sign = 1, lo = -40 * DEG, hi = 40 * DEG}
-THUMB := linalg.quaternion_angle_axis_f32(math.PI, {0, 1, 0})
-ARM_LEN :: 0.5
-ARM_W :: 0.3
-FORE_LEN :: 0.45
-FORE_W :: 0.26
-PALM_W :: 0.26
-PALM_H :: 0.26
-PALM_D :: 0.24
-DIGIT_LEN :: 0.12
-DIGIT_W :: 0.1
-THIGH_LEN :: 0.56
-THIGH_W :: 0.38
-SHIN_LEN :: 0.6
-SHIN_W :: 0.32
-FOOT_LEN :: 0.62
-FOOT_W :: 0.32
-HEEL_D :: 0.14
-HEEL_CAP_D :: 0.14
-FOOT_H :: 0.2
-TOE_D :: 0.2
-ANKLE_D :: 0.24
-SOLE_Y :: -0.02
-// MECHANICAL is how far a leg's joints may turn when the pose asks for more than the sliders' range: a crouch
-// folds the knee deep, the hip and ankle following.
-MECHANICAL := #partial [Channel]f32 {
-  .HIP   = 100 * DEG,
-  .KNEE  = 150 * DEG,
-  .ANKLE = 80 * DEG,
+Drive :: struct {
+  joint:   string,
+  follows: []Channel,
 }
 
-// Bind is what a joint's value follows: a channel (-1 none), the turn it takes per unit of it, and its stops.
-Bind :: struct {
-  channel: int,
-  sign:    f32,
-  lo, hi:  f32,
-}
-
-// Link is one mechanism of a joint, its values bound to channels.
-Link :: struct {
-  kind:  mech.JointKind,
-  binds: [3]Bind,
-}
-
-Frame :: mech.Mount
-
-Mesh :: enum {
-  BOX,
-  CYLINDER,
-  HALF_CYLINDER,
-  SPHERE,
-  FOOT_SLOPE,
-  HEEL_SLOPE,
+DRIVES := [?]Drive {
+  {"torso.waist", {.WAIST_BEND, .TWIST, .WAIST_TILT}},
+  {"head.neck", {.HEAD_PITCH, .HEAD_YAW}},
+  {"arm.shoulder", {.SHOULDER, .ARM_OUT, .ARM_TWIST}},
+  {"fore.elbow", {.ELBOW}},
+  {"fore.twist", {.FORE_TWIST}},
+  {"palm.wrist", {.WRIST_BEND, .WRIST_TILT}},
+  {"palm.twist", {.WRIST_TWIST}},
+  {"thumb_1.curl", {.CURL_BASE}},
+  {"thumb_2.curl", {.CURL_MID}},
+  {"thumb_3.curl", {.CURL_TIP}},
+  {"index_1.curl", {.CURL_BASE}},
+  {"index_2.curl", {.CURL_MID}},
+  {"index_3.curl", {.CURL_TIP}},
+  {"ring_1.curl", {.CURL_BASE}},
+  {"ring_2.curl", {.CURL_MID}},
+  {"ring_3.curl", {.CURL_TIP}},
+  {"thigh.hip", {.HIP}},
+  {"shin.knee", {.KNEE}},
+  {"foot.ankle", {.ANKLE}},
 }
 
 Leg :: struct {
@@ -258,9 +204,9 @@ App :: struct {
   debug:     debugui.Context,
   orbit:     render.Orbit,
   // the pieces on the bones, drawn at once, coloured by their primitive and the seed
-  body:      mech.Rig,
+  body:      mech.Body,
   drawer:    mechdraw.Drawer,
-  units:     [Mesh]int,
+  units:     []i32,
   bound:     [dynamic]int, // the channel each value of the body follows, -1 none
   build:     struct {
     t:       f32,
@@ -268,14 +214,11 @@ App :: struct {
     // the bones when the build began: where the parts park, fixed in the world
     begun:   [dynamic]mech.Mat,
   },
-  group:     int, // the part being built
-  first:     int, // the first frame of the joints it hangs on
   seed:      u32,
   leg:       Leg, // the left one: both are alike
   rig:       animation.Pose, // the body's frames as mjolnir's animation sees them, posed by the channels then IK
   feet:      [Side]Foot,
   foot_ik:   bool,
-  collect:   Maybe(Side), // building a foot: its pieces' corners go to bone_corners
   bone_corners: [Side][dynamic]animation.BoneCorner,
   corners:   [dynamic][3]f32, // foot_measure's
   conforms:  [dynamic]animation.FootConform,
@@ -350,12 +293,9 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {20, 0.05, 20})
 
   if !mechdraw.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
-  app.body.units = mechdraw.drawer_hardware(&app.drawer, r)
-  app.units[.BOX], app.units[.CYLINDER], app.units[.SPHERE] = app.body.units.box, app.body.units.cylinder, app.body.units.sphere
-  app.units[.HALF_CYLINDER] = mechdraw.drawer_unit(&app.drawer, r, geometry.make_cylinder(segments = 16, height = 1, arc = math.PI))
-  app.units[.FOOT_SLOPE] = mechdraw.drawer_unit(&app.drawer, r, geometry.make_wedge(0.55))
-  app.units[.HEEL_SLOPE] = mechdraw.drawer_unit(&app.drawer, r, geometry.make_wedge(0.7))
-  build(app)
+  if !build(app) do return .FAIL
+  app.units = make([]i32, len(app.body.units))
+  for u, i in app.body.units do app.units[i] = i32(mechdraw.drawer_unit(&app.drawer, r, mech.unit_mesh(u.unit, u.param, false)))
   stand(app)
   orb_sphere := render.mesh_create(r, geometry.make_sphere())
   for color, i in ORB_COLORS {
@@ -381,7 +321,8 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  mech.rig_destroy(&app.body)
+  mech.body_destroy(&app.body)
+  delete(app.units)
   delete(app.bound)
   delete(app.build.begun)
   for &f in app.feet do animation.lag_history_destroy(&f.history)
@@ -436,7 +377,7 @@ pose :: proc(app: ^App) {
 
 // show draws the pieces on the bones as solved, or flying to them while the robot assembles.
 show :: proc(app: ^App) {
-  body := app.body
+  body := app.body.rig
   bones := make([]mech.Mat, len(body.frames), context.temp_allocator)
   for &m, i in bones do m = linalg.matrix4_from_trs_f32(app.rig.positions[i], app.rig.rotations[i], 1)
   live := make([]mech.Mat, len(body.pieces), context.temp_allocator)
@@ -452,7 +393,7 @@ show :: proc(app: ^App) {
     flight.reach = ROBOT_REACH
     mech.assemble(body, bones, live, app.build.begun[:], app.build.t, flight, placed)
   }
-  mechdraw.drawer_add(&app.drawer, body, placed, PALETTE[:], seed = app.seed)
+  mechdraw.drawer_add(&app.drawer, body, placed, PALETTE[:], seed = app.seed, units = app.units)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
@@ -487,7 +428,7 @@ hip_drop :: proc(app: ^App, level: f32) -> f32 {
 }
 
 stand :: proc(app: ^App) {
-  app.rig = mech.rig_pose(app.body)
+  app.rig = mech.rig_pose(app.body.rig)
   rest: Pose
   solve(app, rest[:])
   leg := app.leg
@@ -554,135 +495,46 @@ panel :: proc(app: ^App) {
   }
 }
 
-piece :: proc(app: ^App, f: Frame, mesh: Mesh, scale: [3]f32, position: [3]f32 = {}, rotation := linalg.QUATERNIONF32_IDENTITY) {
-  placed := geometry.transform_mul(f.place, {position, rotation, scale})
-  if side, ok := app.collect.?; ok && (mesh == .BOX || mesh == .FOOT_SLOPE || mesh == .HEEL_SLOPE) {
-    for c in CUBE_CORNERS do append(&app.bone_corners[side], animation.BoneCorner{u32(f.bone), geometry.transform_point(placed, c)})
-  }
-  mech.rig_piece(&app.body, f.bone, app.units[mesh], app.group, placed)
-}
-
-box :: proc(app: ^App, f: Frame, size, position: [3]f32, rotation := linalg.QUATERNIONF32_IDENTITY, mesh := Mesh.BOX) {
-  piece(app, f, mesh, size / 2, position, rotation)
-}
-
-cylinder :: proc(app: ^App, f: Frame, radius, height: f32, position: [3]f32 = {}, rotation := linalg.QUATERNIONF32_IDENTITY, mesh := Mesh.CYLINDER) {
-  center := position + linalg.mul(rotation, [3]f32{0, height / 2, 0})
-  piece(app, f, mesh, {radius, height, radius}, center, rotation)
-}
-
 // solve poses the frames by `channels`, the root at `origin`: app.rig, for IK to edit and the scene to show.
 solve :: proc(app: ^App, channels: []f32, origin: [3]f32 = {}) {
-  values := make([]f32, app.body.values, context.temp_allocator)
+  values := make([]f32, app.body.rig.values, context.temp_allocator)
   for c, v in app.bound do if c >= 0 do values[v] = channels[c]
-  mech.pose_turn(app.body, app.rig, values, origin)
+  mech.pose_turn(app.body.rig, app.rig, values, origin)
 }
 
-// stops is the range a channel's joint turns through: the sliders', the legs' past it.
-stops :: proc(c: Channel) -> (lo, hi: f32) {
-  ctl, most := CONTROLS[c], MECHANICAL[c]
-  lo = -most if ctl.min < 0 && most > 0 else ctl.min
-  hi = most if ctl.max > 0 && most > 0 else ctl.max
-  return
+build :: proc(app: ^App) -> bool {
+  model, loaded := mech.model_load(#load("assets/atlas.mech"), context.temp_allocator)
+  if !loaded do return false
+  app.body = mech.model_build(model)
+  app.bound = make([dynamic]int, app.body.rig.values)
+  for &c in app.bound do c = -1
+  for ch in app.body.channels {
+    side, joint := Side.L, ch.name
+    if strings.has_prefix(joint, "r_") do side = .R
+    if strings.has_prefix(joint, "l_") || strings.has_prefix(joint, "r_") do joint = joint[2:]
+    for d in DRIVES do if d.joint == joint do for c, k in d.follows do app.bound[ch.first + k] = chan(c, side)
+  }
+  for side in Side do feet_read(app, side)
+  return true
 }
 
-bind :: proc(c: Channel, side: Side, sign: f32) -> Bind {
-  lo, hi := stops(c)
-  return {chan(c, side), sign, lo, hi}
-}
-
-// joint bolts the mechanisms `links` one on the next to `slot` of `parent`, and starts the part hanging on them,
-// standing at rest as `facing`: upright and to the front.
-joint :: proc(app: ^App, parent: Frame, slot: geometry.Face, girth: f32, links: []Link, facing := linalg.QUATERNIONF32_IDENTITY) -> Frame {
-  joints := make([]mech.Joint, len(links), context.temp_allocator)
-  for l, i in links {
-    joints[i] = {kind = l.kind, size = girth}
-    for v in 0 ..< mech.JOINT_VALUES[l.kind] {
-      b := l.binds[v]
-      joints[i].min[v], joints[i].max[v], joints[i].flip[v] = b.lo, b.hi, b.sign < 0
-      append(&app.bound, b.channel)
+feet_read :: proc(app: ^App, side: Side) {
+  prefix := "l_" if side == .L else "r_"
+  named :: proc(app: ^App, prefix, name: string) -> u32 {
+    i, _ := mech.frame_index(app.body, strings.concatenate({prefix, name}, context.temp_allocator))
+    return u32(i)
+  }
+  f := &app.feet[side]
+  f.chain = {named(app, prefix, "thigh.hip#0"), named(app, prefix, "thigh.hip#1"), named(app, prefix, "thigh.hip#2"), named(app, prefix, "shin.knee"), named(app, prefix, "foot.ankle")}
+  f.toe = int(named(app, prefix, "toe.hinge"))
+  f.sole = app.body.legs[int(side)].sole
+  if side == .L do app.leg = {int(f.chain[1]), int(f.chain[3]), int(f.chain[4])}
+  for part in app.body.shapes {
+    if part.name != strings.concatenate({prefix, "foot"}, context.temp_allocator) && part.name != strings.concatenate({prefix, "toe"}, context.temp_allocator) do continue
+    for p in app.body.rig.pieces[part.first:][:part.count] {
+      u := app.body.units[p.unit].unit
+      if u != .BOX && u != .WEDGE do continue
+      for c in CUBE_CORNERS do append(&app.bone_corners[side], animation.BoneCorner{u32(p.frame), (p.local * [4]f32{c.x, c.y, c.z, 1}).xyz})
     }
   }
-  builder, out, first := mech.joint_part(&app.body, parent, slot, joints, facing)
-  app.group, app.first = builder.group, first
-  return out
-}
-
-build :: proc(app: ^App) {
-  pelvis := Frame{mech.rig_frame(&app.body, -1, .FIXED), geometry.TRANSFORM_IDENTITY}
-  app.group = mech.rig_group(&app.body, pelvis.bone)
-  cylinder(app, pelvis, HIP_W / 2, DISC_T, {0, -DISC_T, 0})
-  cylinder(app, pelvis, HIP_H, DOME_W, {-DOME_W / 2, -DISC_T, 0}, linalg.quaternion_angle_axis(math.PI / 2, Y) * linalg.quaternion_angle_axis(math.PI / 2, X), .HALF_CYLINDER)
-
-  torso := joint(app, pelvis, {{}, Y, Z}, WAIST_GIRTH, {{.BALL, {bind(.WAIST_BEND, .L, 1), bind(.TWIST, .L, 1), bind(.WAIST_TILT, .L, 1)}}})
-  cw: f32 = CHEST_W - 2 * FLANK_R
-  box(app, torso, {CHEST_W * 0.55, TAPER_H + 0.06, CHEST_D * 0.75}, {0, TAPER_H / 2, 0})
-  box(app, torso, {cw, CHEST_H, 2 * FLANK_R}, {0, CHEST_Y + CHEST_H / 2, 0})
-  for s in ([2]f32{1, -1}) do cylinder(app, torso, FLANK_R, CHEST_H - 0.002, {s * cw / 2, CHEST_Y + 0.001, 0}, linalg.quaternion_angle_axis(s * math.PI / 2, Y), .HALF_CYLINDER)
-  box(app, torso, {cw * 0.85, CHEST_H * 0.72, 0.06}, {0, CHEST_Y + CHEST_H * 0.56, FLANK_R + 0.01})
-  cylinder(app, torso, 0.17, 0.1, {0, CHEST_TOP, 0})
-
-  head := joint(app, torso, {{0, NECK_Y, 0}, Y, Z}, NECK_GIRTH, {{.BALL, {bind(.HEAD_PITCH, .L, 1), bind(.HEAD_YAW, .L, 1), LOOSE}}})
-  cy: f32 = HEAD_R + 0.04
-  cylinder(app, head, 0.14, 0.05)
-  cylinder(app, head, HEAD_R, HEAD_D, {0, cy, -HEAD_D / 2}, linalg.quaternion_angle_axis(math.PI / 2, X))
-  cylinder(app, head, HEAD_R + 0.03, 0.06, {0, cy, HEAD_D / 2}, linalg.quaternion_angle_axis(math.PI / 2, X))
-  cylinder(app, head, INNER_R, 0.05, {0, cy, HEAD_D / 2 + 0.06}, linalg.quaternion_angle_axis(math.PI / 2, X))
-  for s in ([2]f32{1, -1}) do cylinder(app, head, 0.09, 0.06, {s * (HEAD_R + 0.06), cy, 0}, linalg.quaternion_angle_axis(s * math.PI / 2, Z))
-
-  for side in Side do limbs(app, pelvis, torso, side)
-}
-
-limbs :: proc(app: ^App, pelvis, torso: Frame, side: Side) {
-  sgn: f32 = 1 if side == .L else -1
-  outward := linalg.quaternion_angle_axis(0 if side == .L else math.PI, Y)
-
-  arm := joint(app, torso, {{-sgn * CHEST_W / 2, SHOULDER_Y, 0}, -sgn * X, sgn * Z}, 1.35 * ARM_W, {{.DISC, {bind(.SHOULDER, side, -sgn), bind(.ARM_OUT, side, -1), bind(.ARM_TWIST, side, sgn)}}}, outward)
-  cylinder(app, arm, ARM_W / 2, ARM_LEN, {0, -ARM_LEN, 0})
-
-  fore := joint(app, arm, {{0, -ARM_LEN, 0}, NEG_Y, X}, FORE_W, {{.HINGE, {bind(.ELBOW, side, -sgn), {}, {}}}, {.PIVOT, {bind(.FORE_TWIST, side, sgn), {}, {}}}}, outward)
-  box(app, fore, {FORE_W, FORE_LEN + 0.02, FORE_W * 0.9}, {0, -(FORE_LEN + 0.02) / 2, 0})
-
-  palm := joint(app, fore, {{0, -FORE_LEN - 0.02, 0}, NEG_Y, X}, PALM_W, {{.CARDAN, {bind(.WRIST_BEND, side, -sgn), bind(.WRIST_TILT, side, -1), {}}}, {.PIVOT, {bind(.WRIST_TWIST, side, sgn), {}, {}}}})
-  box(app, palm, {PALM_W, PALM_H, PALM_D}, {0, -PALM_H / 2, 0})
-
-  knuckle_y: f32 = -PALM_H + 0.08
-  knuckle_z: f32 = PALM_D / 2 + DIGIT_W / 2
-  fingers := [3]geometry.Face{{{0, knuckle_y, -knuckle_z}, NEG_Y, NEG_X}, {{-PALM_W * 0.27, knuckle_y, knuckle_z}, NEG_Y, X}, {{PALM_W * 0.27, knuckle_y, knuckle_z}, NEG_Y, X}}
-  for slot, slot_at in fingers {
-    parent, at_slot := palm, slot
-    for i in 0 ..< 3 {
-      w := DIGIT_W * (1 - f32(i) * 0.12)
-      digit := joint(app, parent, at_slot, DIGIT_W, {{.PIN, {bind(Channel(int(Channel.CURL_BASE) + i), side, 1), {}, {}}}}, THUMB if slot_at == 0 else linalg.QUATERNIONF32_IDENTITY)
-      box(app, digit, {w, DIGIT_LEN, w}, {0, -DIGIT_LEN / 2, 0})
-      parent, at_slot = digit, {{0, -DIGIT_LEN, 0}, NEG_Y, X}
-    }
-  }
-
-  thigh := joint(app, pelvis, {{-sgn * DOME_W / 2, HIP_Y, 0}, -sgn * X, sgn * Z}, 1.08 * THIGH_W, {{.DISC, {bind(.HIP, side, -sgn), LOCKED, LOCKED}}}, outward)
-  hip := app.first
-  box(app, thigh, {THIGH_W, THIGH_LEN, THIGH_W + 0.04}, {0, -THIGH_LEN / 2, 0})
-
-  shin := joint(app, thigh, {{0, -THIGH_LEN, 0}, NEG_Y, X}, 1.5 * SHIN_W, {{.HINGE, {bind(.KNEE, side, -sgn), {}, {}}}}, outward)
-  cylinder(app, shin, SHIN_W / 2, SHIN_LEN, {0, -SHIN_LEN, 0})
-
-  foot := joint(app, shin, {{0, -SHIN_LEN, 0}, NEG_Y, X}, SHIN_W, {{.HINGE, {bind(.ANKLE, side, -sgn), {}, {}}}})
-  if side == .L do app.leg = {hip + 1, shin.bone, foot.bone}
-  app.feet[side].chain = {u32(hip), u32(hip + 1), u32(thigh.bone), u32(shin.bone), u32(foot.bone)}
-  app.feet[side].sole = geometry.transform_point(foot.place, {0, SOLE_Y - FOOT_H, 0})
-  app.collect = side
-  defer app.collect = nil
-  z0: f32 = ANKLE_D / 2
-  run: f32 = FOOT_LEN - z0 - TOE_D
-  mid: f32 = SOLE_Y - FOOT_H / 2
-  toe_h: f32 = FOOT_H * 0.45
-  box(app, foot, {FOOT_W, FOOT_H, ANKLE_D}, {0, mid, 0})
-  box(app, foot, {FOOT_W, FOOT_H, run}, {0, mid, z0 + run / 2}, mesh = .FOOT_SLOPE)
-  box(app, foot, {FOOT_W, FOOT_H, HEEL_D}, {0, mid, -z0 - HEEL_D / 2})
-  box(app, foot, {FOOT_W, FOOT_H, HEEL_CAP_D}, {0, mid, -z0 - HEEL_D - HEEL_CAP_D / 2}, linalg.quaternion_angle_axis(math.PI, Y), .HEEL_SLOPE)
-  // the toes, on a hinge at the ball: they lie flat as the foot rolls over them
-  toe_y: f32 = SOLE_Y - FOOT_H + toe_h / 2
-  toe := joint(app, foot, {{0, toe_y, z0 + run}, Z, X}, FOOT_W * 0.6, {{.PIN, {TOE_HINGE, {}, {}}}}, linalg.quaternion_angle_axis(-math.PI / 2, X))
-  app.feet[side].toe = toe.bone
-  box(app, toe, {FOOT_W * 0.92, TOE_D, toe_h}, {0, -TOE_D / 2, 0})
 }

@@ -1,0 +1,6187 @@
+{
+ "parts": [
+  {
+   "name": "hop",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "hop",
+     "kind": "SLIDE",
+     "bare": true,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "pitch",
+     "kind": "BALL",
+     "bare": true,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.3,
+      -0.3,
+      -0.3
+     ],
+     "max": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   ],
+   "slots": [],
+   "shapes": []
+  },
+  {
+   "name": "torso",
+   "length": 0.0,
+   "joints": [],
+   "slots": [
+    {
+     "name": "belly",
+     "position": [
+      0.0,
+      -0.05,
+      -0.9
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "neck",
+     "position": [
+      0.0,
+      -0.05,
+      1.0
+     ],
+     "normal": [
+      0.0,
+      -0.119712,
+      0.992809
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "shoulder",
+     "position": [
+      0.95,
+      0.0,
+      0.2
+     ],
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "forward": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "mirror": "X",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.05,
+      0.15
+     ],
+     "rotation": [
+      1.5707964,
+      0.0,
+      0.0
+     ],
+     "size": [
+      1.9,
+      0.5,
+      1.7
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.05,
+      -0.25
+     ],
+     "rotation": [
+      1.5707964,
+      0.0,
+      0.0
+     ],
+     "size": [
+      1.15,
+      0.4,
+      1.0
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.05,
+      -0.7
+     ],
+     "rotation": [
+      1.5707964,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.95,
+      0.4,
+      0.85
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.5,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.45,
+      0.175,
+      0.7
+     ],
+     "rotation": [
+      0.0,
+      1.5707964,
+      0.0
+     ],
+     "size": [
+      0.7,
+      0.65,
+      0.8
+     ],
+     "mirror": "X"
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.5,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.45,
+      -0.375,
+      0.7
+     ],
+     "rotation": [
+      3.1415927,
+      1.5707964,
+      0.0
+     ],
+     "size": [
+      0.7,
+      0.65,
+      0.8
+     ],
+     "mirror": "X"
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "length": 0.1,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "BALL",
+     "bare": true,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.35,
+      -0.3,
+      -0.25
+     ],
+     "max": [
+      0.35,
+      0.3,
+      0.25
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "head",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -0.119712,
+      -0.992809
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CONE",
+     "param": 0.88,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.05,
+      0.0
+     ],
+     "rotation": [
+      3.1415927,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.9,
+      0.1,
+      0.9
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "nod",
+     "kind": "BALL",
+     "bare": true,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.5,
+      -0.3,
+      -0.2
+     ],
+     "max": [
+      0.5,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "jaw",
+     "position": [
+      0.0,
+      -0.2,
+      0.8
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.0,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.8,
+      0.8,
+      0.4
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.1,
+      0.8
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.8,
+      0.6,
+      0.6
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.5,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.1,
+      1.45
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.8,
+      0.6,
+      0.7
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.6,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.5,
+      0.37,
+      0.38
+     ],
+     "rotation": [
+      -0.2,
+      0.0,
+      -0.15
+     ],
+     "size": [
+      0.2,
+      0.3,
+      0.16
+     ],
+     "mirror": "X"
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.6,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.31,
+      -0.425,
+      1.7
+     ],
+     "rotation": [
+      1.5708,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.21,
+      0.18,
+      0.75
+     ],
+     "mirror": "X"
+    }
+   ]
+  },
+  {
+   "name": "jaw",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "jaw",
+     "kind": "HINGE",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.6,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.13,
+      0.42
+     ],
+     "rotation": [
+      3.1416,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.5,
+      0.3,
+      0.84
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "belly1",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "BALL",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.3,
+      -0.3,
+      -0.3
+     ],
+     "max": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "next",
+     "position": [
+      0.0,
+      -0.34,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.15,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.7,
+      0.3,
+      0.7
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "belly2",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "bare": true,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.4,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.4,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "next",
+     "position": [
+      0.0,
+      -0.3,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.15,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.95,
+      0.3,
+      0.95
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "pelvis",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "BALL",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.3,
+      -0.3,
+      -0.3
+     ],
+     "max": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "hip",
+     "position": [
+      0.5,
+      -0.4,
+      0.0
+     ],
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "forward": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "mirror": "X",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "tail",
+     "position": [
+      0.0,
+      -0.8,
+      -0.15
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.4,
+      -0.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      1.0,
+      0.8,
+      0.7
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.4,
+      0.3
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.85,
+      0.7,
+      0.4
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "length": 0.45,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "BALL",
+     "bare": true,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.4,
+      -0.4,
+      -0.3
+     ],
+     "max": [
+      0.4,
+      0.4,
+      0.3
+     ]
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "CONE",
+     "param": 0.85,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.225,
+      0.0
+     ],
+     "rotation": [
+      3.1415927,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.26,
+      0.45,
+      0.26
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "fupper",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "shrug",
+     "kind": "SLIDE",
+     "bare": true,
+     "twist": 3.1416,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      0.0,
+      0.0,
+      -0.1
+     ],
+     "max": [
+      0.0,
+      0.0,
+      0.3
+     ]
+    },
+    {
+     "name": "shoulder",
+     "kind": "DISC",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.001,
+      -1.3,
+      -0.001
+     ],
+     "max": [
+      0.001,
+      1.3,
+      0.001
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "elbow",
+     "position": [
+      0.0,
+      -0.85,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.425,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.5,
+      0.85,
+      0.4
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "flower",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "elbow",
+     "kind": "HINGE",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -2.3,
+      0.0,
+      0.0
+     ],
+     "max": [
+      2.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "wrist",
+     "position": [
+      0.0,
+      -0.95,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.475,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.3,
+      0.95,
+      0.34
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "fpalm",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "wrist",
+     "kind": "HINGE",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -1.3,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.9,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "hub",
+     "position": [
+      0.0,
+      -0.3,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.15,
+      0.02
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.22,
+      0.3,
+      0.26
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "hthigh",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "shrug",
+     "kind": "SLIDE",
+     "bare": true,
+     "twist": 3.1416,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      0.0,
+      0.0,
+      -0.1
+     ],
+     "max": [
+      0.0,
+      0.0,
+      0.3
+     ]
+    },
+    {
+     "name": "hip",
+     "kind": "DISC",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.001,
+      -1.4,
+      -0.001
+     ],
+     "max": [
+      0.001,
+      1.2,
+      0.001
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "knee",
+     "position": [
+      0.0,
+      -1.05,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.25,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.525,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      -1.5708,
+      3.1416
+     ],
+     "size": [
+      0.58,
+      1.05,
+      0.8
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "hshin",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "knee",
+     "kind": "HINGE",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.2,
+      0.0,
+      0.0
+     ],
+     "max": [
+      2.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "hock",
+     "position": [
+      0.0,
+      -0.8,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.4,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.4,
+      0.8,
+      0.4
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "hpalm",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "hock",
+     "kind": "HINGE",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -1.3,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.8,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "hub",
+     "position": [
+      0.0,
+      -0.4,
+      0.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      -0.2,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.2,
+      0.4,
+      0.22
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "hub",
+   "length": 0.14,
+   "joints": [
+    {
+     "name": "knuckle",
+     "kind": "HINGE",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.8,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.8,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "name": "finger",
+     "position": [
+      -0.12,
+      0.07,
+      0.32
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "forward": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mirror": "NONE",
+     "count": 3,
+     "step": [
+      0.12,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.07,
+      -0.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.3,
+      0.14,
+      0.2
+     ],
+     "mirror": "NONE"
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.07,
+      0.16
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.38,
+      0.14,
+      0.32
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  },
+  {
+   "name": "finger",
+   "length": 0.22,
+   "joints": [
+    {
+     "name": "curl",
+     "kind": "PIN",
+     "bare": false,
+     "twist": 0.0,
+     "extend": 0.0,
+     "size": 1.0,
+     "min": [
+      -0.3,
+      0.0,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.0,
+      0.11,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.1,
+      0.22,
+      0.08
+     ],
+     "mirror": "NONE"
+    }
+   ]
+  }
+ ],
+ "assembly": [
+  {
+   "name": "hop",
+   "part": "hop",
+   "parent": "",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "torso",
+   "part": "torso",
+   "parent": "hop",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "neck",
+   "part": "neck",
+   "parent": "torso",
+   "slot": "neck",
+   "twist": 0.0,
+   "repeat": 3,
+   "taper": 0.93,
+   "leg": false
+  },
+  {
+   "name": "head",
+   "part": "head",
+   "parent": "neck",
+   "slot": "head",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "jaw",
+   "part": "jaw",
+   "parent": "head",
+   "slot": "jaw",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "belly1",
+   "part": "belly1",
+   "parent": "torso",
+   "slot": "belly",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "belly2",
+   "part": "belly2",
+   "parent": "belly1",
+   "slot": "next",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "pelvis",
+   "part": "pelvis",
+   "parent": "belly2",
+   "slot": "next",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": false
+  },
+  {
+   "name": "tail",
+   "part": "tail",
+   "parent": "pelvis",
+   "slot": "tail",
+   "twist": 0.0,
+   "repeat": 9,
+   "taper": 0.93,
+   "leg": false
+  },
+  {
+   "name": "fupper",
+   "part": "fupper",
+   "parent": "torso",
+   "slot": "shoulder",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "flower",
+   "part": "flower",
+   "parent": "fupper",
+   "slot": "elbow",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "fpalm",
+   "part": "fpalm",
+   "parent": "flower",
+   "slot": "wrist",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "fhub",
+   "part": "hub",
+   "parent": "fpalm",
+   "slot": "hub",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "ffinger",
+   "part": "finger",
+   "parent": "fhub",
+   "slot": "finger",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "hthigh",
+   "part": "hthigh",
+   "parent": "pelvis",
+   "slot": "hip",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "hshin",
+   "part": "hshin",
+   "parent": "hthigh",
+   "slot": "knee",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "hpalm",
+   "part": "hpalm",
+   "parent": "hshin",
+   "slot": "hock",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "hhub",
+   "part": "hub",
+   "parent": "hpalm",
+   "slot": "hub",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  },
+  {
+   "name": "hfinger",
+   "part": "finger",
+   "parent": "hhub",
+   "slot": "finger",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "leg": true
+  }
+ ],
+ "pose": [
+  {
+   "name": "hop.hop",
+   "values": [
+    0.0,
+    2.83,
+    0.0
+   ]
+  },
+  {
+   "name": "jaw.jaw",
+   "values": [
+    0.05
+   ]
+  },
+  {
+   "name": "tail_1.bend",
+   "values": [
+    0.0,
+    0.0,
+    -0.25
+   ]
+  },
+  {
+   "name": "tail_2.bend",
+   "values": [
+    0.0,
+    0.0,
+    -0.18125
+   ]
+  },
+  {
+   "name": "tail_3.bend",
+   "values": [
+    0.0,
+    0.0,
+    -0.1125
+   ]
+  },
+  {
+   "name": "tail_4.bend",
+   "values": [
+    0.0,
+    0.0,
+    -0.04375
+   ]
+  },
+  {
+   "name": "tail_5.bend",
+   "values": [
+    0.0,
+    0.0,
+    0.02500001
+   ]
+  },
+  {
+   "name": "tail_6.bend",
+   "values": [
+    0.0,
+    0.0,
+    0.09375
+   ]
+  },
+  {
+   "name": "tail_7.bend",
+   "values": [
+    0.0,
+    0.0,
+    0.16250001
+   ]
+  },
+  {
+   "name": "tail_8.bend",
+   "values": [
+    0.0,
+    0.0,
+    0.23125002
+   ]
+  },
+  {
+   "name": "tail_9.bend",
+   "values": [
+    0.0,
+    0.0,
+    0.3
+   ]
+  },
+  {
+   "name": "l_fupper.shoulder",
+   "values": [
+    -0.45,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "r_fupper.shoulder",
+   "values": [
+    -0.45,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "l_flower.elbow",
+   "values": [
+    -0.55
+   ]
+  },
+  {
+   "name": "r_flower.elbow",
+   "values": [
+    -0.55
+   ]
+  },
+  {
+   "name": "l_fpalm.wrist",
+   "values": [
+    -0.4
+   ]
+  },
+  {
+   "name": "r_fpalm.wrist",
+   "values": [
+    -0.4
+   ]
+  },
+  {
+   "name": "l_hthigh.hip",
+   "values": [
+    0.1,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "r_hthigh.hip",
+   "values": [
+    0.1,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "l_hshin.knee",
+   "values": [
+    1.1
+   ]
+  },
+  {
+   "name": "r_hshin.knee",
+   "values": [
+    1.1
+   ]
+  },
+  {
+   "name": "l_hpalm.hock",
+   "values": [
+    -1.0
+   ]
+  },
+  {
+   "name": "r_hpalm.hock",
+   "values": [
+    -1.0
+   ]
+  }
+ ],
+ "pattern": "WALK",
+ "gait": {
+  "stride": 1.1,
+  "swing": 0.25,
+  "height": 0.6,
+  "shrug": 0.5,
+  "lean": 1.0,
+  "foot": 0.5,
+  "toe": 0.7,
+  "period": [
+   0.9,
+   1.1
+  ]
+ },
+ "clips": [
+  {
+   "name": "pounce",
+   "fps": 24.0,
+   "fps_base": 1.0,
+   "range": [
+    1.0,
+    40.0
+   ],
+   "curves": [
+    {
+     "joint": "hop.hop",
+     "component": "MOVE_X",
+     "first": 0,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "hop.hop",
+     "component": "MOVE_Y",
+     "first": 7,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "hop.hop",
+     "component": "MOVE_Z",
+     "first": 14,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "hop.pitch",
+     "component": "ROTATE_X",
+     "first": 21,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "hop.pitch",
+     "component": "ROTATE_Y",
+     "first": 28,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "hop.pitch",
+     "component": "ROTATE_Z",
+     "first": 35,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_flower.elbow",
+     "component": "ROTATE_X",
+     "first": 42,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_fpalm.wrist",
+     "component": "ROTATE_X",
+     "first": 49,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_fupper.shoulder#0",
+     "component": "ROTATE_Y",
+     "first": 56,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_fupper.shoulder#1",
+     "component": "ROTATE_X",
+     "first": 63,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_fupper.shoulder#2",
+     "component": "ROTATE_Y",
+     "first": 70,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_hpalm.hock",
+     "component": "ROTATE_X",
+     "first": 77,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_hshin.knee",
+     "component": "ROTATE_X",
+     "first": 84,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_hthigh.hip#0",
+     "component": "ROTATE_Y",
+     "first": 91,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_hthigh.hip#1",
+     "component": "ROTATE_X",
+     "first": 98,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "l_hthigh.hip#2",
+     "component": "ROTATE_Y",
+     "first": 105,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_flower.elbow",
+     "component": "ROTATE_X",
+     "first": 112,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_fpalm.wrist",
+     "component": "ROTATE_X",
+     "first": 119,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_fupper.shoulder#0",
+     "component": "ROTATE_Y",
+     "first": 126,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_fupper.shoulder#1",
+     "component": "ROTATE_X",
+     "first": 133,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_fupper.shoulder#2",
+     "component": "ROTATE_Y",
+     "first": 140,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_hpalm.hock",
+     "component": "ROTATE_X",
+     "first": 147,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_hshin.knee",
+     "component": "ROTATE_X",
+     "first": 154,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_hthigh.hip#0",
+     "component": "ROTATE_Y",
+     "first": 161,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_hthigh.hip#1",
+     "component": "ROTATE_X",
+     "first": 168,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    },
+    {
+     "joint": "r_hthigh.hip#2",
+     "component": "ROTATE_Y",
+     "first": 175,
+     "count": 7,
+     "extrapolation": "CONSTANT",
+     "smoothing": "CONT_ACCEL",
+     "before": "NONE",
+     "after": "NONE",
+     "before_cycles": 0,
+     "after_cycles": 0
+    }
+   ],
+   "keys": [
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 2.83,
+     "left": [
+      -1.6666667,
+      2.83
+     ],
+     "right": [
+      3.6666667,
+      2.83
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 2.33,
+     "left": [
+      6.333333,
+      2.33
+     ],
+     "right": [
+      10.333333,
+      2.33
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 2.9299998,
+     "left": [
+      11.666667,
+      2.455
+     ],
+     "right": [
+      14.333333,
+      3.4049997
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 4.23,
+     "left": [
+      15.666667,
+      4.23
+     ],
+     "right": [
+      19.0,
+      4.23
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 2.48,
+     "left": [
+      21.0,
+      2.5800002
+     ],
+     "right": [
+      25.0,
+      2.3799999
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 2.3799999,
+     "left": [
+      27.0,
+      2.3799999
+     ],
+     "right": [
+      32.666668,
+      2.3799999
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 2.83,
+     "left": [
+      36.333332,
+      2.83
+     ],
+     "right": [
+      43.666668,
+      2.83
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.3,
+     "left": [
+      6.333333,
+      -0.3
+     ],
+     "right": [
+      10.333333,
+      -0.3
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      -0.3
+     ],
+     "right": [
+      14.333333,
+      0.3
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 1.8,
+     "left": [
+      15.666667,
+      1.3999999
+     ],
+     "right": [
+      19.0,
+      2.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 2.4,
+     "left": [
+      21.0,
+      2.4
+     ],
+     "right": [
+      25.0,
+      2.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 2.2,
+     "left": [
+      27.0,
+      2.4
+     ],
+     "right": [
+      32.666668,
+      1.8333333
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.12,
+     "left": [
+      6.333333,
+      0.12
+     ],
+     "right": [
+      10.333333,
+      0.12
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.1,
+     "left": [
+      11.666667,
+      -0.0075000003
+     ],
+     "right": [
+      14.333333,
+      -0.1925
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": -0.25,
+     "left": [
+      15.666667,
+      -0.25
+     ],
+     "right": [
+      19.0,
+      -0.25
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.2,
+     "left": [
+      21.0,
+      0.2
+     ],
+     "right": [
+      25.0,
+      0.2
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.1,
+     "left": [
+      27.0,
+      0.1419786
+     ],
+     "right": [
+      32.666668,
+      0.023039214
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.55,
+     "left": [
+      -1.6666667,
+      -0.55
+     ],
+     "right": [
+      3.6666667,
+      -0.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -1.35,
+     "left": [
+      6.333333,
+      -1.35
+     ],
+     "right": [
+      10.333333,
+      -1.35
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.85,
+     "left": [
+      11.666667,
+      -1.2750001
+     ],
+     "right": [
+      14.333333,
+      -0.425
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.35,
+     "left": [
+      15.666667,
+      0.35
+     ],
+     "right": [
+      19.0,
+      0.35
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -1.55,
+     "left": [
+      21.0,
+      -1.55
+     ],
+     "right": [
+      25.0,
+      -1.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -1.35,
+     "left": [
+      27.0,
+      -1.4917113
+     ],
+     "right": [
+      32.666668,
+      -1.0901961
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.55,
+     "left": [
+      36.333332,
+      -0.55
+     ],
+     "right": [
+      43.666668,
+      -0.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.4,
+     "left": [
+      -1.6666667,
+      -0.4
+     ],
+     "right": [
+      3.6666667,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.7,
+     "left": [
+      6.333333,
+      -0.7
+     ],
+     "right": [
+      10.333333,
+      -0.7
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.4,
+     "left": [
+      11.666667,
+      -0.65
+     ],
+     "right": [
+      14.333333,
+      -0.15
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.29999998,
+     "left": [
+      15.666667,
+      0.29999998
+     ],
+     "right": [
+      19.0,
+      0.29999998
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -0.4,
+     "left": [
+      21.0,
+      -0.4
+     ],
+     "right": [
+      25.0,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -0.4,
+     "left": [
+      27.0,
+      -0.4
+     ],
+     "right": [
+      32.666668,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.4,
+     "left": [
+      36.333332,
+      -0.4
+     ],
+     "right": [
+      43.666668,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.45,
+     "left": [
+      -1.6666667,
+      -0.45
+     ],
+     "right": [
+      3.6666667,
+      -0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.45,
+     "left": [
+      6.333333,
+      -0.45
+     ],
+     "right": [
+      10.333333,
+      -0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.45,
+     "left": [
+      11.666667,
+      -0.45
+     ],
+     "right": [
+      14.333333,
+      -0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.15,
+     "left": [
+      15.666667,
+      0.15
+     ],
+     "right": [
+      19.0,
+      0.15
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -0.14999999,
+     "left": [
+      21.0,
+      1.4901161e-08
+     ],
+     "right": [
+      25.0,
+      -0.3
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -0.45,
+     "left": [
+      27.0,
+      -0.45
+     ],
+     "right": [
+      32.666668,
+      -0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.45,
+     "left": [
+      36.333332,
+      -0.45
+     ],
+     "right": [
+      43.666668,
+      -0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -1.0,
+     "left": [
+      -1.6666667,
+      -1.0
+     ],
+     "right": [
+      3.6666667,
+      -1.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -1.25,
+     "left": [
+      6.333333,
+      -1.25
+     ],
+     "right": [
+      10.333333,
+      -1.25
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -1.0,
+     "left": [
+      11.666667,
+      -1.25
+     ],
+     "right": [
+      14.333333,
+      -0.75
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -1.2,
+     "left": [
+      21.0,
+      -1.2
+     ],
+     "right": [
+      25.0,
+      -1.2
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -1.0,
+     "left": [
+      27.0,
+      -1.0
+     ],
+     "right": [
+      32.666668,
+      -1.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -1.0,
+     "left": [
+      36.333332,
+      -1.0
+     ],
+     "right": [
+      43.666668,
+      -1.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 1.1,
+     "left": [
+      -1.6666667,
+      1.1
+     ],
+     "right": [
+      3.6666667,
+      1.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 1.6,
+     "left": [
+      6.333333,
+      1.6
+     ],
+     "right": [
+      10.333333,
+      1.6
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.90000004,
+     "left": [
+      11.666667,
+      1.25
+     ],
+     "right": [
+      14.333333,
+      0.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.20000002,
+     "left": [
+      15.666667,
+      0.20000002
+     ],
+     "right": [
+      19.0,
+      0.20000002
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 1.5,
+     "left": [
+      21.0,
+      1.3
+     ],
+     "right": [
+      25.0,
+      1.7
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 1.7,
+     "left": [
+      27.0,
+      1.7
+     ],
+     "right": [
+      32.666668,
+      1.7
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 1.1,
+     "left": [
+      36.333332,
+      1.1
+     ],
+     "right": [
+      43.666668,
+      1.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.1,
+     "left": [
+      -1.6666667,
+      0.1
+     ],
+     "right": [
+      3.6666667,
+      0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.2,
+     "left": [
+      6.333333,
+      -0.2
+     ],
+     "right": [
+      10.333333,
+      -0.2
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.2,
+     "left": [
+      11.666667,
+      -1.4901161e-08
+     ],
+     "right": [
+      14.333333,
+      0.40000004
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.6,
+     "left": [
+      15.666667,
+      0.6
+     ],
+     "right": [
+      19.0,
+      0.6
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.1,
+     "left": [
+      21.0,
+      0.1
+     ],
+     "right": [
+      25.0,
+      0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.1,
+     "left": [
+      27.0,
+      0.1
+     ],
+     "right": [
+      32.666668,
+      0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.1,
+     "left": [
+      36.333332,
+      0.1
+     ],
+     "right": [
+      43.666668,
+      0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.55,
+     "left": [
+      -1.6666667,
+      -0.55
+     ],
+     "right": [
+      3.6666667,
+      -0.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -1.35,
+     "left": [
+      6.333333,
+      -1.35
+     ],
+     "right": [
+      10.333333,
+      -1.35
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.85,
+     "left": [
+      11.666667,
+      -1.2750001
+     ],
+     "right": [
+      14.333333,
+      -0.425
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.35,
+     "left": [
+      15.666667,
+      0.35
+     ],
+     "right": [
+      19.0,
+      0.35
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -1.55,
+     "left": [
+      21.0,
+      -1.55
+     ],
+     "right": [
+      25.0,
+      -1.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -1.35,
+     "left": [
+      27.0,
+      -1.4917113
+     ],
+     "right": [
+      32.666668,
+      -1.0901961
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.55,
+     "left": [
+      36.333332,
+      -0.55
+     ],
+     "right": [
+      43.666668,
+      -0.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.4,
+     "left": [
+      -1.6666667,
+      -0.4
+     ],
+     "right": [
+      3.6666667,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.7,
+     "left": [
+      6.333333,
+      -0.7
+     ],
+     "right": [
+      10.333333,
+      -0.7
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.4,
+     "left": [
+      11.666667,
+      -0.65
+     ],
+     "right": [
+      14.333333,
+      -0.15
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.29999998,
+     "left": [
+      15.666667,
+      0.29999998
+     ],
+     "right": [
+      19.0,
+      0.29999998
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -0.4,
+     "left": [
+      21.0,
+      -0.4
+     ],
+     "right": [
+      25.0,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -0.4,
+     "left": [
+      27.0,
+      -0.4
+     ],
+     "right": [
+      32.666668,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.4,
+     "left": [
+      36.333332,
+      -0.4
+     ],
+     "right": [
+      43.666668,
+      -0.4
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.45,
+     "left": [
+      -1.6666667,
+      0.45
+     ],
+     "right": [
+      3.6666667,
+      0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.45,
+     "left": [
+      6.333333,
+      0.45
+     ],
+     "right": [
+      10.333333,
+      0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.45,
+     "left": [
+      11.666667,
+      0.45
+     ],
+     "right": [
+      14.333333,
+      0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": -0.15,
+     "left": [
+      15.666667,
+      -0.15
+     ],
+     "right": [
+      19.0,
+      -0.15
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.14999999,
+     "left": [
+      21.0,
+      -1.4901161e-08
+     ],
+     "right": [
+      25.0,
+      0.3
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.45,
+     "left": [
+      27.0,
+      0.45
+     ],
+     "right": [
+      32.666668,
+      0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.45,
+     "left": [
+      36.333332,
+      0.45
+     ],
+     "right": [
+      43.666668,
+      0.45
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.0,
+     "left": [
+      -1.6666667,
+      -0.0
+     ],
+     "right": [
+      3.6666667,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.0,
+     "left": [
+      6.333333,
+      -0.0
+     ],
+     "right": [
+      10.333333,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.0,
+     "left": [
+      11.666667,
+      -0.0
+     ],
+     "right": [
+      14.333333,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": -0.0,
+     "left": [
+      15.666667,
+      -0.0
+     ],
+     "right": [
+      19.0,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -0.0,
+     "left": [
+      21.0,
+      -0.0
+     ],
+     "right": [
+      25.0,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -0.0,
+     "left": [
+      27.0,
+      -0.0
+     ],
+     "right": [
+      32.666668,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.0,
+     "left": [
+      36.333332,
+      -0.0
+     ],
+     "right": [
+      43.666668,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -1.0,
+     "left": [
+      -1.6666667,
+      -1.0
+     ],
+     "right": [
+      3.6666667,
+      -1.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -1.25,
+     "left": [
+      6.333333,
+      -1.25
+     ],
+     "right": [
+      10.333333,
+      -1.25
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -1.0,
+     "left": [
+      11.666667,
+      -1.25
+     ],
+     "right": [
+      14.333333,
+      -0.75
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -1.2,
+     "left": [
+      21.0,
+      -1.2
+     ],
+     "right": [
+      25.0,
+      -1.2
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -1.0,
+     "left": [
+      27.0,
+      -1.0
+     ],
+     "right": [
+      32.666668,
+      -1.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -1.0,
+     "left": [
+      36.333332,
+      -1.0
+     ],
+     "right": [
+      43.666668,
+      -1.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 1.1,
+     "left": [
+      -1.6666667,
+      1.1
+     ],
+     "right": [
+      3.6666667,
+      1.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 1.6,
+     "left": [
+      6.333333,
+      1.6
+     ],
+     "right": [
+      10.333333,
+      1.6
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.90000004,
+     "left": [
+      11.666667,
+      1.25
+     ],
+     "right": [
+      14.333333,
+      0.55
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.20000002,
+     "left": [
+      15.666667,
+      0.20000002
+     ],
+     "right": [
+      19.0,
+      0.20000002
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 1.5,
+     "left": [
+      21.0,
+      1.3
+     ],
+     "right": [
+      25.0,
+      1.7
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 1.7,
+     "left": [
+      27.0,
+      1.7
+     ],
+     "right": [
+      32.666668,
+      1.7
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 1.1,
+     "left": [
+      36.333332,
+      1.1
+     ],
+     "right": [
+      43.666668,
+      1.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.1,
+     "left": [
+      -1.6666667,
+      -0.1
+     ],
+     "right": [
+      3.6666667,
+      -0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.2,
+     "left": [
+      6.333333,
+      0.2
+     ],
+     "right": [
+      10.333333,
+      0.2
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.2,
+     "left": [
+      11.666667,
+      1.4901161e-08
+     ],
+     "right": [
+      14.333333,
+      -0.40000004
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": -0.6,
+     "left": [
+      15.666667,
+      -0.6
+     ],
+     "right": [
+      19.0,
+      -0.6
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -0.1,
+     "left": [
+      21.0,
+      -0.1
+     ],
+     "right": [
+      25.0,
+      -0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -0.1,
+     "left": [
+      27.0,
+      -0.1
+     ],
+     "right": [
+      32.666668,
+      -0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.1,
+     "left": [
+      36.333332,
+      -0.1
+     ],
+     "right": [
+      43.666668,
+      -0.1
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": 0.0,
+     "left": [
+      -1.6666667,
+      0.0
+     ],
+     "right": [
+      3.6666667,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": 0.0,
+     "left": [
+      6.333333,
+      0.0
+     ],
+     "right": [
+      10.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": 0.0,
+     "left": [
+      11.666667,
+      0.0
+     ],
+     "right": [
+      14.333333,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": 0.0,
+     "left": [
+      15.666667,
+      0.0
+     ],
+     "right": [
+      19.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": 0.0,
+     "left": [
+      21.0,
+      0.0
+     ],
+     "right": [
+      25.0,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": 0.0,
+     "left": [
+      27.0,
+      0.0
+     ],
+     "right": [
+      32.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": 0.0,
+     "left": [
+      36.333332,
+      0.0
+     ],
+     "right": [
+      43.666668,
+      0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 1.0,
+     "value": -0.0,
+     "left": [
+      -1.6666667,
+      -0.0
+     ],
+     "right": [
+      3.6666667,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 9.0,
+     "value": -0.0,
+     "left": [
+      6.333333,
+      -0.0
+     ],
+     "right": [
+      10.333333,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 13.0,
+     "value": -0.0,
+     "left": [
+      11.666667,
+      -0.0
+     ],
+     "right": [
+      14.333333,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 17.0,
+     "value": -0.0,
+     "left": [
+      15.666667,
+      -0.0
+     ],
+     "right": [
+      19.0,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 23.0,
+     "value": -0.0,
+     "left": [
+      21.0,
+      -0.0
+     ],
+     "right": [
+      25.0,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 29.0,
+     "value": -0.0,
+     "left": [
+      27.0,
+      -0.0
+     ],
+     "right": [
+      32.666668,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    },
+    {
+     "frame": 40.0,
+     "value": -0.0,
+     "left": [
+      36.333332,
+      -0.0
+     ],
+     "right": [
+      43.666668,
+      -0.0
+     ],
+     "interpolation": "BEZIER",
+     "easing": "AUTO",
+     "back": 1.70158,
+     "amplitude": 0.8,
+     "period": 4.1,
+     "handles": [
+      "AUTO_CLAMPED",
+      "AUTO_CLAMPED"
+     ],
+     "kind": "KEYFRAME"
+    }
+   ]
+  }
+ ]
+}

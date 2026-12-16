@@ -27,7 +27,8 @@ App :: struct {
   debug:    debugui.Context,
   orbit:    render.Orbit,
   drawer:   mechdraw.Drawer,
-  tiger:    Mech,
+  model:    mech.Model,
+  body:     mech.Body,
   stance:   []f32,
   standing: []mech.Mat,
   height:   f32,
@@ -40,6 +41,10 @@ App :: struct {
   position: [3]f32,
   time:     f32,
   walking:  bool,
+  clip:     int,
+  clipping: bool,
+  bindings: [][]mech.Binding,
+  clock:    f32,
 }
 
 main :: proc() {
@@ -76,29 +81,37 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   if !mechdraw.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {40, 0.05, 40})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 8, radius = 30)), {0, 8, 0})
-  app.tiger = mech_build(TIGER)
-  app.stance = stance_values(app.tiger, TIGER, context.allocator)
-  app.standing = mech_rest(app.tiger, app.stance, context.allocator)
-  for l in app.tiger.legs {
+  model, loaded := mech.model_load(#load("assets/tiger.mech"))
+  if !loaded do return .FAIL
+  app.model = model
+  app.clipping = len(model.clips) > 0
+  app.walking = !app.clipping
+  app.body = mech.model_build(model)
+  app.stance = mech.stance_values(app.body, model.pose, context.allocator)
+  app.standing = mech.body_rest(app.body, app.stance, context.allocator)
+  for l in app.body.legs {
     sole := mech.mat_point(app.standing[l.chain[l.count - 1]], l.sole).y
     app.height = min(app.height, sole)
     for k in 0 ..< l.count do app.standing[l.chain[k]][1, 3] -= sole
   }
-  app.strides = make([]animation.Stride, len(app.tiger.legs))
-  app.units = make([]i32, len(app.tiger.units))
-  for u, i in app.tiger.units do app.units[i] = i32(mechdraw.drawer_unit(&app.drawer, r, unit_mesh(u.unit, u.param, false)))
-  g := TIGER.gait
-  app.gait = {stride = g.stride, swing = g.swing, height = g.height, shrug = g.shrug, lean = g.lean, foot = g.foot, toe = g.toe, period = g.period}
+  app.strides = make([]animation.Stride, len(app.body.legs))
+  app.units = make([]i32, len(app.body.units))
+  for u, i in app.body.units do app.units[i] = i32(mechdraw.drawer_unit(&app.drawer, r, mech.unit_mesh(u.unit, u.param, false)))
+  app.gait = model.gait
+  app.bindings = make([][]mech.Binding, len(model.clips))
+  for clip, i in model.clips do app.bindings[i] = mech.clip_bind(app.body, clip)
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 18, target = {0, 2, 0}}
   return .READY
 }
 
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  mech_destroy(&app.tiger)
+  mech.body_destroy(&app.body)
   delete(app.stance)
   delete(app.standing)
   delete(app.strides)
+  for b in app.bindings do delete(b)
+  delete(app.bindings)
   delete(app.units)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
@@ -113,6 +126,7 @@ update :: proc(app: ^App, dt: f32) {
   panel(app)
   app.orbit.target = app.position + {0, 2, 0}
   mjolnir.orbit_drag(&app.orbit, render.main_camera(&app.renderer), &app.input)
+  if app.clipping do app.clock += dt
   if app.walking do walk(app, dt)
   place(app, dt if app.walking else 0)
   mjolnir.update(&app.scene, &app.renderer, dt)
@@ -125,15 +139,20 @@ walk :: proc(app: ^App, dt: f32) {
 }
 
 place :: proc(app: ^App, dt: f32) {
-  rig := app.tiger.body
+  rig := app.body.rig
   values := make([]f32, rig.values, context.temp_allocator)
   copy(values, app.stance)
   world := make([]mech.Mat, len(rig.frames), context.temp_allocator)
   live := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   root := linalg.matrix4_from_trs_f32(app.position - {0, app.height, 0}, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
   mech.frames_world(rig, values, root, world)
-  mech.gait_step(rig, app.tiger.legs[:], app.strides, app.gait, app.standing, world, root, app.speed, dt, values)
-  followers_copy(app.tiger, values)
+  if app.clipping {
+    mech.clip_sample(app.model.clips[app.clip], app.bindings[app.clip], app.clock, values)
+    mech.frames_world(rig, values, root, world)
+  } else {
+    mech.gait_step(rig, app.body.legs[:], app.strides, app.gait, app.standing, world, root, app.speed, dt, values)
+  }
+  mech.followers_copy(app.body, values)
   mech.frames_world(rig, values, root, world)
   mech.pieces_world(rig, world, live)
   mechdraw.drawer_add(&app.drawer, rig, live, PALETTE[:], units = app.units)
@@ -146,6 +165,9 @@ panel :: proc(app: ^App) {
   if debugui.window(&app.debug, "Tiger", {20, 20, 290, 310}) {
     mu.layout_row(ctx, {-1}, 0)
     mu.checkbox(ctx, "Walking", &app.walking)
+    if len(app.model.clips) > 0 {
+      mu.checkbox(ctx, app.model.clips[app.clip].name, &app.clipping)
+    }
     mu.layout_row(ctx, {100, -1}, 0)
     slider(ctx, "speed", &app.speed, 0.2, 6)
     slider(ctx, "turn", &app.turn, -1.5, 1.5)

@@ -1,32 +1,16 @@
-package main
+package mech
 
-import rig "mjolnir/mech"
 
 Model :: struct {
   parts:    []Part,
   assembly: []Instance,
-  pose:     []Move,
+  pose:     []Amount,
+  pattern:  Pattern,
   gait:     Gait,
+  clips:    []Clip,
 }
 
-Gait :: struct {
-  pattern:                           rig.Pattern,
-  stride, swing, height, shrug, lean, foot, toe: f32,
-  period:                            [2]f32,
-}
-
-Unit :: enum u8 {
-  BOX,
-  WEDGE,
-  CYLINDER,
-  HALF_CYLINDER,
-  QUARTER_CYLINDER,
-  CONE,
-  SPHERE,
-  PILL_RING,
-}
-
-Plane :: enum u8 {
+Symmetry :: enum u8 {
   NONE,
   X,
   Y,
@@ -41,24 +25,24 @@ Shape :: struct {
   position: [3]f32,
   rotation: [3]f32,
   size:     [3]f32,
-  mirror:   Plane,
+  mirror:   Symmetry,
 }
 
-JointKind :: rig.JointKind
-
-Joint :: struct {
+PartJoint :: struct {
   name:     string,
   kind:     JointKind,
   bare:     bool,
   twist:    f32,
   extend:   f32,
+  size:     f32,
   min, max: [3]f32,
+  flip:     [3]bool,
 }
 
 Slot :: struct {
   name:                      string,
   position, normal, forward: [3]f32,
-  mirror:                    Plane,
+  mirror:                    Symmetry,
   count:                     int,
   step:                      [3]f32,
 }
@@ -66,7 +50,7 @@ Slot :: struct {
 Part :: struct {
   name:   string,
   length: f32,
-  joints: []Joint,
+  joints: []PartJoint,
   slots:  []Slot,
   shapes: []Shape,
 }
@@ -82,21 +66,8 @@ Instance :: struct {
   leg:    bool,
 }
 
-Twin :: enum u8 {
-  NONE,
-  WITH,
-  OPPOSITE,
-}
-
+// Amount is `values` added to the channel `name` (a joint's `part.joint`, joint_part names), one value per axis the joint turns or slides on.
 Amount :: struct {
-  name:  string,
-  value: [3]f32,
-}
-
-Move :: struct {
-  delay:  f32,
-  spread: f32,
-  ramp:   [2]f32,
-  twin:   Twin,
-  by:     []Amount,
+  name:   string,
+  values: []f32,
 }

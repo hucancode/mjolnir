@@ -8,6 +8,7 @@ import "core:log"
 import "core:math"
 import "core:math/linalg"
 import "core:math/rand"
+import "core:strings"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/debugui"
@@ -20,6 +21,7 @@ import "mjolnir/render"
 import "mjolnir/world"
 
 DEG :: math.PI / 180
+HPI :: math.PI / 2
 LAP_SECONDS :: 4
 BUILD_SECONDS :: 6
 STROKES :: 4
@@ -54,19 +56,36 @@ Pose :: struct {
 
 REST_POSE :: Pose{0, 12 * DEG, math.PI / 6, math.PI / 4, -25 * DEG, 35 * DEG}
 
-Link :: struct {
-  part:   PartKind,
-  params: Params,
-  parent: int,
-  at:     Slot,
-  joint:  Maybe(mech.Joint),
-  spine:  bool,
-  sign:   f32,
-  phase:  f32,
-  mount:  SlotDef,
-  first:  int,
-  bone:   int,
-  seat:   geometry.Transform,
+Move :: enum u8 {
+  JAW,
+  ARM,
+  LEG,
+  ELBOW,
+  KNEE,
+}
+
+Limb :: struct {
+  channel: string,
+  move:    Move,
+  sign:    f32,
+  phase:   f32,
+}
+
+LIMBS := [?]Limb {
+  {"jaw.jaw", .JAW, 1, 0},
+  {"arm_l.shoulder", .ARM, 1, 0},
+  {"forearm_l.elbow", .ELBOW, 1, 0},
+  {"arm_r.shoulder", .ARM, -1, 0.5},
+  {"forearm_r.elbow", .ELBOW, 1, 0.5},
+  {"thigh_l.hip", .LEG, 1, 0.5},
+  {"shin_l.knee", .KNEE, 1, 0.5},
+  {"thigh_r.hip", .LEG, -1, 0},
+  {"shin_r.knee", .KNEE, 1, 0},
+}
+
+Driven :: struct {
+  value: int,
+  using limb: Limb,
 }
 
 App :: struct {
@@ -78,15 +97,12 @@ App :: struct {
   orbit:    render.Orbit,
   loop:     geometry.Arc([3]f32),
   total:    f32,
-  units:    map[Unit]int,
-  links:    [dynamic]Link,
-  rig:      mech.Rig,
+  body:     mech.Body,
+  units:    []i32,
+  spine:    [dynamic]int,
+  driven:   []Driven,
   drawer:   mechdraw.Drawer,
   rest:     []mech.Mat,
-  cursor:   struct {
-    bone, group: int,
-    seat: geometry.Transform,
-  },
   build:    struct {
     t:       f32,
     playing: bool,
@@ -137,8 +153,9 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {24, 0.05, 24})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 40, radius = 20)), {0, 4, 0})
-  app.rig.units = mechdraw.drawer_hardware(&app.drawer, r)
-  build(app)
+  if !build(app) do return .FAIL
+  app.units = make([]i32, len(app.body.units))
+  for u, i in app.body.units do app.units[i] = i32(mechdraw.drawer_unit(&app.drawer, r, mech.unit_mesh(u.unit, u.param, false)))
 
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 20, target = {0, 3, 0}}
   return .READY
@@ -146,11 +163,12 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  mech.rig_destroy(&app.rig)
+  mech.body_destroy(&app.body)
   delete(app.rest)
   delete(app.build.begun)
   delete(app.units)
-  delete(app.links)
+  delete(app.spine)
+  delete(app.driven)
   geometry.destroy(&app.loop)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
@@ -177,7 +195,7 @@ update :: proc(app: ^App, dt: f32) {
 // place poses the dragon at its loop offset: the spine on the loop, the limbs and jaw by the pose,
 // every piece on its bone, or flying to it while it assembles.
 place :: proc(app: ^App) {
-  rig := app.rig
+  rig := app.body.rig
   values := make([]f32, rig.values, context.temp_allocator)
   pins := make([]mech.Mat, len(rig.frames), context.temp_allocator)
   world := make([]mech.Mat, len(rig.frames), context.temp_allocator)
@@ -194,7 +212,7 @@ place :: proc(app: ^App) {
     placed = make([]mech.Mat, len(rig.pieces), context.temp_allocator)
     mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
-  mechdraw.drawer_add(&app.drawer, rig, placed, PALETTE[:], seed = app.seed)
+  mechdraw.drawer_add(&app.drawer, rig, placed, PALETTE[:], seed = app.seed, units = app.units)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
@@ -239,124 +257,46 @@ angle_slider :: proc(ctx: ^mu.Context, label: string, value: ^f32, lo, hi: f32) 
   if .CHANGE in mu.slider(ctx, &degrees, lo, hi, 1, "%.0f") do value^ = degrees * DEG
 }
 
-// unit is the drawer's unit mesh of `unit`, made the first time.
-unit :: proc(app: ^App, unit: Unit) -> int {
-  if id, ok := app.units[unit]; ok do return id
-  g: geometry.Mesh
-  switch unit.kind {
-  case .BOX:
-    g = geometry.make_wedge(unit.param) if unit.param > 0 else geometry.make_cube()
-  case .CYLINDER:
-    g = geometry.make_cylinder(segments = 24, height = 1)
-  case .HALF_CYLINDER:
-    g = geometry.make_cylinder(segments = 16, height = 1, arc = math.PI)
-  case .QUARTER_CYLINDER:
-    g = geometry.make_cylinder(segments = 10, height = 1, arc = math.PI / 2)
-  case .CONE:
-    g = geometry.make_cone(segments = 24, height = 1, top_radius = unit.param)
-  case .SPHERE:
-    g = geometry.make_sphere()
+build :: proc(app: ^App) -> bool {
+  model, loaded := mech.model_load(#load("assets/dragon.mech"), context.temp_allocator)
+  if !loaded do return false
+  app.body = mech.model_build(model)
+  app.rest = mech.body_rest(app.body, make([]f32, app.body.rig.values, context.temp_allocator), context.allocator)
+  root, _ := mech.frame_index(app.body, "root")
+  append(&app.spine, root)
+  for ch in app.body.channels {
+    if !strings.has_suffix(ch.name, ".spine") do continue
+    f, _ := mech.frame_index(app.body, ch.name)
+    append(&app.spine, f)
   }
-  id := mechdraw.drawer_unit(&app.drawer, &app.renderer, g)
-  app.units[unit] = id
-  return id
-}
-
-add :: proc(app: ^App, shape: Shape) {
-  shape := shape
-  c := &app.cursor
-  for part in shape.parts[:shape.count] {
-    mech.rig_piece(&app.rig, c.bone, unit(app, part.unit), c.group, geometry.transform_mul(c.seat, part.place))
+  app.driven = make([]Driven, len(LIMBS))
+  for limb, i in LIMBS {
+    c, _ := mech.channel_index(app.body, limb.channel)
+    app.driven[i] = {app.body.channels[c].first, limb}
   }
-}
-
-emit :: proc(app: ^App, bone: int, seat := geometry.TRANSFORM_IDENTITY) {
-  app.cursor = {bone, len(app.rig.groups) - 1, seat}
-}
-
-link :: proc(app: ^App, part: PartKind, parent: int, at: Slot, params: Maybe(Params) = nil, spine := false) -> int {
-  append(&app.links, Link{part = part, params = params.? or_else PARAMS[part], parent = parent, at = at, spine = spine})
-  return len(app.links) - 1
-}
-
-// limb hangs an arm (`arm`) or a leg off `parent`: its upper part, swinging by `sign`, and its
-// lower one, both stepping at `phase`.
-limb :: proc(app: ^App, arm: bool, parent: int, at: Slot, joint: mech.Joint, sign, phase: f32) {
-  up := link(app, .UPPER_ARM if arm else .THIGH, parent, at)
-  low := link(app, .FOREARM if arm else .SHIN, up, .ELBOW if arm else .KNEE)
-  app.links[up].joint = joint
-  app.links[up].sign = sign
-  app.links[up].phase, app.links[low].phase = phase, phase
-}
-
-build :: proc(app: ^App) {
-  head := link(app, .HEAD, -1, .NECK)
-  link(app, .JAW, head, .JAW)
-  prev := link(app, .BODY_SEGMENT, head, .NECK, spine = true)
-  shoulders, hips: int
-  for i in 2 ..= 6 {
-    prev = link(app, .BODY_SEGMENT, prev, .REAR, spine = true)
-    if i == 2 do shoulders = prev
-    if i == 5 do hips = prev
-  }
-  prev = link(app, .BODY_SEGMENT2, prev, .REAR, TAPER_START, true)
-  for _ in 0 ..< 3 do prev = link(app, .BODY_SEGMENT2, prev, .REAR, spine = true)
-  link(app, .TAIL, prev, .REAR, spine = true)
-  limb(app, true, shoulders, .FLANK_L, SHOULDER, 1, 0)
-  limb(app, true, shoulders, .FLANK_R, SHOULDER, -1, 0.5)
-  limb(app, false, hips, .FLANK_L, HIP, 1, 0.5)
-  limb(app, false, hips, .FLANK_R, HIP, -1, 0)
-
-  for &l in app.links {
-    l.mount = slots(l.part, l.params)[.MOUNT].? or_else {}
-    if l.parent < 0 {
-      l.mount = slots(l.part, l.params)[l.at].?
-      l.first = mech.rig_frame(&app.rig, -1, .FIXED)
-      l.bone = l.first
-      l.seat = {-l.mount.face.position, linalg.QUATERNIONF32_IDENTITY, 1}
-      mech.rig_group(&app.rig, l.bone, -l.mount.face.normal)
-    } else {
-      parent := &app.links[l.parent]
-      slot := slots(parent.part, parent.params)[l.at].?
-      j := l.joint.? or_else slot.joint.?
-      socket := slot.face
-      a, _ := mech.joint_mounts(j.kind, mech.joint_size(j.kind, j.size), j.min, j.max)
-      if slot.axis do socket.position -= slot.face.normal * a.position.y
-      _, out, first := mech.joint_part(&app.rig, {parent.bone, parent.seat}, socket, {j}, face = l.mount.face)
-      l.first, l.bone, l.seat = first, out.bone, out.place
-      if l.mount.axis do l.seat.position = -linalg.mul(l.seat.rotation, l.mount.face.position)
-    }
-    emit(app, l.bone, l.seat)
-    build_part(app, l.part, l.params)
-  }
-  app.rest = make([]mech.Mat, len(app.rig.frames))
-  mech.frames_world(app.rig, make([]f32, app.rig.values, context.temp_allocator), 1, app.rest)
+  return true
 }
 
 // ride poses the dragon at loop offset `pose.offset` into `values` and `pins`: its head and spine
 // riding the loop, its limbs striding and its jaw open by the pose.
 ride :: proc(app: ^App, pose: Pose, values: []f32, pins: []mech.Mat) {
-  spine := make([dynamic]int, 0, 16, context.temp_allocator)
-  for l in app.links do if l.parent < 0 || l.spine do append(&spine, l.first)
   head := (pose.offset - math.floor(pose.offset)) * app.total
-  mech.track_pin(app.rig, app.rest, spine[:], app.loop, head, 1, {0, 1, 0}, {}, 0, pins)
-  for l in app.links {
-    phase := (pose.offset * STROKES + l.phase) * 2 * math.PI
-    angle: f32
-    #partial switch l.part {
+  mech.track_pin(app.body.rig, app.rest, app.spine[:], app.loop, head, 1, {0, 1, 0}, {}, 0, pins)
+  for d in app.driven {
+    phase := (pose.offset * STROKES + d.phase) * 2 * math.PI
+    swing := SWING * math.sin(phase)
+    bend := BEND * math.sin(phase - HPI)
+    switch d.move {
     case .JAW:
-      angle = pose.jaw
-    case .UPPER_ARM:
-      angle = l.sign * (pose.arm_swing + SWING * math.sin(phase))
-    case .THIGH:
-      angle = l.sign * (pose.leg_swing + SWING * math.sin(phase))
-    case .FOREARM:
-      angle = pose.elbow + BEND * math.sin(phase - HPI)
-    case .SHIN:
-      angle = pose.knee + BEND * math.sin(phase - HPI)
-    case:
-      continue
+      values[d.value] = pose.jaw
+    case .ARM:
+      values[d.value] = d.sign * (pose.arm_swing + swing)
+    case .LEG:
+      values[d.value] = d.sign * (pose.leg_swing + swing)
+    case .ELBOW:
+      values[d.value] = pose.elbow + bend
+    case .KNEE:
+      values[d.value] = pose.knee + bend
     }
-    values[app.rig.frames[l.first].first] = angle
   }
 }

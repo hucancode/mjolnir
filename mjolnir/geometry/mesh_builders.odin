@@ -337,3 +337,43 @@ make_circle :: proc(segments: u32 = 32, radius: f32 = 1.0, color: [4]f32 = {1.0,
   strips := [1][]ProfilePoint{disc[:]}
   return make_lathe(strips[:], segments, color = color)
 }
+
+// make_pill_ring builds a stadium-shaped tube ring in the XY plane: two half-rings 2*reach apart joined by straight sides, `reach` the half-length of the sides.
+make_pill_ring :: proc(reach: f32, color: [4]f32) -> Mesh {
+  PILL_BEND :: 0.72
+  PILL_TUBE :: 0.28
+  SIDES :: 12
+  tube: [SIDES + 1]ProfilePoint
+  for &p, side in tube {
+    phi := -2 * math.PI * f32(side) / SIDES
+    n := [2]f32{math.cos(phi), math.sin(phi)}
+    p = {{PILL_BEND, 0} + PILL_TUBE * n, n, f32(side) / SIDES}
+  }
+  strips := [1][]ProfilePoint{tube[:]}
+  end := make_lathe(strips[:], 16, math.PI, color)
+  mesh_transform(end, {rotation = linalg.quaternion_angle_axis_f32(math.PI / 2, {1, 0, 0}), scale = 1})
+  side := make_cylinder(segments = SIDES, height = 2 * reach, radius = PILL_TUBE, color = color, caps = false)
+  turn := linalg.quaternion_angle_axis_f32(math.PI, {0, 0, 1})
+  parts := [4]Mesh{end, end, side, side}
+  places := [4]Transform {
+    {position = {0, -reach, 0}, rotation = 1, scale = 1},
+    {position = {0, reach, 0}, rotation = turn, scale = 1},
+    {position = {PILL_BEND, 0, 0}, rotation = 1, scale = 1},
+    {position = {-PILL_BEND, 0, 0}, rotation = 1, scale = 1},
+  }
+  out := mesh_merge(parts[:], places[:])
+  mesh_destroy(end)
+  mesh_destroy(side)
+  return out
+}
+
+// make_arc builds a wedge of a cylinder (radius 1, y -0.5..0.5) turned `arc` radians, its top radius narrowed by `taper` (0 a prism, 1 a cone).
+make_arc :: proc(segments: u32, arc, taper: f32, color: [4]f32) -> Mesh {
+  top_r := 1 - taper
+  slope := [2]f32{1, taper} / math.sqrt(1 + taper * taper)
+  side := [2]ProfilePoint{{{top_r, 0.5}, slope, 0}, {{1, -0.5}, slope, 1}}
+  top := [2]ProfilePoint{{{0, 0.5}, {0, 1}, 0}, {{top_r, 0.5}, {0, 1}, 0}}
+  bottom := [2]ProfilePoint{{{1, -0.5}, {0, -1}, 0}, {{0, -0.5}, {0, -1}, 0}}
+  strips := [3][]ProfilePoint{side[:], bottom[:], top[:]}
+  return make_lathe(strips[:3 if top_r > 0 else 2], segments, arc, color, close = true)
+}
