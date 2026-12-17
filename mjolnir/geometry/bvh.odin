@@ -2,7 +2,6 @@ package geometry
 
 import "base:intrinsics"
 import "base:runtime"
-import "core:math"
 import "core:math/linalg"
 import "core:sync"
 import "core:thread"
@@ -284,10 +283,10 @@ bvh_query_aabb :: proc(self: ^BVH($T), query_bounds: Aabb, results: ^[dynamic]T)
   }
 }
 
-// Slab test with a precomputed inverse direction; hit when near <= far, near <= max_dist and far >= 0.
+// The box interval must overlap the closed range [0, max_dist].
 @(private = "file")
-ray_hits :: #force_inline proc "contextless" (origin, inv_dir: [3]f32, box: Aabb, max_dist: f32) -> bool {
-  t_near, t_far := ray_aabb_intersection(origin, inv_dir, box)
+ray_hits :: #force_inline proc "contextless" (ray: Ray, box: Aabb, max_dist: f32) -> bool {
+  t_near, t_far := ray_aabb_interval(ray.origin, ray.direction, box, inverse = false)
   return t_near <= t_far && t_near <= max_dist && t_far >= 0
 }
 
@@ -295,17 +294,11 @@ ray_hits :: #force_inline proc "contextless" (origin, inv_dir: [3]f32, box: Aabb
 bvh_query_ray :: proc(self: ^BVH($T), ray: Ray, max_dist: f32, results: ^[dynamic]T) {
   clear(results)
   if len(self.nodes) == 0 do return
-  // Near-zero components act as parallel to the slab: tiny, so the slab is crossed far away or never.
-  inv_dir: [3]f32
-  #unroll for ax in 0 ..< 3 {
-    d := ray.direction[ax]
-    inv_dir[ax] = 1 / (abs(d) < 1e-6 ? math.copy_sign(f32(1e-6), d) : d)
-  }
   stack: [BVH_STACK]i32
   top, i := 0, i32(0)
   for {
     node := &self.nodes[i]
-    if ray_hits(ray.origin, inv_dir, node.bounds, max_dist) {
+    if ray_hits(ray, node.bounds, max_dist) {
       if node.count == 0 {
         stack[top] = node.offset
         top += 1
@@ -313,7 +306,7 @@ bvh_query_ray :: proc(self: ^BVH($T), ray: Ray, max_dist: f32, results: ^[dynami
         continue
       }
       #no_bounds_check for j in node.offset ..< node.offset + node.count {
-        if ray_hits(ray.origin, inv_dir, self.bounds[j], max_dist) do append(results, self.primitives[j])
+        if ray_hits(ray, self.bounds[j], max_dist) do append(results, self.primitives[j])
       }
     }
     if top == 0 do break
