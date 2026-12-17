@@ -1,3 +1,4 @@
+#+build !js
 package mech
 
 import "core:math"
