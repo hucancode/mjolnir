@@ -1,15 +1,17 @@
 package mech
 
 import "base:runtime"
+import "core:bytes"
 import "core:encoding/json"
 import "core:mem"
 import "core:reflect"
 import "core:strconv"
 import "core:strings"
 
-// rig_load reads a rig from the JSON of a .mech file and compiles its drivers (rig_compile). A field the file leaves out
-// is zero. Everything it makes is made with `allocator`: free that (an arena) to free the rig.
+// rig_load reads a rig from a .mech file (JSON) or a .mechb file (rig_pack) and compiles its drivers (rig_compile). A
+// field a .mech leaves out is zero. Everything it makes is made with `allocator`: free that (an arena) to free the rig.
 rig_load :: proc(data: []u8, allocator := context.allocator) -> (rig: Rig, error: string, ok: bool) {
+  if bytes.has_prefix(data, transmute([]u8)string(MECHB_MAGIC)) do return rig_unpack(data, allocator)
   context.allocator = allocator
   if json.unmarshal(data, &rig, allocator = allocator) != nil do return rig, "not a .mech file", false
   error, ok = rig_compile(&rig)

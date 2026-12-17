@@ -5,6 +5,7 @@
 //   mech unit NAME PARAM [raw]   one unit mesh, sized so scaling it by a shape's size gives the shape (raw: as a node scales it)
 //   mech joint                   a joint (JointSpec as JSON on stdin) as a rig whose bone 0 is what holds it, and where
 //                                its look fails its stops
+//   mech pack FILE.mech OUT.mechb the rig as a .mechb file, its compact binary form
 //   mech check FILE.mech [PROBE] where the rig's nodes fail its channels, and a tool's bone placements and curve
 //                                samples (JSON file) against the engine's
 package main
@@ -101,6 +102,15 @@ joint :: proc() -> bool {
   return emit(Joint{rig, rig_check(rig)})
 }
 
+pack :: proc(path, out: string) -> bool {
+  rig, error, ok := mech.rig_load(read(path) or_return)
+  if !ok {
+    fmt.eprintln(error)
+    return false
+  }
+  return os.write_entire_file(out, mech.rig_pack(rig)) == nil
+}
+
 check :: proc(path, probe_path: string) -> bool {
   rig, error, ok := mech.rig_load(read(path) or_return)
   if !ok {
@@ -151,10 +161,12 @@ main :: proc() {
     ok = unit(args[1], args[2], len(args) == 4 && args[3] == "raw")
   case len(args) == 1 && args[0] == "joint":
     ok = joint()
+  case len(args) == 3 && args[0] == "pack":
+    ok = pack(args[1], args[2])
   case len(args) >= 2 && args[0] == "check":
     ok = check(args[1], args[2] if len(args) == 3 else "")
   case:
-    fmt.eprintln("usage: mech unit NAME PARAM [raw] | joint | check FILE [PROBE]")
+    fmt.eprintln("usage: mech unit NAME PARAM [raw] | joint | pack FILE OUT | check FILE [PROBE]")
   }
   os.exit(0 if ok else 1)
 }

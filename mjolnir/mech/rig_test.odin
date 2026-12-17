@@ -186,3 +186,19 @@ test_a_saved_rig_loads_back_as_it_was :: proc(t: ^testing.T) {
   testing.expect(t, loaded.clips[0].curves[0].bone == "elbow" && loaded.clips[0].curves[0].axis == .ROTATE_X, "its clips keep their targets")
   testing.expect(t, !strings.contains(string(data), `"glow"`) && !strings.contains(string(data), `"ROTATE_X"`), "a field at zero is left out")
 }
+
+@(test)
+test_a_packed_rig_loads_back_as_it_was :: proc(t: ^testing.T) {
+  a := arm()
+  defer rig_destroy(&a.rig)
+  append(&a.rig.clips, ramp("elbow", .ROTATE_X, 0, 1))
+  packed := rig_pack(a.rig, context.temp_allocator)
+  json, _ := rig_save(a.rig, context.temp_allocator)
+  loaded, _, ok := rig_load(packed, context.temp_allocator)
+  testing.expect(t, ok, "rig_load reads it")
+  again, _ := rig_save(loaded, context.temp_allocator)
+  testing.expect(t, string(again) == string(json), "every field is as it was")
+  testing.expect(t, len(packed) < len(json), "it is smaller than the .mech")
+  _, _, truncated := rig_load(packed[:len(packed) - 1], context.temp_allocator)
+  testing.expect(t, !truncated, "a file cut short is refused")
+}
