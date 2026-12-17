@@ -6,8 +6,11 @@ import subprocess
 import bpy
 
 
+BUILT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "bin", "mech")
+
+
 def path():
-    return os.environ.get("MECH_CLI") or bpy.context.preferences.addons[__package__].preferences.cli_path
+    return os.environ.get("MECH_CLI") or bpy.context.preferences.addons[__package__].preferences.cli_path or BUILT
 
 
 def run(args, stdin=None, allow_failure=False):

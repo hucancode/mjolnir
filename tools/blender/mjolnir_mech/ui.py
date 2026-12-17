@@ -11,6 +11,7 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 from . import anim, cli, convert, hardware, parts, prefab, rig_io, units
 
 PLANS = os.path.join(os.path.dirname(__file__), "plans")
+PLAN_ITEMS = [(n[:-5], n[:-5].title(), "") for n in sorted(os.listdir(PLANS)) if n.endswith(".mech")]
 FAILED = (anim.ExportError, rig_io.RigError, parts.PartError, ValueError, RuntimeError)
 
 
@@ -76,7 +77,7 @@ class MECH_OT_plan_new(bpy.types.Operator):
     bl_description = "Start from a body plan: bones, nodes, channels and drivers, ready to reshape"
     bl_options = {"UNDO"}
 
-    plan: EnumProperty(name="Plan", items=lambda self, context: [(n[:-5], n[:-5].title(), "") for n in sorted(os.listdir(PLANS)) if n.endswith(".mech")])
+    plan: EnumProperty(name="Plan", items=PLAN_ITEMS)
 
     def invoke(self, context, event):
         return context.window_manager.invoke_props_dialog(self)
