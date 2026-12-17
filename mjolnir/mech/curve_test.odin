@@ -9,7 +9,7 @@ rise :: proc(interpolation: Interpolation, extrapolation := Extrapolation.CONSTA
   keys := make([]Key, 2, context.temp_allocator)
   keys[0] = {frame = 0, value = 0, left = {-3, 0}, right = {3, 0}, interpolation = interpolation}
   keys[1] = {frame = 10, value = 10, left = {7, 10}, right = {13, 10}, interpolation = interpolation}
-  c = {joint = "j", count = 2, extrapolation = extrapolation, before = before, after = after}
+  c = {bone = "j", count = 2, extrapolation = extrapolation, before = before, after = after}
   curves := make([]Curve, 1, context.temp_allocator)
   curves[0] = c
   return {keys = keys, curves = curves}, c

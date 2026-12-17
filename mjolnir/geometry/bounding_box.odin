@@ -119,6 +119,29 @@ obb_closest_point :: proc "contextless" (obb: Obb, point: [3]f32) -> [3]f32 {
   return obb.center + linalg.mul(obb.rotation, clamped)
 }
 
+// obb_overlap is how deep boxes a and b overlap: the least overlap of their shadows over the separating axes (each
+// box's 3 axes and the 9 crossings of one's with the other's). Negative, they are apart by at least its size.
+obb_overlap :: proc "contextless" (a, b: Obb) -> f32 {
+  ra := linalg.matrix3_from_quaternion(a.rotation)
+  rb := linalg.matrix3_from_quaternion(b.rotation)
+  axes: [15][3]f32
+  for k in 0 ..< 3 {
+    axes[k], axes[3 + k] = ra[k], rb[k]
+    for j in 0 ..< 3 do axes[6 + 3 * k + j] = linalg.cross(ra[k], rb[j])
+  }
+  shadow :: proc "contextless" (r: matrix[3, 3]f32, h: [3]f32, axis: [3]f32) -> f32 {
+    return h.x * abs(linalg.dot(r[0], axis)) + h.y * abs(linalg.dot(r[1], axis)) + h.z * abs(linalg.dot(r[2], axis))
+  }
+  least := max(f32)
+  for axis in axes {
+    length := linalg.length(axis)
+    if length < 1e-6 do continue
+    l := axis / length
+    least = min(least, shadow(ra, a.half_extents, l) + shadow(rb, b.half_extents, l) - abs(linalg.dot(b.center - a.center, l)))
+  }
+  return least
+}
+
 // overlap_bounds reports whether boxes (amin, amax) and (bmin, bmax) overlap, touching counts;
 // float or quantized (integer) corners.
 overlap_bounds :: #force_inline proc "contextless" (amin, amax, bmin, bmax: [3]$T) -> bool {

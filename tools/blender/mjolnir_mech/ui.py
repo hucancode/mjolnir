@@ -1,262 +1,57 @@
-"""The Mech tab of the 3D view: author parts, joints and the assembly, build the mech, pose it, key it, export it."""
-import json
+"""The Mech tab of the 3D view: import and export rigs, add nodes, joints, rigs and couplings at a bone, check the
+hardware against the channels, set the base pose, and choose the clips."""
 import os
+import tempfile
 
 import bpy
-from bpy.props import EnumProperty, StringProperty
+import mathutils
+from bpy.props import EnumProperty, FloatProperty, FloatVectorProperty, StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import anim, build as building, cli, convert, io_mech, model as design, units
+from . import anim, cli, convert, hardware, prefab, rig_io, units
+
+PLANS = os.path.join(os.path.dirname(__file__), "plans")
+FAILED = (anim.ExportError, rig_io.RigError, ValueError, RuntimeError)
 
 
-def active_part(context):
-    layer = context.view_layer.active_layer_collection.collection
-    return layer if layer in list(io_mech.parts_collection(context.scene).children) else None
+def active_bone(context):
+    arm = rig_io.armature(context.scene)
+    return arm, (arm.data.bones.active if arm else None)
 
 
-def presets_path():
-    return os.path.join(bpy.utils.user_resource("CONFIG"), "mjolnir_mech_joints.json")
+def cursor_socket(context, arm, bone):
+    """The 3D cursor as a socket in `bone`'s frame: +Z the way a part leaves it, +X its forward."""
+    m = prefab.bone_frame(arm, bone, context.scene.cursor.matrix)
+    return {"position": list(m.translation), "normal": list(m.col[2].xyz.normalized()), "forward": list(m.col[0].xyz.normalized())}
 
 
-def presets():
+def rebuild(op, context, change):
+    """Write the rig, let `change(rig, arm)` change it, read it back: Blender's state goes through the file's blocks."""
     try:
-        with open(presets_path()) as f:
-            return json.load(f)
-    except OSError:
-        return {}
+        rig = rig_io.write(context)
+        change(rig, rig_io.armature(context.scene))
+        rig_io.read(context, rig)
+    except FAILED as e:
+        op.report({"ERROR"}, str(e))
+        return {"CANCELLED"}
+    return {"FINISHED"}
 
 
-def _layer_collection(layer, collection):
-    if layer.collection == collection:
-        return layer
-    for child in layer.children:
-        found = _layer_collection(child, collection)
-        if found:
-            return found
-    return None
+def check(context):
+    """`mech check` of the scene's rig: where its nodes fail its channels."""
+    path = os.path.join(tempfile.mkdtemp(prefix="mech"), "rig.mech")
+    rig_io.save(context, path)
+    return cli.run(["check", path], allow_failure=True)["problems"] or []
 
 
-class MECH_OT_new(bpy.types.Operator):
-    bl_idname = "mech.new"
-    bl_label = "New Mech"
-    bl_description = "Set the scene up to author a mech"
-
-    def execute(self, context):
-        io_mech.clear(context.scene)
-        io_mech.parts_collection(context.scene)
-        context.scene.mjolnir_gait = json.dumps(design.DEFAULT_GAIT)
-        context.scene.mjolnir_pose = "[]"
-        return {"FINISHED"}
-
-
-class MECH_OT_part_add(bpy.types.Operator):
-    bl_idname = "mech.part_add"
-    bl_label = "Add Part"
-    name: StringProperty(name="Name", default="part")
-
-    def invoke(self, context, event):
-        return context.window_manager.invoke_props_dialog(self)
+class MECH_OT_import(bpy.types.Operator, ImportHelper):
+    bl_idname = "mech.import"
+    bl_label = "Import .mech"
+    filename_ext = ".mech"
+    filter_glob: StringProperty(default="*.mech", options={"HIDDEN"})
 
     def execute(self, context):
-        coll = bpy.data.collections.new(self.name)
-        io_mech.parts_collection(context.scene).children.link(coll)
-        context.view_layer.active_layer_collection = _layer_collection(context.view_layer.layer_collection, coll)
-        return {"FINISHED"}
-
-
-class MECH_OT_part_select(bpy.types.Operator):
-    bl_idname = "mech.part_select"
-    bl_label = "Edit Part"
-    bl_description = "Show only this part"
-    name: StringProperty()
-
-    def execute(self, context):
-        root = io_mech.parts_collection(context.scene)
-        for c in root.children:
-            _layer_collection(context.view_layer.layer_collection, c).hide_viewport = c.name != self.name
-        context.view_layer.active_layer_collection = _layer_collection(context.view_layer.layer_collection, root.children[self.name])
-        return {"FINISHED"}
-
-
-class MECH_OT_shape_add(bpy.types.Operator):
-    bl_idname = "mech.shape_add"
-    bl_label = "Add Shape"
-    unit: EnumProperty(name="Unit", items=design._items(units.UNITS))
-
-    @classmethod
-    def poll(cls, context):
-        return active_part(context) is not None
-
-    def execute(self, context):
-        part = active_part(context)
-        o = bpy.data.objects.new(f"{part.name}.shape", units.shape_mesh(self.unit, 0.0))
-        part.objects.link(o)
-        o.rotation_mode = convert.SHAPE_EULER_ORDER
-        o.location = context.scene.cursor.location
-        o.mjolnir_shape.unit = self.unit
-        return {"FINISHED"}
-
-
-class MECH_OT_slot_add(bpy.types.Operator):
-    bl_idname = "mech.slot_add"
-    bl_label = "Add Slot"
-    bl_description = "A place on the part where another part bolts on: +Z is the way it leaves, +X its forward"
-
-    @classmethod
-    def poll(cls, context):
-        return active_part(context) is not None
-
-    def execute(self, context):
-        part = active_part(context)
-        o = bpy.data.objects.new(f"{part.name}.slot", None)
-        o.empty_display_type = "SINGLE_ARROW"
-        part.objects.link(o)
-        o.location = context.scene.cursor.location
-        return {"FINISHED"}
-
-
-class MECH_OT_joint_add(bpy.types.Operator):
-    bl_idname = "mech.joint_add"
-    bl_label = "Add Joint"
-    kind: EnumProperty(name="Kind", items=design._items(design.KINDS), default="HINGE")
-    preset: StringProperty()
-
-    @classmethod
-    def poll(cls, context):
-        return active_part(context) is not None
-
-    def execute(self, context):
-        props = active_part(context).mjolnir_part
-        item = props.joints.add()
-        if self.preset:
-            for key, value in presets()[self.preset].items():
-                setattr(item, key, value)
-            item.name = self.preset
-        else:
-            item.kind = self.kind
-            item.name = self.kind.lower()
-        props.joint_index = len(props.joints) - 1
-        return {"FINISHED"}
-
-
-class MECH_OT_joint_remove(bpy.types.Operator):
-    bl_idname = "mech.joint_remove"
-    bl_label = "Remove Joint"
-
-    @classmethod
-    def poll(cls, context):
-        part = active_part(context)
-        return part is not None and len(part.mjolnir_part.joints) > 0
-
-    def execute(self, context):
-        props = active_part(context).mjolnir_part
-        props.joints.remove(props.joint_index)
-        props.joint_index = max(0, props.joint_index - 1)
-        return {"FINISHED"}
-
-
-class MECH_OT_joint_preset_save(bpy.types.Operator):
-    bl_idname = "mech.joint_preset_save"
-    bl_label = "Save Joint Preset"
-    bl_description = "Keep the selected joint's kind and parameters under its name, to add to any part or mech"
-
-    @classmethod
-    def poll(cls, context):
-        part = active_part(context)
-        return part is not None and len(part.mjolnir_part.joints) > 0
-
-    def execute(self, context):
-        props = active_part(context).mjolnir_part
-        j = io_mech._joint(props.joints[props.joint_index])
-        name = j.pop("name")
-        saved = presets()
-        saved[name] = j
-        os.makedirs(os.path.dirname(presets_path()), exist_ok=True)
-        with open(presets_path(), "w") as f:
-            json.dump(convert.clean(saved), f, indent=1)
-        return {"FINISHED"}
-
-
-class MECH_OT_joint_preview(bpy.types.Operator):
-    bl_idname = "mech.joint_preview"
-    bl_label = "Preview Hardware"
-    bl_description = "Show the hardware the engine builds for this part's joints, at the part's girth"
-
-    @classmethod
-    def poll(cls, context):
-        return active_part(context) is not None
-
-    def execute(self, context):
-        part = active_part(context)
-        query = convert.clean({"joints": [io_mech._joint(j) for j in part.mjolnir_part.joints], "girth": part.mjolnir_part.preview_girth})
-        pieces = cli.run(["joint"], stdin=json.dumps(query))
-        coll = bpy.data.collections.get("Preview")
-        if coll is None:
-            coll = bpy.data.collections.new("Preview")
-            context.scene.collection.children.link(coll)
-        for o in list(coll.objects):
-            bpy.data.objects.remove(o)
-        for i, p in enumerate(pieces):
-            o = bpy.data.objects.new(f"hardware{i:03d}", units.piece_mesh(p["unit"], 0.0))
-            coll.objects.link(o)
-            o.matrix_basis = building.C4 @ building.matrix(p["place"])
-            o.hide_select = True
-        return {"FINISHED"}
-
-
-class MECH_OT_instance_add(bpy.types.Operator):
-    bl_idname = "mech.instance_add"
-    bl_label = "Add Instance"
-
-    def execute(self, context):
-        scene = context.scene
-        item = scene.mjolnir_assembly.add()
-        item.name = f"part{len(scene.mjolnir_assembly)}"
-        scene.mjolnir_assembly_index = len(scene.mjolnir_assembly) - 1
-        return {"FINISHED"}
-
-
-class MECH_OT_instance_remove(bpy.types.Operator):
-    bl_idname = "mech.instance_remove"
-    bl_label = "Remove Instance"
-
-    @classmethod
-    def poll(cls, context):
-        return len(context.scene.mjolnir_assembly) > 0
-
-    def execute(self, context):
-        scene = context.scene
-        scene.mjolnir_assembly.remove(scene.mjolnir_assembly_index)
-        scene.mjolnir_assembly_index = max(0, scene.mjolnir_assembly_index - 1)
-        return {"FINISHED"}
-
-
-class MECH_OT_build(bpy.types.Operator):
-    bl_idname = "mech.build"
-    bl_label = "Build"
-    bl_description = "Build the mech as the engine does, ready to pose and key"
-
-    def execute(self, context):
-        try:
-            building.build(context)
-        except RuntimeError as e:
-            self.report({"ERROR"}, str(e))
-            return {"CANCELLED"}
-        return {"FINISHED"}
-
-
-class MECH_OT_stance_set(bpy.types.Operator):
-    bl_idname = "mech.stance_set"
-    bl_label = "Set Stance"
-    bl_description = "Make the armature as it is posed now the pose the mech holds where no clip moves it"
-
-    @classmethod
-    def poll(cls, context):
-        return building.armature(context.scene) is not None and bool(context.scene.mjolnir_built)
-
-    def execute(self, context):
-        scene = context.scene
-        scene.mjolnir_pose = json.dumps(convert.clean(building.stance_read(building.armature(scene), json.loads(scene.mjolnir_built))))
+        rig_io.load(context, self.filepath)
         return {"FINISHED"}
 
 
@@ -268,56 +63,254 @@ class MECH_OT_export(bpy.types.Operator, ExportHelper):
 
     def execute(self, context):
         try:
-            built = json.loads(context.scene.mjolnir_built) if context.scene.mjolnir_built else None
-            io_mech.write(context.scene, self.filepath, built)
-        except anim.ExportError as e:
-            self.report({"ERROR"}, "Cannot export without losing animation:\n" + str(e))
+            rig_io.save(context, self.filepath)
+        except FAILED as e:
+            self.report({"ERROR"}, "Cannot export without losing what the engine plays:\n" + str(e))
             return {"CANCELLED"}
         return {"FINISHED"}
 
 
-class MECH_OT_import(bpy.types.Operator, ImportHelper):
-    bl_idname = "mech.import"
-    bl_label = "Import .mech"
-    filename_ext = ".mech"
-    filter_glob: StringProperty(default="*.mech", options={"HIDDEN"})
+class MECH_OT_plan_new(bpy.types.Operator):
+    bl_idname = "mech.plan_new"
+    bl_label = "New From Plan"
+    bl_description = "Start from a body plan: bones, nodes, channels and drivers, ready to reshape"
+    bl_options = {"UNDO"}
+
+    plan: EnumProperty(name="Plan", items=lambda self, context: [(n[:-5], n[:-5].title(), "") for n in sorted(os.listdir(PLANS)) if n.endswith(".mech")])
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
 
     def execute(self, context):
-        io_mech.read(context.scene, self.filepath)
+        rig_io.load(context, os.path.join(PLANS, f"{self.plan}.mech"))
         return {"FINISHED"}
 
 
-class MECH_MT_joint_add(bpy.types.Menu):
-    bl_idname = "MECH_MT_joint_add"
+class MECH_OT_check(bpy.types.Operator):
+    bl_idname = "mech.check"
+    bl_label = "Check"
+    bl_description = "Ask the engine where the nodes fail the channels: a joint not shown, nodes floating, a stop that drives a part into another"
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        try:
+            problems = check(context)
+        except FAILED as e:
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        arm = rig_io.armature(context.scene)
+        placed = rig_io.nodes(arm)
+        for o in placed:
+            o.select_set(False)
+        for p in problems:
+            named = [placed[n].name for n in p["nodes"] if 0 <= n < len(placed)]
+            for n in named:
+                bpy.data.objects[n].select_set(True)
+            if p["fault"] == "BLOCKED":
+                prop, index = convert.axis_path(p["axis"])
+                getattr(arm.pose.bones[p["bone"]], prop)[index] = p["value"]
+            self.report({"WARNING"}, f"{p['fault'].lower()}: {p['bone']} {p['axis']} {p['value']:.3f} {' '.join(named)}")
+        if not problems:
+            self.report({"INFO"}, "the nodes show every channel, hang together and clear every stop")
+        return {"FINISHED"}
+
+
+class MECH_OT_base_set(bpy.types.Operator):
+    bl_idname = "mech.base_set"
+    bl_label = "Set Base"
+    bl_description = "Make the pose as it is now the pose the mech holds where no clip moves it"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        for b in rig_io.armature(context.scene).pose.bones:
+            b.mjolnir_base = list(b.rotation_euler) + list(b.location)
+        return {"FINISHED"}
+
+
+class MECH_OT_base_show(bpy.types.Operator):
+    bl_idname = "mech.base_show"
+    bl_label = "Show Base"
+    bl_description = "Pose the mech as it stands where no clip moves it"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        arm = rig_io.armature(context.scene)
+        if arm.animation_data:
+            arm.animation_data.action = None
+        rig_io.show_base(arm)
+        return {"FINISHED"}
+
+
+class _AtBone:
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return active_bone(context)[1] is not None
+
+
+class MECH_OT_node_add(_AtBone, bpy.types.Operator):
+    bl_idname = "mech.node_add"
+    bl_label = "Add Node"
+    bl_description = "A unit mesh riding the active bone, at the 3D cursor"
+    unit: EnumProperty(name="Unit", items=[(u, u.replace("_", " ").title(), "") for u in units.UNITS])
+
+    def execute(self, context):
+        arm, bone = active_bone(context)
+        o = bpy.data.objects.new(f"node{len(rig_io.nodes(arm)):04d}", units.unit_mesh(self.unit, 0.0))
+        rig_io.collection(context.scene).objects.link(o)
+        o.parent, o.parent_type, o.parent_bone = arm, "BONE", bone.name
+        o.matrix_world = context.scene.cursor.matrix
+        o.mjolnir_node.unit = self.unit
+        return {"FINISHED"}
+
+
+class MECH_OT_joint_add(_AtBone, bpy.types.Operator):
+    bl_idname = "mech.joint_add"
     bl_label = "Add Joint"
+    bl_description = "A joint on the active bone at the 3D cursor, as the engine's rules make it: its bones, channels and hardware"
+
+    name: StringProperty(name="Name", default="joint")
+    kind: EnumProperty(name="Kind", items=[(k, k.title(), "") for k in hardware.KINDS], default="HINGE")
+    lo: FloatVectorProperty(name="Min", size=3, default=(-1, -1, -1))
+    hi: FloatVectorProperty(name="Max", size=3, default=(1, 1, 1))
+    size: FloatProperty(name="Size", description="How big the hardware is: 1 is a hinge 1.6 wide, 0 none", min=0.0, default=0.5)
+    extend: FloatProperty(name="Extend", description="A disc's female lugs, tang lengths longer than its male tang", min=0.0)
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
 
     def draw(self, context):
-        for kind in design.KINDS:
-            self.layout.operator("mech.joint_add", text=kind.title()).kind = kind
-        self.layout.separator()
-        for name in presets():
-            self.layout.operator("mech.joint_add", text=name, icon="PRESET").preset = name
+        layout = self.layout
+        for key in ("name", "kind", "size"):
+            layout.prop(self, key)
+        for k, label in enumerate(hardware.STOP_LABELS[self.kind]):
+            row = layout.row(align=True)
+            row.label(text=label)
+            row.prop(self, "lo", index=k, text="")
+            row.prop(self, "hi", index=k, text="")
+        if self.kind == "DISC":
+            layout.prop(self, "extend")
+
+    def execute(self, context):
+        arm, bone = active_bone(context)
+        at = bone.name
+        made, problems = hardware.joint(self.name, self.kind, self.lo, self.hi, self.size, self.extend, cursor_socket(context, arm, at))
+
+        def change(rig, arm):
+            prefab.merge(rig, made, [b["name"] for b in rig["bones"]].index(at), mathutils.Matrix.Identity(4), lambda n: n.split(".", 1)[1])
+
+        for p in problems:
+            self.report({"WARNING"}, f"{p['fault'].lower()}: {p['bone']} {p['axis']} at {p['value']:.3f}")
+        return rebuild(self, context, change)
 
 
-class MECH_MT_shape_add(bpy.types.Menu):
-    bl_idname = "MECH_MT_shape_add"
-    bl_label = "Add Shape"
+class MECH_OT_attach(_AtBone, bpy.types.Operator, ImportHelper):
+    bl_idname = "mech.attach"
+    bl_label = "Attach Rig"
+    bl_description = "Bolt a .mech onto the active bone at the 3D cursor: its root is the bone, its bones named under a prefix"
+    filename_ext = ".mech"
+    filter_glob: StringProperty(default="*.mech", options={"HIDDEN"})
+    prefix: StringProperty(name="Prefix", default="part")
+
+    def execute(self, context):
+        arm, bone = active_bone(context)
+        place = prefab.bone_frame(arm, bone.name, context.scene.cursor.matrix)
+        at = bone.name
+        part = rig_io.parse(self.filepath)
+
+        def change(rig, arm):
+            prefab.merge(rig, part, [b["name"] for b in rig["bones"]].index(at), place, lambda n: f"{self.prefix}.{n}")
+
+        return rebuild(self, context, change)
+
+
+class MECH_OT_coupling_add(_AtBone, bpy.types.Operator):
+    bl_idname = "mech.coupling_add"
+    bl_label = "Add Coupling"
+    bl_description = "Two control bones that spread their turns over the selected bones' channel: one number keys the whole chain"
+
+    name: StringProperty(name="Name", default="chain")
+    axis: EnumProperty(name="Axis", items=[(a, a.replace("_", " ").title(), "") for a in convert.AXES], default="ROTATE_Z")
+    weights: EnumProperty(name="Weights", items=[("RAMP", "Ramp", "Each bone turns more than the one before"), ("EQUAL", "Equal", "Every bone turns the same")])
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        arm, _ = active_bone(context)
+        names = [b.name for b in sorted((b for b in arm.data.bones if b.select), key=lambda b: len(b.parent_recursive))]
+
+        def change(rig, arm):
+            index = {b["name"]: i for i, b in enumerate(rig["bones"])}
+            prefab.coupling(rig, [index[n] for n in names], self.axis, self.name, self.weights)
+
+        return rebuild(self, context, change)
+
+
+class MECH_OT_nodes_edit(_AtBone, bpy.types.Operator):
+    bl_idname = "mech.nodes_edit"
+    bl_label = "Edit Bone's Nodes"
+    bl_description = "Only the active bone's nodes drawn solid and selectable, the rest ghosted behind them"
+
+    def execute(self, context):
+        arm, bone = active_bone(context)
+        for o in rig_io.nodes(arm):
+            own = o.parent_bone == bone.name
+            o.hide_select, o.display_type = not own, "TEXTURED" if own else "WIRE"
+        return {"FINISHED"}
+
+
+class MECH_OT_nodes_all(bpy.types.Operator):
+    bl_idname = "mech.nodes_all"
+    bl_label = "Edit All Nodes"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        for o in rig_io.nodes(rig_io.armature(context.scene)):
+            o.hide_select, o.display_type = False, "TEXTURED"
+        return {"FINISHED"}
+
+
+class MECH_OT_clip_play(bpy.types.Operator):
+    bl_idname = "mech.clip_play"
+    bl_label = "Play Clip"
+    bl_options = {"UNDO"}
+    clip: StringProperty()
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        action = bpy.data.actions[self.clip]
+        anim.assign(rig_io.armature(context.scene), action)
+        context.scene.frame_start, context.scene.frame_end = (int(f) for f in action.frame_range)
+        return {"FINISHED"}
+
+
+class MECH_MT_node_add(bpy.types.Menu):
+    bl_idname = "MECH_MT_node_add"
+    bl_label = "Add Node"
 
     def draw(self, context):
         for unit in units.UNITS:
-            self.layout.operator("mech.shape_add", text=unit.replace("_", " ").title()).unit = unit
-
-
-class MECH_UL_joints(bpy.types.UIList):
-    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
-        layout.prop(item, "name", text="", emboss=False)
-        layout.label(text=item.kind.title())
-
-
-class MECH_UL_instances(bpy.types.UIList):
-    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
-        layout.prop(item, "name", text="", emboss=False)
-        layout.label(text=item.part)
+            self.layout.operator("mech.node_add", text=unit.replace("_", " ").title()).unit = unit
 
 
 class _Panel:
@@ -331,79 +324,48 @@ class MECH_PT_mech(_Panel, bpy.types.Panel):
 
     def draw(self, context):
         col = self.layout.column(align=True)
-        col.operator("mech.new")
+        col.operator("mech.plan_new")
         row = col.row(align=True)
         row.operator("mech.import", icon="IMPORT")
         row.operator("mech.export", icon="EXPORT")
-        col.operator("mech.build", icon="ARMATURE_DATA")
-        col.operator("mech.stance_set", icon="POSE_HLT")
+        col.operator("mech.check", icon="CHECKMARK")
+        row = col.row(align=True)
+        row.operator("mech.base_set", icon="POSE_HLT")
+        row.operator("mech.base_show", icon="ARMATURE_DATA")
 
 
-class MECH_PT_parts(_Panel, bpy.types.Panel):
-    bl_label = "Parts"
+class MECH_PT_bone(_Panel, bpy.types.Panel):
+    bl_label = "Bone"
 
     def draw(self, context):
         layout = self.layout
-        for c in io_mech.parts_collection(context.scene).children:
-            layout.operator("mech.part_select", text=c.name, depress=c == active_part(context)).name = c.name
-        layout.operator("mech.part_add", icon="ADD")
-        part = active_part(context)
-        if part is None:
+        arm, bone = active_bone(context)
+        if bone is None:
+            layout.label(text="Select a bone")
             return
-        props = part.mjolnir_part
-        layout.prop(props, "length")
-        row = layout.row(align=True)
-        row.menu("MECH_MT_shape_add", icon="MESH_CUBE")
-        row.operator("mech.slot_add", icon="EMPTY_SINGLE_ARROW")
-        layout.label(text="Joints")
-        row = layout.row()
-        row.template_list("MECH_UL_joints", "", props, "joints", props, "joint_index", rows=3)
-        col = row.column(align=True)
-        col.menu("MECH_MT_joint_add", icon="ADD", text="")
-        col.operator("mech.joint_remove", icon="REMOVE", text="")
-        if 0 <= props.joint_index < len(props.joints):
-            j = props.joints[props.joint_index]
-            box = layout.box()
-            for key in ("name", "kind", "bare", "size", "twist", "extend", "min", "max", "flip"):
-                box.prop(j, key)
-            box.operator("mech.joint_preset_save", icon="PRESET")
-        layout.prop(props, "preview_girth")
-        layout.operator("mech.joint_preview", icon="HIDE_OFF")
+        layout.label(text=bone.name, icon="BONE_DATA")
+        layout.prop(arm.pose.bones[bone.name], "mjolnir_base")
+        col = layout.column(align=True)
+        col.menu("MECH_MT_node_add", icon="MESH_CUBE")
+        col.operator("mech.joint_add", icon="CONSTRAINT_BONE")
+        col.operator("mech.attach", icon="LINKED")
+        col.operator("mech.coupling_add", icon="CON_TRANSLIKE")
+        row = col.row(align=True)
+        row.operator("mech.nodes_edit", icon="EDITMODE_HLT")
+        row.operator("mech.nodes_all", icon="HIDE_OFF")
 
 
-class MECH_PT_object(_Panel, bpy.types.Panel):
-    bl_label = "Shape / Slot"
+class MECH_PT_node(_Panel, bpy.types.Panel):
+    bl_label = "Node"
 
     @classmethod
     def poll(cls, context):
-        return context.object is not None and context.object.type in {"MESH", "EMPTY"}
-
-    def draw(self, context):
         o = context.object
-        for key in (("unit", "param", "stretch", "glow", "mirror") if o.type == "MESH" else ("name", "mirror", "count", "step")):
-            self.layout.prop(o.mjolnir_shape if o.type == "MESH" else o.mjolnir_slot, key)
-
-
-class MECH_PT_assembly(_Panel, bpy.types.Panel):
-    bl_label = "Assembly"
+        return o is not None and o.type == "MESH" and o.parent_type == "BONE"
 
     def draw(self, context):
-        scene = context.scene
-        layout = self.layout
-        row = layout.row()
-        row.template_list("MECH_UL_instances", "", scene, "mjolnir_assembly", scene, "mjolnir_assembly_index", rows=4)
-        col = row.column(align=True)
-        col.operator("mech.instance_add", icon="ADD", text="")
-        col.operator("mech.instance_remove", icon="REMOVE", text="")
-        if 0 <= scene.mjolnir_assembly_index < len(scene.mjolnir_assembly):
-            i = scene.mjolnir_assembly[scene.mjolnir_assembly_index]
-            layout.prop_search(i, "part", bpy.data, "collections")
-            layout.prop_search(i, "parent", scene, "mjolnir_assembly")
-            holder = bpy.data.collections.get(next((p.part for p in scene.mjolnir_assembly if p.name == i.parent), ""))
-            if holder:
-                layout.prop_search(i, "slot", holder, "objects")
-            for key in ("twist", "repeat", "taper", "leg"):
-                layout.prop(i, key)
+        for key in ("unit", "param", "glow"):
+            self.layout.prop(context.object.mjolnir_node, key)
 
 
 class MECH_PT_clips(_Panel, bpy.types.Panel):
@@ -411,14 +373,15 @@ class MECH_PT_clips(_Panel, bpy.types.Panel):
 
     def draw(self, context):
         for a in bpy.data.actions:
-            self.layout.prop(a, "mjolnir_export", text=a.name)
+            row = self.layout.row(align=True)
+            row.prop(a, "mjolnir_export", text=a.name)
+            row.operator("mech.clip_play", text="", icon="PLAY").clip = a.name
 
 
 CLASSES = [
-    MECH_OT_new, MECH_OT_part_add, MECH_OT_part_select, MECH_OT_shape_add, MECH_OT_slot_add, MECH_OT_joint_add,
-    MECH_OT_joint_remove, MECH_OT_joint_preset_save, MECH_OT_joint_preview, MECH_OT_instance_add, MECH_OT_instance_remove,
-    MECH_OT_build, MECH_OT_stance_set, MECH_OT_export, MECH_OT_import, MECH_MT_joint_add, MECH_MT_shape_add, MECH_UL_joints,
-    MECH_UL_instances, MECH_PT_mech, MECH_PT_parts, MECH_PT_object, MECH_PT_assembly, MECH_PT_clips,
+    MECH_OT_import, MECH_OT_export, MECH_OT_plan_new, MECH_OT_check, MECH_OT_base_set, MECH_OT_base_show, MECH_OT_node_add,
+    MECH_OT_joint_add, MECH_OT_attach, MECH_OT_coupling_add, MECH_OT_nodes_edit, MECH_OT_nodes_all, MECH_OT_clip_play,
+    MECH_MT_node_add, MECH_PT_mech, MECH_PT_bone, MECH_PT_node, MECH_PT_clips,
 ]
 
 

@@ -1,4 +1,5 @@
-"""Author mjolnir mechs in Blender: parts built of the engine's unit blocks, its joints, the assembly and hand-keyed clips, exported as a .mech file."""
+"""Author mjolnir mechs in Blender: a .mech rig is one armature (bones, the nodes riding them, their channels, drivers
+and clips), read and written block for block."""
 import bpy
 from bpy.props import StringProperty
 

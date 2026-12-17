@@ -1,21 +1,25 @@
-// mech is the command line a mech authoring tool (the Blender add-on) asks what the engine makes of a design: it builds a .mech
-// file into the frames and pieces the engine runs, makes the unit meshes and a joint's hardware, and checks a tool's numbers
-// against the engine's. Every answer is JSON on stdout.
+// mech is the command line a mech authoring tool (the Blender add-on) asks what the engine makes of a rig: it bakes a
+// design into the flat rig, makes unit meshes and joints, and checks a rig's look and a tool's numbers against the
+// engine's. Every answer is JSON on stdout; what it could not make goes to stderr.
 //
-//   mech build FILE.mech        the built body: unit meshes, frames at rest, pieces, channels, legs
-//   mech unit NAME PARAM [raw]  one unit mesh, sized so scaling it by a shape's size gives the shape (raw: as a piece scales it)
-//   mech joint                  the hardware of a joint stack and the part girth it fits (JSON on stdin)
-//   mech check FILE.mech PROBE  a tool's frame placements and curve samples against the engine's (JSON file); a pose that
-//                               names a clip is the engine playing it that many seconds in
+//   mech bake DESIGN.json        the flat rig (.mech) a design builds into
+//   mech dress DESIGN.json       the same with the hardware every sized joint of the design fits
+//   mech unit NAME PARAM [raw]   one unit mesh, sized so scaling it by a shape's size gives the shape (raw: as a node scales it)
+//   mech joint                   a joint (JointSpec as JSON on stdin) as a rig whose bone 0 is what holds it, and where
+//                                its look fails its stops
+//   mech check FILE.mech [PROBE] where the rig's nodes fail its channels, and a tool's bone placements and curve
+//                                samples (JSON file) against the engine's
 package main
 
 import "core:encoding/json"
 import "core:fmt"
-import "core:math/linalg"
+import "core:log"
 import "core:os"
 import "core:strconv"
+import "core:strings"
 import "../../mjolnir/geometry"
 import "../../mjolnir/mech"
+import "design"
 
 Matrix :: [16]f32
 
@@ -25,56 +29,16 @@ Mesh :: struct {
   indices:  []u32,
 }
 
-BuiltUnit :: struct {
-  unit:  mech.Unit,
-  param: f32,
-  mesh:  Mesh,
+JointSpec :: struct {
+  joint:  design.PartJoint,
+  socket: geometry.Face,
+  look:   design.Hardware,
 }
 
-BuiltFrame :: struct {
-  name:   string,
-  parent: i32,
-  kind:   mech.Kind,
-  first:  i32,
-  rest:   Matrix,
-  turn:   [3]f32,
-  lo, hi: [3]f32,
-}
-
-BuiltPiece :: struct {
-  frame, unit: i32,
-  local:       Matrix,
-  glow:        f32,
-}
-
-BuiltChannel :: struct {
-  name:         string,
-  first, count: int,
-}
-
-BuiltLeg :: struct {
-  chain:  []i32,
-  girdle: i32,
-  sole:   [3]f32,
-  phase:  f32,
-}
-
-Built :: struct {
-  units:    []BuiltUnit,
-  frames:   []BuiltFrame,
-  pieces:   []BuiltPiece,
-  channels: []BuiltChannel,
-  legs:     []BuiltLeg,
-}
-
-JointQuery :: struct {
-  joints: []mech.PartJoint,
-  girth:  f32,
-}
-
-HardwarePiece :: struct {
-  unit:  string,
-  place: Matrix,
+// Joint is a joint made by `mech joint` and the problems its look has over its stops.
+Joint :: struct {
+  rig:      mech.Rig,
+  problems: []Problem,
 }
 
 Probe :: struct {
@@ -82,37 +46,31 @@ Probe :: struct {
   samples: []SampleProbe,
 }
 
+// PoseProbe is the bones a tool placed (world matrices by name) with clip `clip` `seconds` in, then `values` set, at
+// scene frame `frame`.
 PoseProbe :: struct {
-  values:  []mech.Amount,
+  values:  []Setting,
   clip:    string,
   seconds: f32,
-  frames:  map[string]Matrix,
+  frame:   f32,
+  bones:   map[string]Matrix,
+}
+
+Setting :: struct {
+  bone:  string,
+  axis:  mech.Axis,
+  value: f32,
 }
 
 SampleProbe :: struct {
-  clip, curve: int,
+  clip, curve:  int,
   frame, value: f32,
 }
 
-Check :: struct {
-  frame_error, curve_error: f32,
+Checked :: struct {
+  problems:                 []Problem,
+  bone_error, curve_error:  f32,
   worst:                    string,
-}
-
-flat :: proc(m: mech.Mat) -> (out: Matrix) {
-  for r in 0 ..< 4 do for c in 0 ..< 4 do out[r * 4 + c] = m[r, c]
-  return
-}
-
-placed :: proc(out: Matrix) -> (m: mech.Mat) {
-  for r in 0 ..< 4 do for c in 0 ..< 4 do m[r, c] = out[r * 4 + c]
-  return
-}
-
-mesh_of :: proc(m: geometry.Mesh) -> Mesh {
-  out := Mesh{vertices = make([][3]f32, len(m.vertices)), normals = make([][3]f32, len(m.vertices)), indices = m.indices}
-  for v, i in m.vertices do out.vertices[i], out.normals[i] = v.position, v.normal
-  return out
 }
 
 emit :: proc(v: any) -> bool {
@@ -122,114 +80,96 @@ emit :: proc(v: any) -> bool {
   return true
 }
 
-load :: proc(path: string) -> (model: mech.Model, ok: bool) {
+read :: proc(path: string) -> ([]u8, bool) {
   data, err := os.read_entire_file(path, context.allocator)
-  if err != nil do return
-  return mech.model_load(data)
+  return data, err == nil
 }
 
-build :: proc(path: string) -> bool {
-  model := load(path) or_return
-  body := mech.model_build(model)
-  rest := mech.body_rest(body, make([]f32, body.rig.values))
-  out: Built
-  out.units = make([]BuiltUnit, len(body.units))
-  for u, i in body.units do out.units[i] = {u.unit, u.param, mesh_of(mech.unit_mesh(u.unit, u.param, false))}
-  out.frames = make([]BuiltFrame, len(body.rig.frames))
-  for f, i in body.rig.frames do out.frames[i] = {body.frame_names[i], f.parent, f.kind, f.first, flat(rest[i]), f.turn, f.lo, f.hi}
-  out.pieces = make([]BuiltPiece, len(body.rig.pieces))
-  for p, i in body.rig.pieces do out.pieces[i] = {p.frame, p.unit, flat(p.local), p.glow}
-  out.channels = make([]BuiltChannel, len(body.channels))
-  for c, i in body.channels do out.channels[i] = {c.name, c.first, c.count}
-  out.legs = make([]BuiltLeg, len(body.legs))
-  for l, i in body.legs {
-    leg := l
-    out.legs[i] = {leg.chain[:leg.count], leg.girdle, leg.sole, leg.phase}
-  }
-  return emit(out)
+bake :: proc(path: string, dressed: bool) -> bool {
+  model, ok := design.model_load(read(path) or_return)
+  if !ok do return false
+  body := design.build(design.dress(model) if dressed else model)
+  data := mech.rig_save(body.rig) or_return
+  fmt.print(string(data))
+  return true
 }
 
 unit :: proc(name, param: string, raw: bool) -> bool {
-  u, ok := fmt.string_to_enum_value(mech.Unit, name)
+  u := fmt.string_to_enum_value(mech.Unit, name) or_return
   p, _ := strconv.parse_f32(param)
-  if !ok do return false
   mesh := mech.unit_mesh(u, p, false)
   size := mech.unit_scale(u, {1, 1, 1})
-  if !raw do for &v in mesh.vertices do v.position *= size
-  return emit(mesh_of(mesh))
-}
-
-HARDWARE := [?]string{"BOX", "CYLINDER", "SPHERE"}
-
-joint :: proc() -> bool {
-  data, err := os.read_entire_file(os.stdin, context.allocator)
-  query: JointQuery
-  if err != nil || json.unmarshal(data, &query) != nil do return false
-  rig := mech.Rig{units = {box = 0, cylinder = 1, sphere = 2}}
-  root := mech.rig_frame(&rig, -1, .FIXED)
-  stack := make([]mech.Joint, len(query.joints))
-  for j, i in query.joints {
-    stack[i] = {kind = j.kind, size = query.girth * (j.size if j.size > 0 else 1), min = j.min, max = j.max, extend = j.extend}
-  }
-  mech.joint_part(&rig, {root, {rotation = 1, scale = 1}}, {{}, {0, -1, 0}, {1, 0, 0}}, stack)
-  world := make([]mech.Mat, len(rig.frames))
-  mech.frames_world(rig, make([]f32, rig.values), 1, world)
-  out := make([]HardwarePiece, len(rig.pieces))
-  for p, i in rig.pieces do out[i] = {HARDWARE[p.unit], flat(world[p.frame] * p.local)}
+  out := Mesh{make([][3]f32, len(mesh.vertices)), make([][3]f32, len(mesh.vertices)), mesh.indices}
+  for v, i in mesh.vertices do out.vertices[i], out.normals[i] = v.position * (1 if raw else size), v.normal
   return emit(out)
 }
 
+joint :: proc() -> bool {
+  data, err := os.read_entire_file(os.stdin, context.allocator)
+  spec: JointSpec
+  if err != nil || json.unmarshal(data, &spec) != nil do return false
+  body := design.joint_rig(spec.joint, spec.socket, spec.look)
+  return emit(Joint{body.rig, rig_check(body.rig)})
+}
+
 check :: proc(path, probe_path: string) -> bool {
-  model := load(path) or_return
-  data, err := os.read_entire_file(probe_path, context.allocator)
+  rig, error, ok := mech.rig_load(read(path) or_return)
+  if !ok {
+    fmt.eprintln(error)
+    return false
+  }
   probe: Probe
-  if err != nil || json.unmarshal(data, &probe) != nil do return false
-  body := mech.model_build(model)
-  result: Check
+  if probe_path != "" && json.unmarshal(read(probe_path) or_return, &probe) != nil do return false
+  out := Checked{problems = rig_check(rig)}
+  world := make([]mech.Mat, len(rig.bones))
   for pose in probe.poses {
-    values := mech.stance_values(body, pose.values)
-    for clip in model.clips do if clip.name == pose.clip {
-      bindings := mech.clip_bind(body, clip)
-      mech.clip_sample(clip, bindings, pose.seconds, values, loop = false)
+    values := mech.rig_values(rig)
+    for clip in rig.clips do if clip.name == pose.clip do mech.clip_sample(clip, mech.clip_bind(rig, clip), pose.seconds, values, loop = false)
+    for s in pose.values {
+      bone, _ := mech.bone_find(rig, s.bone)
+      if c, found := mech.channel_find(rig, bone, s.axis); found do values[c] = s.value
     }
-    world := make([]mech.Mat, len(body.rig.frames))
-    mech.frames_world(body.rig, values, 1, world)
-    for name, theirs in pose.frames {
-      at := -1
-      for n, i in body.frame_names do if n == name do at = i
-      if at < 0 {
-        result.worst = fmt.tprint("no frame", name)
-        result.frame_error = max(result.frame_error, 1e9)
+    mech.rig_drive(rig, values, pose.frame)
+    mech.bones_world(rig, values, mech.IDENTITY, world)
+    for name, theirs in pose.bones {
+      at, found := mech.bone_find(rig, name)
+      if !found {
+        out.bone_error, out.worst = max(f32), name
         continue
       }
-      mine := flat(world[at])
-      for k in 0 ..< 16 do if err := abs(mine[k] - theirs[k]); err > result.frame_error {
-        result.frame_error, result.worst = err, name
-      }
+      mine := transmute(Matrix)world[at]
+      for k in 0 ..< 16 do if e := abs(mine[k] - theirs[k]); e > out.bone_error do out.bone_error, out.worst = e, name
     }
   }
   for s in probe.samples {
-    clip := model.clips[s.clip]
-    result.curve_error = max(result.curve_error, abs(mech.curve_eval(clip, clip.curves[s.curve], s.frame) - s.value))
+    clip := rig.clips[s.clip]
+    out.curve_error = max(out.curve_error, abs(mech.curve_eval(clip, clip.curves[s.curve], s.frame) - s.value))
   }
-  emit(result)
-  return result.frame_error <= 1e-5 && result.curve_error <= 1e-5
+  emit(out)
+  return out.bone_error <= 1e-5 && out.curve_error <= 1e-5
+}
+
+warn :: proc(_: rawptr, _: log.Level, text: string, _: log.Options, _ := #caller_location) {
+  fmt.eprintln(text)
 }
 
 main :: proc() {
+  context.logger = {warn, nil, .Warning, {}}
   args := os.args[1:]
   ok := false
   switch {
-  case len(args) == 2 && args[0] == "build":
-    ok = build(args[1])
+  case len(args) == 2 && args[0] == "bake":
+    ok = bake(args[1], false)
+  case len(args) == 2 && args[0] == "dress":
+    ok = bake(args[1], true)
   case len(args) >= 3 && args[0] == "unit":
     ok = unit(args[1], args[2], len(args) == 4 && args[3] == "raw")
   case len(args) == 1 && args[0] == "joint":
     ok = joint()
-  case len(args) == 3 && args[0] == "check":
-    ok = check(args[1], args[2])
+  case len(args) >= 2 && args[0] == "check":
+    ok = check(args[1], args[2] if len(args) == 3 else "")
   case:
-    fmt.eprintln("usage: mech build FILE | unit NAME PARAM [raw] | joint | check FILE PROBE")
+    fmt.eprintln("usage: mech bake DESIGN | dress DESIGN | unit NAME PARAM [raw] | joint | check FILE [PROBE]")
   }
   os.exit(0 if ok else 1)
 }

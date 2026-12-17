@@ -1,4 +1,4 @@
-"""Blender's keyframes and F-curves, as the engine reads them: every key with its handles, interpolation, easing and
+"""Clips are Blender's actions, as the engine reads them: every key with its handles, interpolation, easing and
 extrapolation, and a Cycles modifier. Nothing is sampled; what cannot be written as it is refuses the export."""
 import re
 
@@ -7,7 +7,9 @@ import bpy
 from . import convert
 
 PATH = re.compile(r'^pose\.bones\["(.+)"\]\.(rotation_euler|location)$')
-ENGINE_CYCLE = {"NONE": "NONE", "REPEAT": "REPEAT", "REPEAT_OFFSET": "REPEAT_OFFSET", "MIRROR": "MIRROR"}
+STOPS = {"LIMIT_ROTATION", "LIMIT_LOCATION"}
+# the parameters of a key only its interpolation reads
+EASE_PARAMS = {"BACK": ["back"], "ELASTIC": ["amplitude", "period"]}
 
 
 class ExportError(Exception):
@@ -47,19 +49,17 @@ def _key(kp):
         "right": list(kp.handle_right),
         "interpolation": kp.interpolation,
         "easing": convert.easing_to_engine(kp.easing),
-        "back": kp.back,
-        "amplitude": kp.amplitude,
-        "period": kp.period,
+        **{p: getattr(kp, p) for p in EASE_PARAMS.get(kp.interpolation, [])},
         "handles": [kp.handle_left_type, kp.handle_right_type],
         "kind": kp.type,
     }
 
 
-def _curve(fc, bone, component, first, mods):
+def _curve(fc, bone, axis, first, mods):
     cycles = mods[0] if mods else None
     return {
-        "joint": bone,
-        "component": component,
+        "bone": bone,
+        "axis": axis,
         "first": first,
         "count": len(fc.keyframe_points),
         "extrapolation": fc.extrapolation,
@@ -71,22 +71,20 @@ def _curve(fc, bone, component, first, mods):
     }
 
 
-def export_clip(action, scene, slots):
-    """The clip an action is. `slots` is convert.value_slots of the built body: which components each bone can move."""
-    movable = {(name, component) for name, component, _ in slots.values()}
+def export_clip(action, scene, channels):
+    """The clip an action is. `channels` is every (bone, axis) the rig has a channel on, which a curve may move."""
     problems, curves, keys = [], [], []
-    found = [(m.group(1), convert.component_of(m.group(2), fc.array_index), fc) for fc in fcurves(action) if (m := PATH.match(fc.data_path))]
-    others = [fc.data_path for fc in fcurves(action) if not PATH.match(fc.data_path)]
-    problems += [f"{action.name}: {p} is not a bone's rotation_euler or location" for p in others]
-    for bone, component, fc in sorted(found, key=lambda t: (t[0], convert.COMPONENTS.index(t[1]))):
-        label = f"{action.name}: {bone} {component}"
-        if (bone, component) not in movable:
-            problems.append(f"{label} is not something that bone can move")
+    found = [(m.group(1), convert.path_axis(m.group(2), fc.array_index), fc) for fc in fcurves(action) if (m := PATH.match(fc.data_path))]
+    problems += [f"{action.name}: {fc.data_path} is not a bone's rotation_euler or location" for fc in fcurves(action) if not PATH.match(fc.data_path)]
+    for bone, axis, fc in sorted(found, key=lambda t: (t[0], convert.AXES.index(t[1]))):
+        label = f"{action.name}: {bone} {axis}"
+        if (bone, axis) not in channels:
+            problems.append(f"{label} is not a channel of the rig")
         mods = list(fc.modifiers)
         problems += [f"{label} has a {m.type} modifier; only Cycles can be exported" for m in mods if m.type != "CYCLES"]
         if len(mods) > 1:
             problems.append(f"{label} has more than one modifier")
-        curves.append(_curve(fc, bone, component, len(keys), [m for m in mods if m.type == "CYCLES"]))
+        curves.append(_curve(fc, bone, axis, len(keys), [m for m in mods if m.type == "CYCLES"]))
         keys += [_key(kp) for kp in fc.keyframe_points]
     if problems:
         raise ExportError("\n".join(problems))
@@ -94,9 +92,22 @@ def export_clip(action, scene, slots):
     return {"name": action.name, "fps": float(scene.render.fps), "fps_base": float(scene.render.fps_base), "range": [start, end], "curves": curves, "keys": keys}
 
 
-def export_clips(scene, built):
-    slots = convert.value_slots(built["frames"])
-    return [export_clip(a, scene, slots) for a in bpy.data.actions if a.mjolnir_export and fcurves(a)]
+def refuse_constraints(arm):
+    """A channel's stops are the only constraint the engine has: no IK, no other constraint moves a bone."""
+    problems = [f"{b.name}: a {c.type} constraint; a bone only has stops" for b in arm.pose.bones for c in b.constraints if c.type not in STOPS]
+    if problems:
+        raise ExportError("\n".join(problems))
+
+
+def refuse_drivers(arm):
+    """The engine's drivers are Blender's simple expressions of single properties; nothing else runs there."""
+    own = set()
+    if arm.animation_data:
+        for fc in arm.animation_data.drivers:
+            if fc.driver.type != "SCRIPTED" or not fc.driver.is_simple_expression or not all(v.type == "SINGLE_PROP" for v in fc.driver.variables):
+                own.add(fc.data_path)
+    if own:
+        raise ExportError("\n".join(f"{p}: a driver that is not a simple expression of single properties" for p in sorted(own)))
 
 
 def import_clip(clip, scene):
@@ -107,8 +118,8 @@ def import_clip(clip, scene):
     action.use_fake_user = True
     scene.render.fps, scene.render.fps_base = int(clip["fps"]), clip["fps_base"]
     for c in clip["curves"]:
-        path, index = convert.component_to_path(c["component"])
-        fc = new_fcurve(action, f'pose.bones["{c["joint"]}"].{path}', index, c["joint"])
+        prop, index = convert.axis_path(c["axis"])
+        fc = new_fcurve(action, f'pose.bones["{c["bone"]}"].{prop}', index, c["bone"])
         fc.extrapolation = c["extrapolation"]
         fc.auto_smoothing = c["smoothing"]
         points = clip["keys"][c["first"]:c["first"] + c["count"]]
@@ -116,7 +127,8 @@ def import_clip(clip, scene):
         for kp, k in zip(fc.keyframe_points, points):
             kp.interpolation = k["interpolation"]
             kp.easing = convert.easing_to_blender(k["easing"])
-            kp.back, kp.amplitude, kp.period = k["back"], k["amplitude"], k["period"]
+            for p in EASE_PARAMS.get(k["interpolation"], []):
+                setattr(kp, p, k[p])
             kp.type = k["kind"]
             kp.handle_left_type, kp.handle_right_type = k["handles"]
             kp.co = (k["frame"], k["value"])

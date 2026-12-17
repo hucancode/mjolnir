@@ -1,83 +1,43 @@
-package mech
+package design
 
 import "core:fmt"
+import "core:log"
 import "core:math"
 import "core:math/linalg"
 import "core:slice"
 import "core:strings"
-import "../animation"
-import "../geometry"
+import "../../../mjolnir/animation"
+import "../../../mjolnir/geometry"
+import "../../../mjolnir/mech"
 
-UnitKey :: struct {
-  unit:  Unit,
-  param: f32,
-}
-
+// Channel is a named run of the rig's channels: a joint's (`place.joint`) or a prop's.
 Channel :: struct {
   name:         string,
   first, count: int,
 }
 
-// Shaped is the pieces `first..<first+count` of the rig made of the shapes of the part placed as `name`; the pieces before them are its joints' hardware.
-Shaped :: struct {
-  name:         string,
-  first, count: int,
-}
-
+// Body is a design being built: its rig, the names of its channel runs, and each channel's turn (-1 on a mirrored side
+// whose motion runs the other way), which carries the design's own values (a pose, a clip, a drive) onto the rig's.
 Body :: struct {
-  rig:      Rig,
-  frame_names: [dynamic]string,
-  units:    [dynamic]UnitKey,
+  rig:      mech.Rig,
   channels: [dynamic]Channel,
-  legs:     [dynamic]Leg,
-  followers: [dynamic][2]int,
-  shapes:   [dynamic]Shaped,
+  turns:    [dynamic]f32,
 }
 
 body_destroy :: proc(m: ^Body) {
   for c in m.channels do delete(c.name)
-  for n in m.frame_names do delete(n)
-  for s in m.shapes do delete(s.name)
-  delete(m.shapes)
-  delete(m.frame_names)
-  rig_destroy(&m.rig)
-  delete(m.units)
-  delete(m.channels)
-  delete(m.legs)
-  delete(m.followers)
-}
-
-@(private)
-unit_of :: proc(m: ^Body, u: Unit, param: f32) -> int {
-  key := UnitKey{u, param}
-  for k, i in m.units do if k == key do return i
-  append(&m.units, key)
-  return len(m.units) - 1
-}
-
-@(private)
-piece_add :: proc(m: ^Body, on: int, u: Unit, param: f32, glow: bool, place: geometry.Transform) {
-  rig_piece(&m.rig, on, unit_of(m, u, param), len(m.rig.groups) - 1, place, glow = 1 if glow else 0)
-}
-
-@(private)
-hardware_units :: proc(m: ^Body) -> Hardware {
-  return {box = unit_of(m, .BOX, 0), cylinder = unit_of(m, .CYLINDER, 0), sphere = unit_of(m, .SPHERE, 0)}
-}
-
-@(private)
-girth :: proc(p: Part) -> f32 {
-  if len(p.shapes) == 0 do return math.INF_F32
-  lo, hi := [3]f32{math.INF_F32, math.INF_F32, math.INF_F32}, [3]f32{-math.INF_F32, -math.INF_F32, -math.INF_F32}
-  for s in p.shapes {
-    centre, _, size := shape_place(p, s)
-    for k in 0 ..< 3 {
-      at, half := centre[k], size[k] / 2
-      lo[k], hi[k] = min(lo[k], at - half), max(hi[k], at + half)
-      if s.mirror == .X && k == 0 do lo[0], hi[0] = min(lo[0], -at - half), max(hi[0], -at + half)
-    }
+  for b in m.rig.bones do delete(b.name)
+  for d in m.rig.drivers {
+    delete(d.expression)
+    for v in d.vars do delete(v.name)
   }
-  return min(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
+  for c in m.rig.clips {
+    delete(c.curves)
+    delete(c.keys)
+  }
+  mech.rig_destroy(&m.rig)
+  delete(m.channels)
+  delete(m.turns)
 }
 
 Side :: enum u8 {
@@ -167,7 +127,7 @@ sized :: proc(model: Model, name: string, scale: f32) -> Part {
   out := Part{p.name, p.length * scale, slice.clone(p.joints, context.temp_allocator), slice.clone(p.slots, context.temp_allocator), slice.clone(p.shapes, context.temp_allocator)}
   for &s in out.slots do s.position, s.step = s.position * scale, s.step * scale
   for &s in out.shapes do s.position, s.size = s.position * scale, s.size * scale
-  seat(&out)
+  for &j in out.joints do j.gap *= scale
   return out
 }
 
@@ -175,15 +135,6 @@ shape_place :: proc(p: Part, s: Shape) -> (position: [3]f32, rotation: quaternio
   rotation = animation.joint_euler(s.rotation)
   if !s.stretch do return s.position, rotation, s.size
   return s.position + {0, p.length / 2, 0}, rotation, s.size + {0, p.length, 0}
-}
-
-unit_scale :: proc(u: Unit, size: [3]f32) -> [3]f32 {
-  switch u {
-  case .BOX, .WEDGE, .SPHERE, .PILL_RING:
-  case .CYLINDER, .HALF_CYLINDER, .QUARTER_CYLINDER, .CONE:
-    return {size.x / 2, size.y, size.z / 2}
-  }
-  return size / 2
 }
 
 // twin_of is the left place the right place `i` mirrors: the same part held the same way by the left twin of its holder.
@@ -195,10 +146,17 @@ twin_of :: proc(places: []Place, i: int, twins: []int) -> int {
   return -1
 }
 
+// bone_rest is bone i's rest as a transform.
 @(private)
-mount_world :: proc(rig: Rig, f: Mount) -> (rotation: matrix[3, 3]f32, position: [3]f32) {
-  world := make([]Mat, len(rig.frames), context.temp_allocator)
-  frames_world(rig, make([]f32, rig.values, context.temp_allocator), 1, world)
+bone_rest :: proc(rig: mech.Rig, i: int) -> geometry.Transform {
+  position, rotation, _ := geometry.decompose_matrix(transmute(mech.Mat)rig.bones[i].rest)
+  return {position, rotation, 1}
+}
+
+@(private)
+mount_world :: proc(rig: mech.Rig, f: Mount) -> (rotation: matrix[3, 3]f32, position: [3]f32) {
+  world := make([]mech.Mat, len(rig.bones), context.temp_allocator)
+  mech.bones_world(rig, make([]f32, len(rig.channels), context.temp_allocator), 1, world)
   m := world[f.bone] * linalg.matrix4_from_trs_f32(f.place.position, f.place.rotation, 1)
   for r in 0 ..< 3 do for c in 0 ..< 3 do rotation[r, c] = m[r, c]
   return rotation, {m[0, 3], m[1, 3], m[2, 3]}
@@ -206,7 +164,7 @@ mount_world :: proc(rig: Rig, f: Mount) -> (rotation: matrix[3, 3]f32, position:
 
 // world_mirror is the reflection in the world across `plane` of the part mounted at `holder`, the plane through the holder's origin.
 @(private)
-world_mirror :: proc(rig: Rig, holder: Mount, plane: Mirror) -> (out: Mirror) {
+world_mirror :: proc(rig: mech.Rig, holder: Mount, plane: Mirror) -> (out: Mirror) {
   r, t := mount_world(rig, holder)
   out.reflect = r * plane.reflect * linalg.transpose(r)
   out.offset = t - out.reflect * t
@@ -215,7 +173,7 @@ world_mirror :: proc(rig: Rig, holder: Mount, plane: Mirror) -> (out: Mirror) {
 
 // mirror_between maps the left part `left`'s frame to the right part `right`'s so that the right is the left reflected by `world`.
 @(private)
-mirror_between :: proc(rig: Rig, world: Mirror, left, right: Mount) -> (out: Mirror) {
+mirror_between :: proc(rig: mech.Rig, world: Mirror, left, right: Mount) -> (out: Mirror) {
   rl, tl := mount_world(rig, left)
   rr, tr := mount_world(rig, right)
   to := linalg.transpose(rr)
@@ -224,9 +182,11 @@ mirror_between :: proc(rig: Rig, world: Mirror, left, right: Mount) -> (out: Mir
   return
 }
 
-model_build :: proc(model: Model) -> (m: Body) {
+// build makes the flat rig of `model`: every place's joints as bones and channels named `place.joint` (`#k` for a
+// joint's k-th bone), its shapes as nodes, its props as control bones, its drives as drivers, the design's pose as the
+// channels' bases and its clips keyed on the rig's bones. What it cannot make it reports (log.warn) and leaves out.
+build :: proc(model: Model) -> (m: Body) {
   places := model_places(model)
-    bones := make([][dynamic]int, len(places), context.temp_allocator)
   frames := make([]Mount, len(places), context.temp_allocator)
   mirrors := make([]Mirror, len(places), context.temp_allocator)
   worlds := make([]Mirror, len(places), context.temp_allocator)
@@ -236,20 +196,17 @@ model_build :: proc(model: Model) -> (m: Body) {
     part := sized(model, inst.part, place.scale)
     name := place_name(model, place)
     parent := place.parent
-    joints := make([dynamic]int, context.temp_allocator)
     frame: Mount
     socket := SLOT_FACE
     if parent < 0 {
-      frame = {rig_frame(&m.rig, -1, .FIXED, {rotation = root_turn(), scale = 1}), {rotation = linalg.quaternion_inverse(root_turn()), scale = 1}}
-      append(&m.frame_names, strings.clone("root"))
+      frame = {mech.rig_bone(&m.rig, strings.clone("root"), -1, linalg.matrix4_from_quaternion_f32(root_turn())), {rotation = linalg.quaternion_inverse(root_turn()), scale = 1}}
     } else {
       frame = frames[parent]
       if place.copy == 0 && inst.slot != "" {
         holder := sized(model, model.assembly[places[parent].inst].part, places[parent].scale)
-        for s in holder.slots do if s.name == inst.slot do socket = {seat_slot(holder, s, part) + f32(place.at) * s.step, s.normal, s.forward}
+        for s in holder.slots do if s.name == inst.slot do socket = {s.position + f32(place.at) * s.step, s.normal, s.forward}
       }
     }
-    group := rig_group(&m.rig, frame.bone)
     switch {
     case parent >= 0 && places[parent].side == .R:
       socket = mirror_face(mirrors[parent], socket)
@@ -257,33 +214,30 @@ model_build :: proc(model: Model) -> (m: Body) {
       socket = mirror_face(plane_mirror(slot_of(model, model.assembly[places[parent].inst].part, inst.slot).mirror), socket)
     }
     mirrored := place.side == .R
-    fit := min(girth(part), girth(sized(model, model.assembly[places[parent].inst].part, places[parent].scale)) if parent >= 0 else math.INF_F32)
-    if fit == math.INF_F32 do fit = 1
     mi := MIRROR_NONE
     if len(part.joints) == 0 {
       frame = {frame.bone, geometry.transform_mul(frame.place, geometry.seat(socket, PART_FACE))}
       if mirrored do mi = face_mirror(SLOT_FACE.forward, SLOT_FACE)
     }
-    stack := make([]Joint, len(part.joints), context.temp_allocator)
-    for j, k in part.joints do stack[k] = {kind = j.kind, size = 0 if j.bare else joint_size(j.kind, fit * (j.size if j.size > 0 else 1)), min = j.min, max = j.max, extend = j.extend}
-    stack_plates(stack)
+    holder := frame
+    stack_first := -1
     for j, k in part.joints {
       if k > 0 do socket = mirror_face(mi, SLOT_FACE) if mirrored else SLOT_FACE
       twist := j.twist + (inst.twist if k == 0 else 0)
       socket = twist_face(socket, -twist if mirrored else twist)
-      if mirrored do mi = joint_mirror(j, stack[k].size)
+      if mirrored do mi = joint_mirror(j)
       axes := joint_axes(j.kind)
       count := JOINT_VALUES[j.kind]
       turn := [3]f32{1, 1, 1}
       slide := j.kind == .SLIDE
       for axis, v in axes[:count] do turn[v] = (-1 if mirrored && mi.turn[axis] != slide else 1) * (-1 if j.flip[v] else 1)
       first: int
-      frame, first = joint_add({&m.rig, group, hardware_units(&m)}, frame, socket, stack[k], turn)
-      for f in first ..= frame.bone do append(&joints, f)
-      append(&m.channels, Channel{fmt.aprint(name, ".", j.name, sep = ""), int(m.rig.frames[first].first), count})
-      for f in first ..= frame.bone {
-        append(&m.frame_names, strings.clone(m.channels[len(m.channels) - 1].name) if first == frame.bone else fmt.aprintf("%s#%d", m.channels[len(m.channels) - 1].name, f - first))
-      }
+      channel := len(m.rig.channels)
+      frame, first = joint_add(&m, frame, socket, j, turn)
+      if k == 0 do stack_first = first
+      joint := fmt.aprint(name, ".", j.name, sep = "")
+      append(&m.channels, Channel{joint, channel, count})
+      for f in first ..= frame.bone do m.rig.bones[f].name = strings.clone(joint) if first == frame.bone else fmt.aprintf("%s#%d", joint, f - first)
     }
     if part.length != 0 do frame.place = geometry.transform_mul(frame.place, {{0, -part.length, 0}, linalg.QUATERNIONF32_IDENTITY, 1})
     if mirrored {
@@ -292,76 +246,93 @@ model_build :: proc(model: Model) -> (m: Body) {
       mirrors[i] = mirror_between(m.rig, worlds[i], frames[twins[i]], frame)
     }
     frames[i] = frame
-    bones[i] = joints
-    m.rig.groups[group] = {i32(frame.bone), linalg.mul(frame.place.rotation, [3]f32{0, -1, 0})}
-    shaped := len(m.rig.pieces)
-    defer append(&m.shapes, Shaped{strings.clone(name), shaped, len(m.rig.pieces) - shaped})
     for s in part.shapes {
       at, turn, size := shape_place(part, s)
+      on := ride_mount(m.rig, frame, holder, stack_first, s.ride)
       for copy in 0 ..= (0 if s.mirror == .NONE else 1) {
-        put := geometry.Transform{at, turn, unit_scale(s.unit, size)}
+        put := geometry.Transform{at, turn, mech.unit_scale(s.unit, size)}
         if copy == 1 do put = mirror_place(plane_mirror(s.mirror), put, s.unit)
-        if mirrored do put = mirror_place(mirrors[i], put, s.unit)
-        piece_add(&m, frame.bone, s.unit, s.param, s.glow, geometry.transform_mul(frame.place, put))
+        if mirrored && s.ride == 0 do put = mirror_place(mirrors[i], put, s.unit)
+        seat := geometry.transform_mul(on.place, put)
+        mech.rig_node(&m.rig, on.bone, s.unit, linalg.matrix4_from_trs_f32(seat.position, seat.rotation, seat.scale), s.param, 1 if s.glow else 0)
       }
     }
   }
-  legs_build(&m, model, places, bones, frames)
+  rigging_add(&m, model, places, frames)
+  pose_add(&m, model.pose)
+  for clip in model.clips do clip_add(&m, clip)
+  stops_check(m)
   return
 }
 
+NEAR_LOCKED :: 0.01
+
+// stops_check warns of a channel whose stops leave it almost no travel without locking it: a stop range that narrow is
+// usually a unit mistake, and the drives and clips that use it silently stall.
 @(private)
-legs_build :: proc(m: ^Body, model: Model, places: []Place, bones: [][dynamic]int, frames: []Mount) {
-  is_leg :: proc(model: Model, places: []Place, i: int) -> bool {return i >= 0 && model.assembly[places[i].inst].leg}
-  hips := make([dynamic]int, context.temp_allocator)
-  for p, i in places do if is_leg(model, places, i) && !is_leg(model, places, p.parent) do append(&hips, i)
-  sides := [Side]int{}
-  for i in hips do sides[places[i].side] += 1
-  seen := [Side]int{}
-  for hip in hips {
-    chain := make([dynamic]int, context.temp_allocator)
-    last := hip
-    for next := hip; next >= 0; {
-      append(&chain, ..bones[next][:])
-      last = next
-      next = -1
-      kids := make([dynamic]int, context.temp_allocator)
-      for p, i in places do if p.parent == last && is_leg(model, places, i) do append(&kids, i)
-      if len(kids) > 0 do next = kids[len(kids) - 1]
-      for kid in kids[:max(len(kids) - 1, 0)] do for j in 0 ..< len(bones[next]) do append(&m.followers, [2]int{bones[next][j], bones[kid][j]})
-    }
-    side := places[hip].side
-    phase := pattern_phase(model.pattern, 1 if side == .R else 0, seen[side], sides[side])
-    seen[side] += 1
-    leg_add(&m.legs, chain[:], len(bones[hip]), frames[last].place.position, phase)
+stops_check :: proc(m: Body) {
+  for c in m.rig.channels {
+    range := c.hi - c.lo
+    if range > 0 && range < NEAR_LOCKED do log.warnf("mech: %s: stops allow %v of travel on %v", m.rig.bones[c.bone].name, range, c.axis)
   }
+}
+
+// ride_mount is where a shape riding `ride` sits: 0 the part (`own`), 1 what holds it at the pivot of its first joint
+// (`holder`, its first bone `first`), 1+k the part's k-th joint bone, and -k what holds the part's k-th bone at that
+// bone's pivot (the previous joint's last bone, for a joint stacked on another).
+@(private)
+ride_mount :: proc(rig: mech.Rig, own, holder: Mount, first: int, ride: i32) -> Mount {
+  switch {
+  case ride == 0 || first < 0:
+    return own
+  case ride == 1:
+    return {holder.bone, bone_rest(rig, first)}
+  case ride < 0:
+    k := first - int(ride) - 1
+    return {int(rig.bones[k].parent), bone_rest(rig, k)}
+  }
+  return {first + int(ride) - 2, geometry.TRANSFORM_IDENTITY}
 }
 
 channel_find :: proc(m: Body, name: string) -> (Channel, bool) {
-  i, ok := channel_index(m, name)
-  return m.channels[i] if ok else {}, ok
+  for c in m.channels do if c.name == name do return c, true
+  return {}, false
 }
 
-channel_index :: proc(m: Body, name: string) -> (int, bool) {
-  for c, i in m.channels do if c.name == name do return i, true
-  return -1, false
-}
-
-
-frame_index :: proc(m: Body, name: string) -> (int, bool) {
-  for n, i in m.frame_names do if n == name do return i, true
-  return -1, false
-}
-
-body_rest :: proc(m: Body, values: []f32, allocator := context.temp_allocator) -> []Mat {
-  out := make([]Mat, len(m.rig.frames), allocator)
-  frames_world(m.rig, values, 1, out)
-  return out
-}
-
-followers_copy :: proc(m: Body, values: []f32) {
-  for f in m.followers {
-    src, dst := m.rig.frames[f[0]], m.rig.frames[f[1]]
-    for v in 0 ..< KIND_VALUES[src.kind] do values[int(dst.first) + v] = values[int(src.first) + v]
+// pose_add adds `pose` to the bases of the channels it names, each value the joint's own.
+@(private)
+pose_add :: proc(m: ^Body, pose: []Amount) {
+  for a in pose {
+    c, ok := channel_find(m^, a.name)
+    if !ok {
+      log.warnf("mech: the pose moves %q, which is no channel", a.name)
+      continue
+    }
+    for v, k in a.values[:min(len(a.values), c.count)] do m.rig.channels[c.first + k].base += v * m.turns[c.first + k]
   }
+}
+
+// clip_add adds `clip` to the rig, each curve keyed on the bone and axis of the channel it moves. Keys hold the raw
+// values Blender shows, so they carry over unchanged.
+@(private)
+clip_add :: proc(m: ^Body, clip: Clip) {
+  curves := make([dynamic]mech.Curve)
+  keys := make([dynamic]mech.Key)
+  for c in clip.curves {
+    channel := -1
+    if c.component == .VALUE {
+      if prop, ok := channel_find(m^, c.joint); ok do channel = prop.first
+    } else if bone, ok := mech.bone_find(m.rig, c.joint); ok {
+      channel, _ = mech.channel_find(m.rig, bone, mech.Axis(c.component))
+    }
+    if channel < 0 {
+      log.warnf("mech: clip %q moves %q by %v, which the rig has no channel for", clip.name, c.joint, c.component)
+      continue
+    }
+    first := len(keys)
+    append(&keys, ..clip.keys[c.first:c.first + c.count])
+    target := m.rig.channels[channel]
+    append(&curves, mech.Curve{m.rig.bones[target.bone].name, target.axis, i32(first), c.count, c.extrapolation, c.smoothing, c.before, c.after, c.before_cycles, c.after_cycles})
+  }
+  append(&m.rig.clips, mech.Clip{clip.name, clip.fps, clip.fps_base, clip.range, curves[:], keys[:]})
 }

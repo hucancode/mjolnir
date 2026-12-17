@@ -1,5 +1,5 @@
 // Atlas: a robot built from hinges and ball joints, driven by channels. Watch it dance, pose it, or
-// watch it assemble out of its scattered pieces. Its pieces are drawn at once by mechdraw.Drawer.
+// watch it assemble out of its scattered nodes. Its nodes are drawn at once by mechdraw.Drawer.
 // Its feet stand on the floor by mjolnir's leg and foot IK (animation.leg_measure, foot_measure,
 // foot_solve): the dance only says where each sole goes, and the foot lands on its heel, stands
 // flat, peels its heel up and rolls over its hinged toes, which follow it through (LagHistory).
@@ -8,6 +8,7 @@ package main
 import "core:log"
 import "core:math"
 import "core:math/linalg"
+import "core:slice"
 import "core:math/rand"
 import "core:strings"
 import mu "vendor:microui"
@@ -58,9 +59,9 @@ CHANNEL_COUNT :: len(Channel) + RIGHT
 Pose :: [CHANNEL_COUNT]f32
 MAX_JOINT_SPEED :: 3.5
 BUILD_SECONDS :: 6
-// how far the robot's pieces fly to assemble, against the dragon's
+// how far the robot's nodes fly to assemble, against the dragon's
 ROBOT_REACH :: 0.3
-MAX_PIECES :: 2048
+MAX_NODES :: 2048
 
 Tier :: enum u8 {
   CORE,
@@ -137,38 +138,57 @@ PALETTE := [?][4]f32 {
   {0.12, 0.14, 0.17, 1},
 }
 
+// Drive is the dance's control `follows` moving channel `axis` of bone `bone` (the side's own, for a limb), turned
+// `turn` times on each side: a control moves both sides alike, mirror images of each other.
 Drive :: struct {
-  joint:   string,
-  follows: []Channel,
+  bone:    string,
+  axis:    mech.Axis,
+  follows: Channel,
+  turn:    [2]f32,
 }
 
 DRIVES := [?]Drive {
-  {"torso.waist", {.WAIST_BEND, .TWIST, .WAIST_TILT}},
-  {"head.neck", {.HEAD_PITCH, .HEAD_YAW}},
-  {"arm.shoulder", {.SHOULDER, .ARM_OUT, .ARM_TWIST}},
-  {"fore.elbow", {.ELBOW}},
-  {"fore.twist", {.FORE_TWIST}},
-  {"palm.wrist", {.WRIST_BEND, .WRIST_TILT}},
-  {"palm.twist", {.WRIST_TWIST}},
-  {"thumb_1.curl", {.CURL_BASE}},
-  {"thumb_2.curl", {.CURL_MID}},
-  {"thumb_3.curl", {.CURL_TIP}},
-  {"index_1.curl", {.CURL_BASE}},
-  {"index_2.curl", {.CURL_MID}},
-  {"index_3.curl", {.CURL_TIP}},
-  {"ring_1.curl", {.CURL_BASE}},
-  {"ring_2.curl", {.CURL_MID}},
-  {"ring_3.curl", {.CURL_TIP}},
-  {"thigh.hip", {.HIP}},
-  {"shin.knee", {.KNEE}},
-  {"foot.ankle", {.ANKLE}},
+  {"torso.waist", .ROTATE_X, .WAIST_BEND, {1, 1}},
+  {"torso.waist", .ROTATE_Y, .TWIST, {1, 1}},
+  {"torso.waist", .ROTATE_Z, .WAIST_TILT, {1, 1}},
+  {"head.neck", .ROTATE_X, .HEAD_PITCH, {1, 1}},
+  {"head.neck", .ROTATE_Y, .HEAD_YAW, {1, 1}},
+  {"arm.shoulder#0", .ROTATE_Y, .SHOULDER, {-1, 1}},
+  {"arm.shoulder#1", .ROTATE_X, .ARM_OUT, {-1, -1}},
+  {"arm.shoulder#2", .ROTATE_Y, .ARM_TWIST, {1, -1}},
+  {"fore.elbow", .ROTATE_X, .ELBOW, {-1, -1}},
+  {"fore.twist", .ROTATE_Y, .FORE_TWIST, {1, -1}},
+  {"palm.wrist#0", .ROTATE_X, .WRIST_BEND, {-1, -1}},
+  {"palm.wrist#1", .ROTATE_X, .WRIST_TILT, {-1, 1}},
+  {"palm.twist", .ROTATE_Y, .WRIST_TWIST, {1, -1}},
+  {"thumb_1.curl", .ROTATE_X, .CURL_BASE, {1, 1}},
+  {"thumb_2.curl", .ROTATE_X, .CURL_MID, {1, 1}},
+  {"thumb_3.curl", .ROTATE_X, .CURL_TIP, {1, 1}},
+  {"index_1.curl", .ROTATE_X, .CURL_BASE, {1, 1}},
+  {"index_2.curl", .ROTATE_X, .CURL_MID, {1, 1}},
+  {"index_3.curl", .ROTATE_X, .CURL_TIP, {1, 1}},
+  {"ring_1.curl", .ROTATE_X, .CURL_BASE, {1, 1}},
+  {"ring_2.curl", .ROTATE_X, .CURL_MID, {1, 1}},
+  {"ring_3.curl", .ROTATE_X, .CURL_TIP, {1, 1}},
+  {"thigh.hip#0", .ROTATE_Y, .HIP, {-1, 1}},
+  {"shin.knee", .ROTATE_X, .KNEE, {-1, -1}},
+  {"foot.ankle", .ROTATE_X, .ANKLE, {-1, -1}},
 }
+
+// Bound is the control a rig channel follows (`key` into Pose, -1 none) and how it turns.
+Bound :: struct {
+  key:  int,
+  turn: f32,
+}
+
+// SOLE is where a foot meets the floor, in its ankle bone's frame.
+SOLE :: [3]f32{0, -0.32, 0}
 
 Leg :: struct {
   hip, knee, ankle: int,
 }
 
-// Foot is a leg standing by IK: its chain (the hip's three frames, the knee, the ankle: the foot's own
+// Foot is a leg standing by IK: its chain (the hip's three bones, the knee, the ankle: the foot's own
 // joint), its sole in the ankle bone's frame, its toe bone, what leg_measure and foot_measure read
 // off it at rest, and where its sole was, for its toes to follow.
 Foot :: struct {
@@ -203,11 +223,11 @@ App :: struct {
   input:     input.State,
   debug:     debugui.Context,
   orbit:     render.Orbit,
-  // the pieces on the bones, drawn at once, coloured by their primitive and the seed
-  body:      mech.Body,
+  // the nodes on the bones, drawn at once, coloured by their primitive and the seed
+  body:      mech.Rig,
   drawer:    mechdraw.Drawer,
   units:     []i32,
-  bound:     [dynamic]int, // the channel each value of the body follows, -1 none
+  bound:     []Bound,
   build:     struct {
     t:       f32,
     playing: bool,
@@ -216,7 +236,7 @@ App :: struct {
   },
   seed:      u32,
   leg:       Leg, // the left one: both are alike
-  rig:       animation.Pose, // the body's frames as mjolnir's animation sees them, posed by the channels then IK
+  rig:       animation.Pose, // the body's bones as mjolnir's animation sees them, posed by the channels then IK
   feet:      [Side]Foot,
   foot_ik:   bool,
   bone_corners: [Side][dynamic]animation.BoneCorner,
@@ -292,10 +312,9 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {20, 0.05, 20})
 
-  if !mechdraw.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
+  if !mechdraw.drawer_init(&app.drawer, r, MAX_NODES) do return .FAIL
   if !build(app) do return .FAIL
-  app.units = make([]i32, len(app.body.units))
-  for u, i in app.body.units do app.units[i] = i32(mechdraw.drawer_unit(&app.drawer, r, mech.unit_mesh(u.unit, u.param, false)))
+  app.units = mechdraw.drawer_rig(&app.drawer, r, app.body)
   stand(app)
   orb_sphere := render.mesh_create(r, geometry.make_sphere())
   for color, i in ORB_COLORS {
@@ -321,7 +340,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  mech.body_destroy(&app.body)
+  mech.rig_destroy(&app.body)
   delete(app.units)
   delete(app.bound)
   delete(app.build.begun)
@@ -329,7 +348,7 @@ shutdown :: proc(app: ^App) {
   for c in app.bone_corners do delete(c)
   delete(app.corners)
   delete(app.conforms)
-  mech.pose_destroy(&app.rig)
+  pose_destroy(&app.rig)
   choreo_destroy(&app.choreo)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
@@ -375,25 +394,25 @@ pose :: proc(app: ^App) {
   if app.foot_ik do for side in Side do stand_on(app, side)
 }
 
-// show draws the pieces on the bones as solved, or flying to them while the robot assembles.
+// show draws the nodes on the bones as solved, or flying to them while the robot assembles.
 show :: proc(app: ^App) {
-  body := app.body.rig
-  bones := make([]mech.Mat, len(body.frames), context.temp_allocator)
+  body := app.body
+  bones := make([]mech.Mat, len(body.bones), context.temp_allocator)
   for &m, i in bones do m = linalg.matrix4_from_trs_f32(app.rig.positions[i], app.rig.rotations[i], 1)
-  live := make([]mech.Mat, len(body.pieces), context.temp_allocator)
-  mech.pieces_world(body, bones, live)
+  live := make([]mech.Mat, len(body.nodes), context.temp_allocator)
+  mech.nodes_world(body, bones, live)
   placed := live
   if app.build.t == 0 || len(app.build.begun) != len(bones) {
     resize(&app.build.begun, len(bones))
     copy(app.build.begun[:], bones)
   }
   if app.build.t < 1 {
-    placed = make([]mech.Mat, len(body.pieces), context.temp_allocator)
+    placed = make([]mech.Mat, len(body.nodes), context.temp_allocator)
     flight := mech.ASSEMBLY
     flight.reach = ROBOT_REACH
     mech.assemble(body, bones, live, app.build.begun[:], app.build.t, flight, placed)
   }
-  mechdraw.drawer_add(&app.drawer, body, placed, PALETTE[:], seed = app.seed, units = app.units)
+  mechdraw.drawer_add(&app.drawer, body, placed, app.units, PALETTE[:], seed = app.seed)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
@@ -428,7 +447,7 @@ hip_drop :: proc(app: ^App, level: f32) -> f32 {
 }
 
 stand :: proc(app: ^App) {
-  app.rig = mech.rig_pose(app.body.rig)
+  app.rig = pose_of(app.body)
   rest: Pose
   solve(app, rest[:])
   leg := app.leg
@@ -495,24 +514,27 @@ panel :: proc(app: ^App) {
   }
 }
 
-// solve poses the frames by `channels`, the root at `origin`: app.rig, for IK to edit and the scene to show.
+// solve poses the bones by `channels`, the root at `origin`: app.rig, for IK to edit and the scene to show.
 solve :: proc(app: ^App, channels: []f32, origin: [3]f32 = {}) {
-  values := make([]f32, app.body.rig.values, context.temp_allocator)
-  for c, v in app.bound do if c >= 0 do values[v] = channels[c]
-  mech.pose_turn(app.body.rig, app.rig, values, origin)
+  values := mech.rig_values(app.body, context.temp_allocator)
+  for b, v in app.bound do if b.key >= 0 do values[v] = channels[b.key] * b.turn
+  mech.rig_drive(app.body, values)
+  pose_turn(app.body, app.rig, values, origin)
 }
 
 build :: proc(app: ^App) -> bool {
-  model, loaded := mech.model_load(#load("assets/atlas.mech"), context.temp_allocator)
-  if !loaded do return false
-  app.body = mech.model_build(model)
-  app.bound = make([dynamic]int, app.body.rig.values)
-  for &c in app.bound do c = -1
-  for ch in app.body.channels {
-    side, joint := Side.L, ch.name
-    if strings.has_prefix(joint, "r_") do side = .R
-    if strings.has_prefix(joint, "l_") || strings.has_prefix(joint, "r_") do joint = joint[2:]
-    for d in DRIVES do if d.joint == joint do for c, k in d.follows do app.bound[ch.first + k] = chan(c, side)
+  rig, error, loaded := mech.rig_load(#load("assets/atlas.mech"))
+  if !loaded {
+    log.error(error)
+    return false
+  }
+  app.body = rig
+  app.bound = make([]Bound, len(rig.channels))
+  for &b in app.bound do b.key = -1
+  for d in DRIVES do for side in Side {
+    prefix := "" if strings.has_prefix(d.bone, "torso") || strings.has_prefix(d.bone, "head") else ("l_" if side == .L else "r_")
+    bone, _ := mech.bone_find(rig, strings.concatenate({prefix, d.bone}, context.temp_allocator))
+    if c, found := mech.channel_find(rig, bone, d.axis); found do app.bound[c] = {chan(d.follows, side), d.turn[int(side)]}
   }
   for side in Side do feet_read(app, side)
   return true
@@ -521,20 +543,80 @@ build :: proc(app: ^App) -> bool {
 feet_read :: proc(app: ^App, side: Side) {
   prefix := "l_" if side == .L else "r_"
   named :: proc(app: ^App, prefix, name: string) -> u32 {
-    i, _ := mech.frame_index(app.body, strings.concatenate({prefix, name}, context.temp_allocator))
+    i, _ := mech.bone_find(app.body, strings.concatenate({prefix, name}, context.temp_allocator))
     return u32(i)
   }
   f := &app.feet[side]
   f.chain = {named(app, prefix, "thigh.hip#0"), named(app, prefix, "thigh.hip#1"), named(app, prefix, "thigh.hip#2"), named(app, prefix, "shin.knee"), named(app, prefix, "foot.ankle")}
   f.toe = int(named(app, prefix, "toe.hinge"))
-  f.sole = app.body.legs[int(side)].sole
+  f.sole = SOLE
   if side == .L do app.leg = {int(f.chain[1]), int(f.chain[3]), int(f.chain[4])}
-  for part in app.body.shapes {
-    if part.name != strings.concatenate({prefix, "foot"}, context.temp_allocator) && part.name != strings.concatenate({prefix, "toe"}, context.temp_allocator) do continue
-    for p in app.body.rig.pieces[part.first:][:part.count] {
-      u := app.body.units[p.unit].unit
-      if u != .BOX && u != .WEDGE do continue
-      for c in CUBE_CORNERS do append(&app.bone_corners[side], animation.BoneCorner{u32(p.frame), (p.local * [4]f32{c.x, c.y, c.z, 1}).xyz})
-    }
+  for n in app.body.nodes {
+    owner := app.body.bones[n.bone].name
+    if !strings.has_prefix(owner, strings.concatenate({prefix, "foot."}, context.temp_allocator)) && !strings.has_prefix(owner, strings.concatenate({prefix, "toe."}, context.temp_allocator)) do continue
+    if n.unit != .BOX && n.unit != .WEDGE do continue
+    local := transmute(mech.Mat)n.local
+    for c in CUBE_CORNERS do append(&app.bone_corners[side], animation.BoneCorner{u32(n.bone), (local * [4]f32{c.x, c.y, c.z, 1}).xyz})
   }
+}
+
+// pose_of is the rig as an animation pose to solve IK on: a bone per rig bone at its rest, turning only about the axes
+// its channels turn it, within their stops, a driven channel held. pose_turn poses it by values.
+pose_of :: proc(rig: mech.Rig) -> (pose: animation.Pose) {
+  n := len(rig.bones)
+  pose = {
+    local      = make([]geometry.Transform, n),
+    positions  = make([][3]f32, n),
+    rotations  = make([]quaternion128, n),
+    scales     = make([][3]f32, n),
+    parents    = make([]i32, n),
+    order      = make([]u32, n),
+    lengths    = make([]f32, n),
+    rest       = make([]geometry.Transform, n),
+    limits     = make([]animation.JointLimit, n),
+    root_world = linalg.MATRIX4F32_IDENTITY,
+    root_inv   = linalg.MATRIX4F32_IDENTITY,
+  }
+  driven := make([]bool, len(rig.channels), context.temp_allocator)
+  for d in rig.drivers do driven[d.channel] = true
+  for b, i in rig.bones {
+    position, rotation, _ := geometry.decompose_matrix(transmute(mech.Mat)b.rest)
+    pose.parents[i], pose.order[i], pose.rest[i] = b.parent, u32(i), {position, rotation, 1}
+    pose.lengths[i] = linalg.length(position)
+  }
+  for c, i in rig.channels do if c.axis <= .ROTATE_Z && !driven[i] {
+    free := c.lo >= c.hi
+    pose.limits[c.bone].lo[int(c.axis)] = -math.F32_MAX if free else c.lo
+    pose.limits[c.bone].hi[int(c.axis)] = math.F32_MAX if free else c.hi
+  }
+  return
+}
+
+// pose_turn poses `pose` (pose_of) by the rig's `values`, the root moved by `root`.
+pose_turn :: proc(rig: mech.Rig, pose: animation.Pose, values: []f32, root := [3]f32{}) {
+  turns := make([][3]f32, len(rig.bones), context.temp_allocator)
+  slides := make([][3]f32, len(rig.bones), context.temp_allocator)
+  for c, i in rig.channels {
+    v := clamp(values[i], c.lo, c.hi) if c.lo < c.hi else values[i]
+    if c.axis <= .ROTATE_Z do turns[c.bone][int(c.axis)] = v
+    else do slides[c.bone][int(c.axis) - 3] = v
+  }
+  for b, i in rig.bones {
+    r := pose.rest[i]
+    pose.local[i] = {r.position + linalg.mul(r.rotation, slides[i]) + root * f32(int(b.parent < 0)), linalg.normalize(r.rotation * animation.joint_euler(turns[i])), 1}
+  }
+  animation.pose_compose(pose)
+}
+
+pose_destroy :: proc(pose: ^animation.Pose) {
+  delete(pose.local)
+  delete(pose.positions)
+  delete(pose.rotations)
+  delete(pose.scales)
+  delete(pose.parents)
+  delete(pose.order)
+  delete(pose.lengths)
+  delete(pose.rest)
+  delete(pose.limits)
+  pose^ = {}
 }

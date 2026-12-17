@@ -7,18 +7,26 @@ import "core:math"
 import "core:math/linalg"
 import "../mech"
 
-// Drawer draws the pieces of every mech at once: the pieces added this tick, sorted by unit mesh,
+// Drawer draws the nodes of every mech at once: the nodes added this tick, sorted by unit mesh,
 // one instanced draw per unit (mech.slang), into every camera and casting shadows.
 Drawer :: struct {
   shader:   render.ShaderHandle,
   buffer:   render.BufferHandle,
   capacity: int,
   units:    [dynamic]render.MeshHandle,
+  made:     map[Made]i32,
   added:    [dynamic]Added,
 }
 
-// Shade is how pieces are lit: toward `light`, world space; the shade, base and light tones of their
-// colour (by how a face looks toward the light); how bright a glowing piece lights.
+// Made is a mech unit mesh at a param, which the drawer makes once for every rig that uses it.
+@(private)
+Made :: struct {
+  unit:  mech.Unit,
+  param: f32,
+}
+
+// Shade is how nodes are lit, flat rather than PBR (solid-colour primitives gain nothing from material shading): toward `light`, world space; the shade, base and light tones of their
+// colour (by how a face looks toward the light); how bright a glowing node lights.
 Shade :: struct {
   light: [3]f32,
   tones: [3]f32,
@@ -31,17 +39,17 @@ SHADE :: Shade {
   glow  = 1,
 }
 
-// One piece as mech.slang reads it.
+// One node as mech.slang reads it.
 @(private)
-GpuPiece :: struct {
+MechNode :: struct {
   rows:  [3][4]f32,
   color: [4]f32,
 }
 
 @(private)
 Added :: struct {
-  unit:  i32,
-  piece: GpuPiece,
+  unit: i32,
+  node: MechNode,
 }
 
 @(private)
@@ -55,10 +63,10 @@ DrawParams :: struct {
 @(private)
 MECH_SHADER := #load("mech." + render.SHADER_EXT)
 
-// drawer_init makes a drawer of up to `capacity` pieces a tick.
+// drawer_init makes a drawer of up to `capacity` nodes a tick.
 drawer_init :: proc(self: ^Drawer, r: ^render.Renderer, capacity: int) -> bool {
   self.capacity = capacity
-  self.buffer = render.buffer_create(r, make([]GpuPiece, capacity, context.temp_allocator)) or_return
+  self.buffer = render.buffer_create(r, make([]MechNode, capacity, context.temp_allocator)) or_return
   state := render.DEFAULT_DRAW_STATE
   state.mesh_vertices = true
   state.shadow = true
@@ -70,36 +78,37 @@ drawer_destroy :: proc(self: ^Drawer, r: ^render.Renderer) {
   render.shader_destroy(r, self.shader)
   render.buffer_destroy(r, self.buffer)
   delete(self.units)
+  delete(self.made)
   delete(self.added)
   self^ = {}
 }
 
-// drawer_unit makes `mesh` (consumed) a unit mesh: the id pieces name as their unit.
+// drawer_unit makes `mesh` (consumed) a unit mesh: the id a node is drawn with (drawer_add's `units`).
 drawer_unit :: proc(self: ^Drawer, r: ^render.Renderer, mesh: geometry.Mesh) -> int {
   append(&self.units, render.mesh_create(r, mesh))
   return len(self.units) - 1
 }
 
-// drawer_hardware makes the unit meshes the joint hardware of mech.joint_add is built from.
-drawer_hardware :: proc(self: ^Drawer, r: ^render.Renderer) -> mech.Hardware {
-  return {
-    box = drawer_unit(self, r, geometry.make_cube()),
-    cylinder = drawer_unit(self, r, geometry.make_cylinder(segments = 24, height = 1)),
-    sphere = drawer_unit(self, r, geometry.make_sphere()),
+// drawer_rig is, per node of `rig`, the unit mesh it is drawn with, making the mech unit meshes not made yet.
+drawer_rig :: proc(self: ^Drawer, r: ^render.Renderer, rig: mech.Rig, allocator := context.allocator) -> []i32 {
+  out := make([]i32, len(rig.nodes), allocator)
+  for n, i in rig.nodes {
+    key := Made{n.unit, n.param}
+    if key not_in self.made do self.made[key] = i32(drawer_unit(self, r, mech.unit_mesh(n.unit, n.param, false)))
+    out[i] = self.made[key]
   }
+  return out
 }
 
-// drawer_add adds a mech's pieces this tick: placed by `placed` (pieces_world, assemble). A piece's colour is
-// the entry of `palette` its primitive hashes to (its unit and size, so equal primitives share a colour; `seed`
-// reshuffles), a glowing piece's `glow_tint` as far as it glows. `units` maps the rig's unit ids to the drawer's
-// (drawer_unit), for rigs numbering their units on their own; none: the same ids.
-drawer_add :: proc(self: ^Drawer, rig: mech.Rig, placed: []mech.Mat, palette: [][4]f32, glow_tint := [4]f32{1, 1, 1, 1}, seed: u32 = 0, units: []i32 = nil) {
-  for p, i in rig.pieces {
+// drawer_add adds a mech's nodes this tick: placed by `placed` (nodes_world, assemble), drawn with `units`
+// (drawer_rig). A node's colour is the entry of `palette` its primitive hashes to (its unit and size, so equal
+// primitives share a colour; `seed` reshuffles), a glowing node's `glow_tint` as far as it glows.
+drawer_add :: proc(self: ^Drawer, rig: mech.Rig, placed: []mech.Mat, units: []i32, palette: [][4]f32, glow_tint := [4]f32{1, 1, 1, 1}, seed: u32 = 0) {
+  for n, i in rig.nodes {
     m := placed[i]
-    unit := units[p.unit] if units != nil else p.unit
-    solid := palette[primitive_hash(p, unit, seed) % u32(len(palette))]
-    c := solid + (glow_tint - solid) * min(p.glow, 1)
-    append(&self.added, Added{unit, {{{m[0, 0], m[0, 1], m[0, 2], m[0, 3]}, {m[1, 0], m[1, 1], m[1, 2], m[1, 3]}, {m[2, 0], m[2, 1], m[2, 2], m[2, 3]}}, {c.r, c.g, c.b, p.glow}}})
+    solid := palette[primitive_hash(n, units[i], seed) % u32(len(palette))]
+    c := solid + (glow_tint - solid) * min(n.glow, 1)
+    append(&self.added, Added{units[i], {{{m[0, 0], m[0, 1], m[0, 2], m[0, 3]}, {m[1, 0], m[1, 1], m[1, 2], m[1, 3]}, {m[2, 0], m[2, 1], m[2, 2], m[2, 3]}}, {c.r, c.g, c.b, n.glow}}})
   }
 }
 
@@ -108,17 +117,17 @@ drawer_stage :: proc(self: ^Drawer, r: ^render.Renderer, shade := SHADE) {
   defer clear(&self.added)
   n := len(self.added)
   if n > self.capacity {
-    log.warnf("mech: %d pieces this tick, the drawer holds %d", n, self.capacity)
+    log.warnf("mech: %d nodes this tick, the drawer holds %d", n, self.capacity)
     n = self.capacity
   }
   starts := make([]int, len(self.units) + 1, context.temp_allocator)
   for a in self.added[:n] do starts[a.unit + 1] += 1
   for u in 0 ..< len(self.units) do starts[u + 1] += starts[u]
-  sorted := make([]GpuPiece, n, context.temp_allocator)
+  sorted := make([]MechNode, n, context.temp_allocator)
   at := make([]int, len(self.units), context.temp_allocator)
   copy(at, starts[:len(self.units)])
   for a in self.added[:n] {
-    sorted[at[a.unit]] = a.piece
+    sorted[at[a.unit]] = a.node
     at[a.unit] += 1
   }
   render.buffer_write(r, self.buffer, sorted)
@@ -136,12 +145,13 @@ drawer_stage :: proc(self: ^Drawer, r: ^render.Renderer, shade := SHADE) {
   }
 }
 
-// primitive_hash is the FNV-1a hash of piece p's primitive: its drawer unit and its size in the frame, to 1/10000.
+// primitive_hash is the FNV-1a hash of node n's primitive: its drawer unit and its size on its bone, to 1/10000.
 @(private)
-primitive_hash :: proc(p: mech.Piece, unit: i32, seed: u32) -> u32 {
+primitive_hash :: proc(n: mech.Node, unit: i32, seed: u32) -> u32 {
   h := u32(2166136261) ~ (seed * 0x9e3779b1)
   mix :: proc(h: u32, v: i32) -> u32 {return (h ~ u32(v)) * 16777619}
   h = mix(h, unit)
-  for c in 0 ..< 3 do h = mix(h, i32(math.round(linalg.length(p.local[c].xyz) * 10000)))
+  local := transmute(mech.Mat)n.local
+  for c in 0 ..< 3 do h = mix(h, i32(math.round(linalg.length(local[c].xyz) * 10000)))
   return h
 }

@@ -1,43 +1,38 @@
 """Where the engine's numbers and Blender's differ, and nowhere else.
 
-The engine is Y-up: (x, y, z) there is (x, -z, y) here. A rotation that the engine writes as Euler (ax, ay, az), turning
-about x, then y, then z, is in Blender's axes a turn about x by ax, about Z by ay and about Y by -az: Euler order YZX
-with angles (ax, -az, ay). Bones need none of this: their own axes are the frames' axes, carried over, so a bone's
-ZYX Euler angles are the frame's. Scales follow the same permutation.
+The engine is Y-up: a placement there is C4 @ placement here. Below the armature's root nothing differs: a bone's own
+axes are the engine bone's, and its channels are the Euler angles and location Blender shows.
 """
+import json
 import struct
+from decimal import Decimal
 
-SHAPE_EULER_ORDER = "YZX"
+import mathutils
+
+C4 = mathutils.Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+# the engine turns a bone about x, then y, then z, each about the turned axes: Rx @ Ry @ Rz, Blender's ZYX
 BONE_EULER_ORDER = "ZYX"
-MIRROR_AXIS = {"NONE": None, "X": 0, "Y": 2, "Z": 1}
+AXES = ["ROTATE_X", "ROTATE_Y", "ROTATE_Z", "MOVE_X", "MOVE_Y", "MOVE_Z"]
 
 
-def to_blender(v):
-    x, y, z = v
-    return (x, -z, y)
+def axis_path(axis):
+    """The pose bone property and index an engine Axis is."""
+    i = AXES.index(axis)
+    return ("rotation_euler" if i < 3 else "location"), i % 3
 
 
-def to_engine(v):
-    x, y, z = v
-    return (x, z, -y)
+def path_axis(prop, index):
+    return AXES[index + (3 if prop == "location" else 0)]
 
 
-def euler_to_blender(angles):
-    ax, ay, az = angles
-    return (ax, -az, ay)
+def matrix(flat):
+    """The engine's matrix, kept column by column."""
+    return mathutils.Matrix([flat[i:i + 4] for i in range(0, 16, 4)]).transposed()
 
 
-def euler_to_engine(angles):
-    ex, ey, ez = angles
-    return (ex, ez, -ey)
-
-
-def scale_to_blender(size):
-    sx, sy, sz = size
-    return (sx, sz, sy)
-
-
-scale_to_engine = scale_to_blender
+def flat(m):
+    """The engine's matrix of m; float noise about 0 is 0."""
+    return [m[r][c] if abs(m[r][c]) > 1e-6 else 0.0 for c in range(4) for r in range(4)]
 
 
 def f32(x):
@@ -65,34 +60,63 @@ def clean(value):
     return value
 
 
+# every field of a rig and of each of its records at the engine's zero value, which a file leaves out and reads back as it is
+RECORDS = {
+    "": {"bones": [], "nodes": [], "channels": [], "drivers": [], "clips": []},
+    "bones": {"name": "", "parent": 0, "rest": [0.0] * 16},
+    "nodes": {"bone": 0, "unit": "BOX", "param": 0.0, "glow": 0.0, "local": [0.0] * 16},
+    "channels": {"bone": 0, "axis": "ROTATE_X", "lo": 0.0, "hi": 0.0, "base": 0.0},
+    "drivers": {"channel": 0, "expression": "", "vars": []},
+    "vars": {"name": "", "channel": 0},
+    "clips": {"name": "", "fps": 0.0, "fps_base": 0.0, "range": [0.0, 0.0], "curves": [], "keys": []},
+    "curves": {"bone": "", "axis": "ROTATE_X", "first": 0, "count": 0, "extrapolation": "CONSTANT", "smoothing": "NONE",
+               "before": "NONE", "after": "NONE", "before_cycles": 0, "after_cycles": 0},
+    "keys": {"frame": 0.0, "value": 0.0, "left": [0.0, 0.0], "right": [0.0, 0.0], "interpolation": "BEZIER", "easing": "AUTO",
+             "back": 0.0, "amplitude": 0.0, "period": 0.0, "handles": ["AUTO_CLAMPED", "AUTO_CLAMPED"], "kind": "KEYFRAME"},
+}
+
+
+def full(value, name=""):
+    """A rig as a file has it, every field it leaves out filled with its zero."""
+    if isinstance(value, dict):
+        return {k: full(v, k) for k, v in {**RECORDS.get(name, {}), **value}.items()}
+    if isinstance(value, list):
+        return [full(v, name) for v in value]
+    return value
+
+
+def lean(value, name=""):
+    """A rig with every field at its zero left out, in the engine's field order."""
+    if isinstance(value, dict):
+        zero = RECORDS.get(name, {})
+        order = list(zero) + [k for k in value if k not in zero]
+        return {k: lean(value[k], k) for k in order if k in value and value[k] != zero.get(k, None)}
+    if isinstance(value, list):
+        return [lean(v, name) for v in value]
+    return value
+
+
+def number(x):
+    """x as the engine writes an f32: the shortest decimal that reads back the same, without an exponent."""
+    return format(Decimal(repr(f32_repr(x) + 0.0)).normalize(), "f")
+
+
+def text(value):
+    """A rig's JSON as the engine writes it (mech.rig_save): each record of a list on its own line."""
+    if isinstance(value, (dict, list)):
+        pairs = value.items() if isinstance(value, dict) else ((None, v) for v in value)
+        parts = [text(v) if k is None else f"{json.dumps(k)}:{text(v)}" for k, v in pairs]
+        lines = bool(parts) and (any("\n" in p for p in parts) if isinstance(value, dict) else isinstance(value[0], dict))
+        open_, close = "{}" if isinstance(value, dict) else "[]"
+        return f"{open_}\n" + ",\n".join(parts) + f"\n{close}" if lines else open_ + ",".join(parts) + close
+    if isinstance(value, float):
+        return number(value)
+    return json.dumps(value)
+
+
 def easing_to_engine(easing):
     return easing.replace("EASE_", "")
 
 
 def easing_to_blender(easing):
     return easing if easing == "AUTO" else "EASE_" + easing
-
-
-# a bone's curve: (data path, index) <-> the engine's Component
-COMPONENTS = ["ROTATE_X", "ROTATE_Y", "ROTATE_Z", "MOVE_X", "MOVE_Y", "MOVE_Z"]
-DATA_PATHS = ["rotation_euler"] * 3 + ["location"] * 3
-
-
-def component_of(data_path, index):
-    return COMPONENTS[index + (3 if data_path == "location" else 0)]
-
-
-def component_to_path(component):
-    i = COMPONENTS.index(component)
-    return DATA_PATHS[i], i % 3
-
-
-def value_slots(frames):
-    """For each pose value of the engine, the (frame name, component, turn) that carries it."""
-    slots = {}
-    for f in frames:
-        count = {"FIXED": 0, "PIN": 1, "SPIN": 1, "BALL": 3, "SLIDE": 3}[f["kind"]]
-        for k in range(count):
-            component = {"PIN": "ROTATE_X", "SPIN": "ROTATE_Y"}.get(f["kind"]) or COMPONENTS[k + (3 if f["kind"] == "SLIDE" else 0)]
-            slots[f["first"] + k] = (f["name"], component, f["turn"][k])
-    return slots

@@ -3,59 +3,55 @@ package mech
 import "core:log"
 import "core:math"
 
-// Binding is where a curve writes in a pose: value `value` (-1 when the body has nothing it moves), the curve's number times `factor`.
-Binding :: struct {
-  value:  int,
-  factor: f32,
-}
-
-// clip_bind resolves every curve of `clip` against the frames of `body`: a curve moves the frame it names by the component the frame turns or
-// slides on. Free the result with delete.
-clip_bind :: proc(body: Body, clip: Clip, allocator := context.allocator) -> []Binding {
-  out := make([]Binding, len(clip.curves), allocator)
+// clip_bind is, per curve of `clip`, the channel of `rig` it sets: the one moving the bone the curve names on the curve's
+// axis, -1 when the rig has none. Free the result with delete.
+clip_bind :: proc(rig: Rig, clip: Clip, allocator := context.allocator) -> []i32 {
+  out := make([]i32, len(clip.curves), allocator)
   for c, i in clip.curves {
-    out[i] = {-1, 0}
-    at, found := frame_index(body, c.joint)
-    if !found {
-      log.warnf("mech: clip %q moves %q, which the body has no frame for", clip.name, c.joint)
+    out[i] = -1
+    bone, found := bone_find(rig, c.bone)
+    channel, moves := channel_find(rig, bone, c.axis)
+    if !found || !moves {
+      log.warnf("mech: clip %q moves %q on %v, which the rig has no channel for", clip.name, c.bone, c.axis)
       continue
     }
-    f := body.rig.frames[at]
-    k, ok := component_value(f.kind, c.component)
-    if !ok {
-      log.warnf("mech: clip %q moves %q by %v, which that frame does not", clip.name, c.joint, c.component)
-      continue
-    }
-    out[i] = {int(f.first) + k, f.turn[k]}
+    out[i] = i32(channel)
   }
   return out
 }
 
-@(private = "file")
-component_value :: proc(kind: Kind, c: Component) -> (k: int, ok: bool) {
-  switch kind {
-  case .PIN:
-    return 0, c == .ROTATE_X
-  case .SPIN:
-    return 0, c == .ROTATE_Y
-  case .BALL:
-    return int(c), c <= .ROTATE_Z
-  case .SLIDE:
-    return int(c) - int(Component.MOVE_X), c >= .MOVE_X
-  case .FIXED:
-  }
-  return 0, false
+// clip_length is how long `clip` plays, in seconds.
+clip_length :: proc(clip: Clip) -> f32 {
+  return (clip.range[1] - clip.range[0]) * clip.fps_base / clip.fps
 }
 
-// clip_sample writes `clip` at `seconds` into the values it has curves for (`bindings`, clip_bind) and leaves the rest as they are. A
-// looping clip repeats over its range; otherwise it holds its first and last frame.
-clip_sample :: proc(clip: Clip, bindings: []Binding, seconds: f32, values: []f32, loop := true) {
+// clip_frame is the frame of `clip` played `seconds` in: a looping clip repeats over its range, another holds its
+// first and last frame.
+clip_frame :: proc(clip: Clip, seconds: f32, loop: bool) -> f32 {
   length := clip.range[1] - clip.range[0]
   into := seconds * clip.fps / clip.fps_base
   into = math.mod(into, length) if loop && length > 0 else clamp(into, 0, length)
-  frame := clip.range[0] + into
-  for c, i in clip.curves {
-    b := bindings[i]
-    if b.value >= 0 do values[b.value] = curve_eval(clip, c, frame) * b.factor
+  if into < 0 do into += length
+  return clip.range[0] + into
+}
+
+// clip_sample writes `clip` at `seconds` into the channels it has curves for (`bindings`, clip_bind) and leaves the
+// rest as they are.
+clip_sample :: proc(clip: Clip, bindings: []i32, seconds: f32, values: []f32, loop := true) {
+  frame := clip_frame(clip, seconds, loop)
+  for c, i in clip.curves do if bindings[i] >= 0 do values[bindings[i]] = curve_eval(clip, c, frame)
+}
+
+// clip_travel is how far `clip` moves channel `channel` from `from` to `to` seconds in, counting every whole loop it plays
+// on the way: the root motion of a looping cycle keyed in place but for its root.
+clip_travel :: proc(clip: Clip, bindings: []i32, channel: int, from, to: f32, loop := true) -> f32 {
+  for c, i in clip.curves do if int(bindings[i]) == channel {
+    at :: proc(clip: Clip, c: Curve, seconds: f32, loop: bool) -> f32 {return curve_eval(clip, c, clip_frame(clip, seconds, loop))}
+    moved := at(clip, c, to, loop) - at(clip, c, from, loop)
+    length := clip_length(clip)
+    if !loop || length <= 0 do return moved
+    loops := math.floor(to / length) - math.floor(from / length)
+    return moved + loops * (curve_eval(clip, c, clip.range[1]) - curve_eval(clip, c, clip.range[0]))
   }
+  return 0
 }

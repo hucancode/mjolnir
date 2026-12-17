@@ -1,8 +1,9 @@
-package mech
+package design
 
+import "../../../mjolnir/mech"
 import "core:math"
 import "core:math/linalg"
-import "../geometry"
+import "../../../mjolnir/geometry"
 
 @(private = "file")
 NEG_Y :: [3]f32{0, -1, 0}
@@ -23,8 +24,8 @@ plane_mirror :: proc(p: Symmetry) -> Mirror {
   return out
 }
 
-joint_mirror :: proc(j: PartJoint, size: f32) -> Mirror {
-  a, m := joint_mounts(j.kind, size, j.min, j.max, j.extend)
+joint_mirror :: proc(j: PartJoint) -> Mirror {
+  a, m := joint_mounts(j.kind, j.gap)
   return face_mirror(a.forward, m)
 }
 
@@ -47,7 +48,7 @@ mirror_face :: proc(mi: Mirror, f: geometry.Face) -> geometry.Face {
   return {mi.reflect * f.position + mi.offset, mi.reflect * f.normal, -(mi.reflect * f.forward)}
 }
 
-mirror_place :: proc(mi: Mirror, place: geometry.Transform, u: Unit) -> geometry.Transform {
+mirror_place :: proc(mi: Mirror, place: geometry.Transform, u: mech.Unit) -> geometry.Transform {
   own := matrix[3, 3]f32{0, 0, 1, 0, 1, 0, 1, 0, 0} if u == .QUARTER_CYLINDER else matrix[3, 3]f32{-1, 0, 0, 0, 1, 0, 0, 0, 1}
   q := mi.reflect * linalg.matrix3_from_quaternion(place.rotation) * own
   scale := place.scale.zyx if u == .QUARTER_CYLINDER else place.scale

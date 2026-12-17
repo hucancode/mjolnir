@@ -6,9 +6,9 @@ import "core:math"
 // with handles, easing and cycling. Evaluation follows Blender's F-curve evaluation, so a clip plays as it did where it was keyed.
 
 Interpolation :: enum u8 {
+  BEZIER,
   CONSTANT,
   LINEAR,
-  BEZIER,
   BACK,
   BOUNCE,
   CIRC,
@@ -29,11 +29,11 @@ Easing :: enum u8 {
 }
 
 Handle :: enum u8 {
+  AUTO_CLAMPED,
   FREE,
   AUTO,
   VECTOR,
   ALIGNED,
-  AUTO_CLAMPED,
 }
 
 KeyKind :: enum u8 {
@@ -62,16 +62,6 @@ Cycle :: enum u8 {
   MIRROR,
 }
 
-// Component is the part of a frame's local transform a curve moves.
-Component :: enum u8 {
-  ROTATE_X,
-  ROTATE_Y,
-  ROTATE_Z,
-  MOVE_X,
-  MOVE_Y,
-  MOVE_Z,
-}
-
 // Key is a keyframe at `frame` with `value`, its two handles (left, right) as (frame, value), and how the curve runs from it to
 // the next key. The handle kinds and `kind` do not change the curve; they are kept so the clip edits back as it was.
 Key :: struct {
@@ -84,11 +74,11 @@ Key :: struct {
   kind:                    KeyKind,
 }
 
-// Curve moves `component` of the frame named `joint` by keys first..first+count of its clip, held before the first and after the
+// Curve moves bone `bone` on `axis` by keys first..first+count of its clip, held before the first and after the
 // last key by `extrapolation`, or repeated by the cycles: `before` and `after` the keys for that many `*_cycles` (0 is forever).
 Curve :: struct {
-  joint:                      string,
-  component:                  Component,
+  bone:                       string,
+  axis:                       Axis,
   first, count:               i32,
   extrapolation:              Extrapolation,
   smoothing:                  Smoothing,

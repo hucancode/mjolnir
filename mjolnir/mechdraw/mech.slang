@@ -1,6 +1,6 @@
-// Mech pieces (mech.Drawer): every piece of one unit mesh, one instance each, its placement and
-// colour from the pieces buffer. Faces are lit flat in three tones by the way they face the light:
-// shade, base and light of the piece's colour; a glowing piece adds its colour lit.
+// Mech nodes (mech.Drawer): every node of one unit mesh, one instance each, its placement and
+// colour from the nodes buffer. Faces are lit flat in three tones by the way they face the light:
+// shade, base and light of the node's colour; a glowing node adds its colour lit.
 struct Params {
     uint first;
     uint _pad0;
@@ -13,32 +13,32 @@ struct Params {
 }
 #include "gpu.slang"
 
-struct Piece {
+struct MechNode {
     // rows of its placement
     float4 rows[3];
     // rgb, a: glow
     float4 color;
 }
 
-[vk::binding(0, 1)] StructuredBuffer<Piece> pieces;
+[vk::binding(0, 1)] StructuredBuffer<MechNode> nodes;
 
-struct PieceOut {
+struct MechNodeOut {
     float4 clip : SV_Position;
     [vk::location(0)] float3 world : TEXCOORD0;
     [vk::location(1)] nointerpolation float4 color : COLOR0;
 }
 
-float3 placed(Piece p, float3 position)
+float3 placed(MechNode p, float3 position)
 {
     float4 at = float4(position, 1.0);
     return float3(dot(p.rows[0], at), dot(p.rows[1], at), dot(p.rows[2], at));
 }
 
 [shader("vertex")]
-PieceOut vs_main(MeshVertex v, uint instance : SV_InstanceID)
+MechNodeOut vs_main(MeshVertex v, uint instance : SV_InstanceID)
 {
-    Piece p = pieces[gpu.params.first + instance];
-    PieceOut o;
+    MechNode p = nodes[gpu.params.first + instance];
+    MechNodeOut o;
     o.world = placed(p, v.position);
     o.clip = clip_output(mul(views[gpu.camera_index].view_projection, float4(o.world, 1.0)));
     o.color = p.color;
@@ -46,7 +46,7 @@ PieceOut vs_main(MeshVertex v, uint instance : SV_InstanceID)
 }
 
 [shader("fragment")]
-float4 fs_main(PieceOut v) : SV_Target0
+float4 fs_main(MechNodeOut v) : SV_Target0
 {
     float3 n = normalize(cross(ddx(v.world), ddy(v.world)));
     float3 to_eye = views[gpu.camera_index].position.xyz - v.world;
@@ -67,7 +67,7 @@ struct ShadowOut {
 ShadowOut vs_shadow(MeshVertex v, uint instance : SV_InstanceID)
 {
     ShadowDraw d = shadow_draw(instance);
-    Piece p = pieces[gpu.params.first + d.instance];
+    MechNode p = nodes[gpu.params.first + d.instance];
     ShadowOut o;
     o.clip = clip_output(mul(d.view.view_projection, float4(placed(p, v.position), 1.0)));
 #if !BACKEND_WGPU

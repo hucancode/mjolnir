@@ -39,3 +39,14 @@ unit_mesh :: proc(u: Unit, param: f32, glow: bool) -> geometry.Mesh {
   }
   return {}
 }
+
+// unit_scale is the scale that makes unit `u`'s mesh `size` across: boxes, wedges, spheres and rings are 2 across, the
+// round units 2 wide and 1 tall.
+unit_scale :: proc(u: Unit, size: [3]f32) -> [3]f32 {
+  switch u {
+  case .BOX, .WEDGE, .SPHERE, .PILL_RING:
+  case .CYLINDER, .HALF_CYLINDER, .QUARTER_CYLINDER, .CONE:
+    return {size.x / 2, size.y, size.z / 2}
+  }
+  return size / 2
+}

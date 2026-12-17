@@ -1,57 +1,56 @@
 package mech
 
 import "../animation"
-import "../geometry"
-import "core:math"
 import "core:math/linalg"
 
-// Mat is a placement: a frame's or a piece's, world space unless said otherwise.
+// Mat is a placement: a bone's or a node's, world space unless said otherwise.
 Mat :: matrix[4, 4]f32
 
-// joint_value is value k of frame f in pose `values`: held in its stops, taken its turn.
-joint_value :: #force_inline proc(f: Frame, values: []f32, k: int) -> f32 {
-  v := values[int(f.first) + k]
-  return (clamp(v, f.lo[k], f.hi[k]) if f.lo[k] < f.hi[k] else v) * f.turn[k]
+IDENTITY :: Mat(1)
+
+// rig_values is a pose with every channel at its base, the pose nothing has moved yet.
+rig_values :: proc(rig: Rig, allocator := context.allocator) -> []f32 {
+  out := make([]f32, len(rig.channels), allocator)
+  for c, i in rig.channels do out[i] = c.base
+  return out
 }
 
-// joint_transform is frame f placed in its parent by pose `values`: its rest, turned or slid by its
-// values.
-joint_transform :: proc(f: Frame, values: []f32) -> geometry.Transform {
-  angles, slide: [3]f32
-  switch f.kind {
-  case .FIXED:
-  case .PIN:
-    angles.x = joint_value(f, values, 0)
-  case .SPIN:
-    angles.y = joint_value(f, values, 0)
-  case .BALL:
-    angles = {joint_value(f, values, 0), joint_value(f, values, 1), joint_value(f, values, 2)}
-  case .SLIDE:
-    slide = {joint_value(f, values, 0), joint_value(f, values, 1), joint_value(f, values, 2)}
+// rig_override sets channel `channel` of `values` toward `value` by `weight` (0 leaves it, 1 sets it): runtime code
+// taking a channel, most often a control's, over from the clips.
+rig_override :: proc(values: []f32, channel: int, value, weight: f32) {
+  values[channel] += (value - values[channel]) * weight
+}
+
+// rig_drive runs every driver of `rig` on `values` at `frame` (the time in frames), each once the channels it reads
+// are set.
+rig_drive :: proc(rig: Rig, values: []f32, frame: f32 = 0) {
+  for d in rig.drivers do values[d.channel] = expr_eval(rig.ops[d.first:d.first + d.count], values, frame)
+}
+
+// bones_world places every bone for pose `values` under `root` into `world`: a bone sits at its rest in its parent,
+// slid by its MOVE channels then turned by its ROTATE channels (about x, then y, then z), each value held in its stops.
+// A bone whose `pins` placement is set (its [3, 3] not 0) is put there instead, and its children follow it: a body
+// riding a path (track_pin). Run rig_drive first.
+bones_world :: proc(rig: Rig, values: []f32, root: Mat, world: []Mat, pins: []Mat = nil) {
+  turns := make([][3]f32, len(rig.bones), context.temp_allocator)
+  slides := make([][3]f32, len(rig.bones), context.temp_allocator)
+  for c, i in rig.channels {
+    v := values[i]
+    if c.lo < c.hi do v = clamp(v, c.lo, c.hi)
+    if c.axis <= .ROTATE_Z do turns[c.bone][int(c.axis)] = v
+    else do slides[c.bone][int(c.axis) - 3] = v
   }
-  r := f.rest
-  return {r.position + linalg.mul(r.rotation, slide), linalg.normalize(r.rotation * animation.joint_euler(angles)), r.scale}
-}
-
-// joint_local is joint_transform as a matrix.
-joint_local :: proc(f: Frame, values: []f32) -> Mat {
-  t := joint_transform(f, values)
-  return linalg.matrix4_from_trs_f32(t.position, t.rotation, t.scale)
-}
-
-// frames_world places every frame for pose `values` under `root` into `world`. A frame whose `pins`
-// placement is set (its [3, 3] not 0) is put there instead, and its children follow it.
-frames_world :: proc(rig: Rig, values: []f32, root: Mat, world: []Mat, pins: []Mat = nil) {
-  for f, i in rig.frames {
-    parent := world[f.parent] if f.parent >= 0 else root
-    world[i] = parent * joint_local(f, values)
+  for b, i in rig.bones {
+    parent := world[b.parent] if b.parent >= 0 else root
+    moved := linalg.matrix4_from_trs_f32(slides[i], animation.joint_euler(turns[i]), 1)
+    world[i] = parent * transmute(Mat)b.rest * moved
     if pins != nil && pins[i][3, 3] != 0 do world[i] = pins[i]
   }
 }
 
-// pieces_world places every piece on its frame (`world`, frames_world) into `out`.
-pieces_world :: proc(rig: Rig, world: []Mat, out: []Mat) {
-  for p, i in rig.pieces do out[i] = world[p.frame] * p.local
+// nodes_world places every node on its bone (`world`, bones_world) into `out`.
+nodes_world :: proc(rig: Rig, world: []Mat, out: []Mat) {
+  for n, i in rig.nodes do out[i] = world[n.bone] * transmute(Mat)n.local
 }
 
 // mat_position is where placement m puts the origin.
@@ -67,68 +66,4 @@ mat_vector :: #force_inline proc(m: Mat, v: [3]f32) -> [3]f32 {
 // mat_point is point p placed by m.
 mat_point :: #force_inline proc(m: Mat, p: [3]f32) -> [3]f32 {
   return (m * [4]f32{p.x, p.y, p.z, 1}).xyz
-}
-
-// frame_limit is the stops of frame f as an animation bone's: the angle (after its turn) each of its values
-// may reach about the axis it turns on, free where the frame is, every other axis locked.
-@(private)
-frame_limit :: proc(f: Frame) -> (limit: animation.JointLimit) {
-  axis := [3]int{1 if f.kind == .SPIN else 0, 1, 2}
-  count := 0 if f.kind == .SLIDE else KIND_VALUES[f.kind]
-  for k in 0 ..< count {
-    a, b := f.turn[k] * f.lo[k], f.turn[k] * f.hi[k]
-    free := f.lo[k] >= f.hi[k]
-    limit.lo[axis[k]] = -math.F32_MAX if free else min(a, b)
-    limit.hi[axis[k]] = math.F32_MAX if free else max(a, b)
-  }
-  return
-}
-
-// rig_pose is `rig` as an animation pose to solve IK on: a bone per frame at its rest, holding the stops of the
-// frame. pose_turn poses it by values; free it with pose_destroy.
-rig_pose :: proc(rig: Rig) -> (pose: animation.Pose) {
-  n := len(rig.frames)
-  pose = {
-    local      = make([]geometry.Transform, n),
-    positions  = make([][3]f32, n),
-    rotations  = make([]quaternion128, n),
-    scales     = make([][3]f32, n),
-    parents    = make([]i32, n),
-    order      = make([]u32, n),
-    lengths    = make([]f32, n),
-    rest       = make([]geometry.Transform, n),
-    limits     = make([]animation.JointLimit, n),
-    root_world = linalg.MATRIX4F32_IDENTITY,
-    root_inv   = linalg.MATRIX4F32_IDENTITY,
-  }
-  for f, i in rig.frames {
-    pose.parents[i], pose.order[i], pose.rest[i] = f.parent, u32(i), f.rest
-    pose.lengths[i] = linalg.length(f.rest.position)
-    pose.limits[i] = frame_limit(f)
-  }
-  pose_turn(rig, pose, make([]f32, rig.values, context.temp_allocator))
-  return
-}
-
-// pose_turn poses `pose` (rig_pose) by `values`, the root frames moved by `root`.
-pose_turn :: proc(rig: Rig, pose: animation.Pose, values: []f32, root := [3]f32{}) {
-  for f, i in rig.frames {
-    pose.local[i] = joint_transform(f, values)
-    pose.local[i].position += root * f32(int(f.parent < 0))
-  }
-  animation.pose_compose(pose)
-}
-
-// pose_destroy frees a pose rig_pose made.
-pose_destroy :: proc(pose: ^animation.Pose) {
-  delete(pose.local)
-  delete(pose.positions)
-  delete(pose.rotations)
-  delete(pose.scales)
-  delete(pose.parents)
-  delete(pose.order)
-  delete(pose.lengths)
-  delete(pose.rest)
-  delete(pose.limits)
-  pose^ = {}
 }

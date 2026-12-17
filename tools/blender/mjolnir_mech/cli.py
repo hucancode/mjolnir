@@ -1,4 +1,4 @@
-"""The engine's mech command line: what a design builds into, asked of the engine and never worked out here."""
+"""The engine's mech command line: unit meshes, joints and checks, asked of the engine and never worked out here."""
 import json
 import os
 import subprocess

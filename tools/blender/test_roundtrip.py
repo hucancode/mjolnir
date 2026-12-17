@@ -2,8 +2,9 @@
 
     blender -b --python tools/blender/test_roundtrip.py -- bin/mech examples/creative/tiger/assets/tiger.mech
 
-The armature the add-on builds must place every frame as the engine does at any pose within the stops, every F-curve must
-evaluate in the engine as it does in Blender, and a file read and written again must come out the same.
+The armature a rig reads into must place every bone as the engine does at any pose, inside the stops and past them, with
+its drivers and clips; every F-curve must evaluate in the engine as it does in Blender; a rig read and written again must
+come out the same; and the operators must put joints, rigs and couplings into the rig as the engine reads them.
 """
 import json
 import math
@@ -14,138 +15,244 @@ import sys
 import tempfile
 
 import bpy
+import mathutils
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mjolnir_mech
-from mjolnir_mech import anim, build, convert, io_mech
+from mjolnir_mech import anim, convert, prefab, rig_io
 
 cli, source = sys.argv[sys.argv.index("--") + 1:][:2]
 work = tempfile.mkdtemp(prefix="mechtest")
 
 mjolnir_mech.register()
 os.environ["MECH_CLI"] = os.path.abspath(cli)
-scene = bpy.context.scene
+context = bpy.context
+scene = context.scene
+TOLERANCE = 1e-5
 
 
-def check(design, probe):
-    path = os.path.join(work, "probe.json")
-    with open(path, "w") as f:
-        json.dump(probe, f)
-    done = subprocess.run([os.path.abspath(cli), "check", design, path], capture_output=True, text=True)
+def run(*args):
+    return subprocess.run([os.path.abspath(cli), *args], capture_output=True, text=True)
+
+
+def check(rig, probe):
+    path, probed = os.path.join(work, "rig.mech"), os.path.join(work, "probe.json")
+    for p, value in ((path, rig), (probed, probe)):
+        with open(p, "w") as f:
+            json.dump(value, f)
+    done = run("check", path, probed)
     assert done.returncode == 0, done.stdout + done.stderr
+    return json.loads(done.stdout)
 
 
-def flat(m):
-    return [m[r][c] for r in range(4) for c in range(4)]
+def same(a, b, where="rig"):
+    """Where a and b differ, floats to TOLERANCE; None where they do not."""
+    if isinstance(a, float) or isinstance(b, float):
+        return None if abs(a - b) <= TOLERANCE else f"{where}: {a} != {b}"
+    if isinstance(a, dict):
+        if a.keys() != b.keys():
+            return f"{where}: keys {sorted(a)} != {sorted(b)}"
+        return next((d for k in a if (d := same(a[k], b[k], f"{where}.{k}"))), None)
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return f"{where}: {len(a)} items != {len(b)}"
+        return next((d for i, (x, y) in enumerate(zip(a, b)) if (d := same(x, y, f"{where}[{i}]"))), None)
+    return None if a == b else f"{where}: {a!r} != {b!r}"
 
 
-io_mech.read(scene, source)
-arm = build.build(bpy.context)
-built = json.loads(scene.mjolnir_built)
-assert len(arm.pose.bones) == len(built["frames"])
-design = os.path.join(work, "design.mech")
-io_mech.write(scene, design)
+def as_played(key):
+    """A key as it plays: the parameters its interpolation does not read are no part of it."""
+    return {k: v for k, v in key.items() if k not in ("back", "amplitude", "period") or k in anim.EASE_PARAMS.get(key["interpolation"], [])}
+
+
+def canonical(rig):
+    """The rig by names, as it means: bones, channels and drivers known by what they move, not by where they are listed."""
+    bones = [b["name"] for b in rig["bones"]]
+    named = [f'{bones[c["bone"]]} {c["axis"]}' for c in rig["channels"]]
+    return {
+        "bones": {b["name"]: {"parent": bones[b["parent"]] if b["parent"] >= 0 else "", "rest": b["rest"]} for b in rig["bones"]},
+        "nodes": [{**n, "bone": bones[n["bone"]]} for n in rig["nodes"]],
+        "channels": {named[i]: {k: c[k] for k in ("lo", "hi", "base")} for i, c in enumerate(rig["channels"])},
+        "drivers": {named[d["channel"]]: {"expression": d["expression"], "vars": [{"name": v["name"], "channel": named[v["channel"]]} for v in d["vars"]]}
+                    for d in rig["drivers"]},
+        "clips": {c["name"]: {**{k: c[k] for k in ("fps", "fps_base", "range")}, "curves": {
+            f'{u["bone"]} {u["axis"]}': {**{k: v for k, v in u.items() if k not in ("first", "count")}, "keys": [as_played(k) for k in c["keys"][u["first"]:u["first"] + u["count"]]]}
+            for u in c["curves"]}} for c in rig["clips"]},
+    }
+
+
+def bones_now(arm):
+    context.view_layer.update()
+    return {b.name: convert.flat(convert.C4.inverted() @ arm.matrix_world @ b.matrix) for b in arm.pose.bones}
+
+
+def pose(arm, rig, value):
+    """Set every channel of the armature to value(channel), and say so as a probe's settings."""
+    settings = []
+    for c in rig["channels"]:
+        bone = rig["bones"][c["bone"]]["name"]
+        prop, index = convert.axis_path(c["axis"])
+        v = value(c)
+        getattr(arm.pose.bones[bone], prop)[index] = v
+        settings.append({"bone": bone, "axis": c["axis"], "value": v})
+    return settings
+
+
+rig = rig_io.parse(source)
+driven = {d["channel"] for d in rig["drivers"]}
+free = next(i for i, c in enumerate(rig["channels"]) if i not in driven and c["axis"].startswith("ROTATE"))
+rig["drivers"].append({"channel": free, "expression": "sin(frame * 0.1) * 0.3", "vars": []})
+
+arm = rig_io.read(context, rig)
+assert len(arm.pose.bones) == len(rig["bones"]) and len(rig_io.nodes(arm)) == len(rig["nodes"])
+written = rig_io.write(context)
+assert not (d := same(canonical(written), canonical(convert.clean(rig)))), ("a rig reads into Blender and writes as it was", d)
+rig_io.read(context, written)
+again = rig_io.write(context)
+assert not (d := same(again, written)), ("a rig read and written again is the same rig", d)
+arm = rig_io.read(context, rig)
 
 random.seed(1)
-poses = []
-for _ in range(8):
-    for f in built["frames"]:
-        bone = arm.pose.bones[f["name"]]
-        for axis in build.restrict.AXES[f["kind"]]:
-            lo, hi = f["lo"][axis], f["hi"][axis]
-            value = random.uniform(lo, hi) if lo < hi else random.uniform(-1, 1)
-            target = bone.location if f["kind"] == "SLIDE" else bone.rotation_euler
-            target[axis] = value * f["turn"][axis]
-    bpy.context.view_layer.update()
-    poses.append({
-        "values": convert.clean(build.stance_read(arm, built)),
-        "frames": {b.name: flat(build.C4.inverted() @ (arm.matrix_world @ b.matrix)) for b in arm.pose.bones},
-    })
-check(design, {"poses": poses, "samples": []})
 
-beyond = []
-for _ in range(4):
-    for f in built["frames"]:
-        bone = arm.pose.bones[f["name"]]
-        for axis in build.restrict.AXES[f["kind"]]:
-            lo, hi = f["lo"][axis], f["hi"][axis]
-            value = random.choice([lo - 0.3, hi + 0.3, lo, hi]) if lo < hi else 0.0
-            value = random.uniform(lo, hi) * 0.5 if hi - lo >= 2 * math.pi - 1e-3 else value
-            target = bone.location if f["kind"] == "SLIDE" else bone.rotation_euler
-            target[axis] = value * f["turn"][axis]
-    bpy.context.view_layer.update()
-    beyond.append({
-        "values": convert.clean(build.stance_read(arm, built)),
-        "frames": {b.name: flat(build.C4.inverted() @ (arm.matrix_world @ b.matrix)) for b in arm.pose.bones},
-    })
-check(design, {"poses": beyond, "samples": []})
+
+def inside(c):
+    return random.uniform(c["lo"], c["hi"]) if c["lo"] < c["hi"] else random.uniform(-1, 1)
+
+
+def past(c):
+    return random.choice([c["lo"] - 0.3, c["hi"] + 0.3, c["lo"], c["hi"]]) if c["lo"] < c["hi"] < c["lo"] + math.pi else inside(c)
+
+
+poses = []
+for frame, value in [(1, inside), (7, inside), (13, inside), (3, past), (21, past)]:
+    scene.frame_set(frame)
+    settings = pose(arm, rig, value)
+    poses.append({"values": settings, "clip": "", "seconds": 0.0, "frame": frame, "bones": bones_now(arm)})
+checked = check(rig, {"poses": poses, "samples": []})
+assert checked["bone_error"] <= TOLERANCE, ("Blender places every bone as the engine does, its stops and drivers too", checked)
+
+rig_io.show_base(arm)
+played = []
+for clip in rig["clips"]:
+    anim.assign(arm, bpy.data.actions[clip["name"]])
+    start, end = clip["range"]
+    for frame in sorted({int(start), int(start) + 1, int((start + end) / 2), int(end) - 2, int(end)}):
+        scene.frame_set(frame)
+        seconds = (frame - start) * clip["fps_base"] / clip["fps"]
+        played.append({"values": [], "clip": clip["name"], "seconds": seconds, "frame": frame, "bones": bones_now(arm)})
+    arm.animation_data.action = None
+    rig_io.show_base(arm)
+checked = check(rig, {"poses": played, "samples": []})
+assert checked["bone_error"] <= TOLERANCE, ("a clip plays in Blender as it does in the engine", checked)
 
 kinds = ["CONSTANT", "LINEAR", "BEZIER", "BACK", "BOUNCE", "CIRC", "CUBIC", "ELASTIC", "EXPO", "QUAD", "QUART", "QUINT", "SINE"]
-clip = {"name": "every", "fps": 24.0, "fps_base": 1.0, "range": [1, 1 + 10 * len(kinds)], "curves": [], "keys": []}
-movable = sorted({(name, component) for name, component, _ in convert.value_slots(built["frames"]).values()})[:4]
-for (joint, component), easing in zip(movable, ["AUTO", "IN", "OUT", "IN_OUT"]):
-    clip["curves"].append({"joint": joint, "component": component, "first": len(clip["keys"]), "count": len(kinds) + 1, "extrapolation": "LINEAR",
-                           "smoothing": "NONE", "before": "REPEAT_OFFSET", "after": "MIRROR", "before_cycles": 0, "after_cycles": 3})
+every = {"name": "every", "fps": 24.0, "fps_base": 1.0, "range": [1, 1 + 10 * len(kinds)], "curves": [], "keys": []}
+channels = {(rig["bones"][c["bone"]]["name"], c["axis"]) for c in rig["channels"]}
+for (bone, axis), easing in zip(sorted(channels)[:4], ["AUTO", "IN", "OUT", "IN_OUT"]):
+    every["curves"].append({"bone": bone, "axis": axis, "first": len(every["keys"]), "count": len(kinds) + 1, "extrapolation": "LINEAR",
+                            "smoothing": "NONE", "before": "REPEAT_OFFSET", "after": "MIRROR", "before_cycles": 0, "after_cycles": 3})
     for i, k in enumerate(kinds + ["LINEAR"]):
-        clip["keys"].append({"frame": 1 + 10 * i, "value": random.uniform(-0.5, 0.5), "left": [1 + 10 * i - 3, 0], "right": [1 + 10 * i + 3, 0],
-                             "interpolation": k, "easing": easing, "back": 1.7, "amplitude": 0.2, "period": 5.0,
-                             "handles": ["FREE", "FREE"], "kind": "KEYFRAME"})
-imported = anim.import_clip(clip, scene)
-exported = convert.clean(anim.export_clip(imported, scene, convert.value_slots(built["frames"])))
-for a, b in zip(exported["curves"], convert.clean(clip["curves"])):
-    assert a == b, (a, b)
-for a, b in zip(exported["keys"], convert.clean(clip["keys"])):
-    assert a == b, {k: (a[k], b[k]) for k in a if a[k] != b[k]}
-assert exported["curves"] == convert.clean(clip["curves"]) and exported["keys"] == convert.clean(clip["keys"]), "a clip imports and exports as it was"
-with open(design) as f:
-    model = json.load(f)
-model["clips"] = [exported]
-with open(design, "w") as f:
-    json.dump(model, f)
-curves = anim.fcurves(imported)
-samples = [{"clip": 0, "curve": i, "frame": t, "value": fc.evaluate(t)} for i, c in enumerate(exported["curves"]) for fc in curves if fc.data_path.endswith(convert.component_to_path(c["component"])[0]) and fc.array_index == convert.component_to_path(c["component"])[1] and c["joint"] in fc.data_path for t in [-40, -7.3, 0, 1, 5.5, 33.3, 70, 90.1, 150, 160.5, 190]]
-check(design, {"poses": [], "samples": samples})
+        every["keys"].append({"frame": 1 + 10 * i, "value": random.uniform(-0.5, 0.5), "left": [1 + 10 * i - 3, 0], "right": [1 + 10 * i + 3, 0],
+                              "interpolation": k, "easing": easing, "back": 1.7, "amplitude": 0.2, "period": 5.0,
+                              "handles": ["FREE", "FREE"], "kind": "KEYFRAME"})
+action = anim.import_clip(every, scene)
+exported = anim.export_clip(action, scene, channels)
+filled = convert.full(exported, "clips")
+assert not (d := same(convert.clean({**filled, "keys": [as_played(k) for k in filled["keys"]]}), convert.clean({**every, "keys": [as_played(k) for k in every["keys"]]}))), ("a clip imports and exports as it was", d)
+by_target = {(c["bone"], c["axis"]): i for i, c in enumerate(exported["curves"])}
+samples = [{"clip": len(rig["clips"]), "curve": by_target[(m.group(1), convert.path_axis(m.group(2), fc.array_index))], "frame": t, "value": fc.evaluate(t)}
+           for fc in anim.fcurves(action) if (m := anim.PATH.match(fc.data_path)) for t in [-40, -7.3, 0, 1, 5.5, 33.3, 70, 90.1, 150, 160.5, 190]]
+checked = check({**rig, "clips": rig["clips"] + [exported]}, {"poses": [], "samples": samples})
+assert checked["curve_error"] <= TOLERANCE, ("every F-curve evaluates in the engine as in Blender", checked)
 
-first, second = os.path.join(work, "a.mech"), os.path.join(work, "b.mech")
-io_mech.write(scene, first, built)
-io_mech.read(scene, first)
-io_mech.write(scene, second, built)
-with open(first) as a, open(second) as b:
-    one, two = a.read().splitlines(), b.read().splitlines()
-    diff = [(i, x, y) for i, (x, y) in enumerate(zip(one, two)) if x != y]
-    assert len(one) == len(two) and not diff, ("a file read and written again is the same file", len(one), len(two), diff[:5], one[diff[0][0] - 3:diff[0][0] + 1] if diff else "")
 
-imported = bpy.data.actions["every"]
-anim.fcurves(imported)[0].modifiers.new("NOISE")
-try:
-    anim.export_clip(imported, scene, convert.value_slots(built["frames"]))
-    raise AssertionError("a Noise modifier must refuse the export")
-except anim.ExportError:
-    pass
+def refused(change, undo, word):
+    change()
+    try:
+        rig_io.write(context)
+        raise AssertionError(f"{word} must refuse the export")
+    except (anim.ExportError, rig_io.RigError) as e:
+        assert word in str(e), (word, str(e))
+    undo()
+    rig_io.write(context)
 
-io_mech.clear(scene)
-bpy.ops.mech.part_add(name="body")
-bpy.ops.mech.shape_add(unit="BOX")
-bpy.context.scene.cursor.location = (1, 0, 0)
-bpy.ops.mech.slot_add()
-slot = bpy.data.objects["body.slot"]
-slot.mjolnir_slot.name, slot.mjolnir_slot.mirror = "arm", "X"
-slot.rotation_euler = (0, 1.5707963, 0)
-bpy.ops.mech.part_add(name="arm")
-bpy.ops.mech.joint_add(kind="HINGE")
-joint = bpy.data.collections["arm"].mjolnir_part.joints[0]
-joint.name, joint.min, joint.max = "bend", (-1, 0, 0), (1, 0, 0)
-bpy.ops.mech.shape_add(unit="CYLINDER")
-for name, part, parent, at in [("body", "body", "", ""), ("arm", "arm", "body", "arm")]:
-    bpy.ops.mech.instance_add()
-    item = scene.mjolnir_assembly[-1]
-    item.name, item.part, item.parent, item.slot = name, part, parent, at
-arm = build.build(bpy.context)
-names = {b.name for b in arm.pose.bones}
-assert {"l_arm.bend", "r_arm.bend"} <= names, names
-bpy.ops.mech.stance_set()
-scratch = os.path.join(work, "scratch.mech")
-io_mech.write(scene, scratch)
-done = subprocess.run([os.path.abspath(cli), "build", scratch], capture_output=True, text=True)
-assert done.returncode == 0 and "l_arm.bend" in done.stdout, done.stderr
+
+fc = anim.fcurves(action)[0]
+refused(lambda: fc.modifiers.new("NOISE"), lambda: fc.modifiers.remove(fc.modifiers[-1]), "NOISE")
+bpy.data.actions.remove(action)
+first = arm.pose.bones[rig["bones"][rig["channels"][0]["bone"]]["name"]]
+refused(lambda: first.constraints.new("IK"), lambda: first.constraints.remove(first.constraints[-1]), "IK")
+
+
+def scaling():
+    anim.new_fcurve(bpy.data.actions.new("scaling"), f'pose.bones["{first.name}"].scale', 0, "scale").keyframe_points.insert(1, 2.0)
+
+
+refused(scaling, lambda: bpy.data.actions.remove(bpy.data.actions["scaling"]), "scale")
+held = arm.pose.bones[rig["bones"][0]["name"]]
+refused(lambda: setattr(held, "lock_rotation", (False, True, True)) or setattr(held, "rotation_mode", "XYZ"),
+        lambda: setattr(held, "lock_rotation", (True, True, True)) or setattr(held, "rotation_mode", "ZYX"), "XYZ")
+
+
+def python_driver():
+    d = arm.driver_add(f'pose.bones["{first.name}"].location', 2).driver
+    d.type, d.expression = "SCRIPTED", "__import__('os').getpid()"
+
+
+refused(python_driver, lambda: arm.driver_remove(f'pose.bones["{first.name}"].location', 2), "simple expression")
+
+I = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
+down = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, -0.5, 0, 1.0]
+chain = {"bones": [{"name": "root", "parent": -1, "rest": I}] + [{"name": f"tail{k}", "parent": k, "rest": down} for k in range(4)],
+         "nodes": [{"bone": k, "unit": "BOX", "param": 0.0, "glow": 0.0, "local": I} for k in range(1, 5)],
+         "channels": [{"bone": k, "axis": "ROTATE_Z", "lo": -1.0, "hi": 1.0, "base": 0.0} for k in range(1, 5)], "drivers": [], "clips": []}
+prefab.coupling(chain, [1, 2, 3, 4], "ROTATE_Z", "tail", "RAMP")
+arm = rig_io.read(context, chain)
+arm.pose.bones["tail.bend"].rotation_euler[0] = 0.2
+context.view_layer.update()
+turned = [arm.pose.bones[f"tail{k}"].rotation_euler[2] for k in range(4)]
+assert all(a < b for a, b in zip(turned, turned[1:])) and turned[0] > 0, ("a ramp turns each bone of the chain more than the one before", turned)
+bent = {"values": [{"bone": "tail.bend", "axis": "ROTATE_X", "value": 0.2}], "clip": "", "seconds": 0, "frame": 0, "bones": bones_now(arm)}
+checked = check(chain, {"poses": [bent], "samples": []})
+assert checked["bone_error"] <= TOLERANCE, ("turning the control bone bends the chain in the engine as in Blender", checked)
+
+arm.data.bones.active = arm.data.bones["tail1"]
+scene.cursor.matrix = arm.matrix_world @ arm.data.bones["tail1"].matrix_local @ mathutils.Matrix.Translation((0, -0.5, 0))
+assert bpy.ops.mech.joint_add(name="knee", kind="HINGE", lo=(-1, 0, 0), hi=(1, 0, 0), size=0.3) == {"FINISHED"}
+made = rig_io.write(context)
+names = [b["name"] for b in made["bones"]]
+knee = names.index("knee")
+assert made["bones"][knee]["parent"] == names.index("tail1"), "a joint hangs from the active bone"
+assert [c["axis"] for c in made["channels"] if c["bone"] == knee] == ["ROTATE_X"], "a hinge turns about its bone's x"
+assert any(n["bone"] == knee for n in made["nodes"]), "a joint with a size is dressed in hardware"
+jointed = os.path.join(work, "jointed.mech")
+rig_io.save(context, jointed)
+blocked = [p for p in json.loads(run("check", jointed).stdout)["problems"] if p["bone"] == "knee" and p["fault"] == "BLOCKED"]
+assert not blocked, ("a joint the engine's rules make clears its stops", blocked)
+
+arm = rig_io.armature(scene)
+arm.data.bones.active = arm.data.bones["tail3"]
+plans = os.path.join(os.path.dirname(mjolnir_mech.__file__), "plans")
+arm_plan = rig_io.parse(os.path.join(plans, "arm.mech"))
+assert bpy.ops.mech.attach(filepath=os.path.join(plans, "arm.mech"), prefix="grab") == {"FINISHED"}
+attached = rig_io.write(context)
+assert len(attached["bones"]) == len(made["bones"]) + len(arm_plan["bones"]) - 1, "an attached rig adds its bones but its root, which is the active bone"
+assert sum(b["name"].startswith("grab.") for b in attached["bones"]) == len(arm_plan["bones"]) - 1, "an attached rig's bones are named under its prefix"
+
+arm = rig_io.armature(scene)
+arm.data.bones.active = arm.data.bones["tail2"]
+bpy.ops.mech.nodes_edit()
+ghosted = [o for o in rig_io.nodes(arm) if o.parent_bone != "tail2"]
+assert ghosted and all(o.display_type == "WIRE" and o.hide_select for o in ghosted), "editing a bone's nodes ghosts the others"
+bpy.ops.mech.nodes_all()
+assert all(o.display_type != "WIRE" for o in rig_io.nodes(arm)), "editing all nodes draws them solid again"
+bpy.ops.mech.node_add(unit="SPHERE")
+assert rig_io.write(context)["nodes"][-1]["unit"] == "SPHERE", "an added node rides the active bone as a unit of the engine"
+
+for plan in sorted(n[:-5] for n in os.listdir(plans) if n.endswith(".mech")):
+    bpy.ops.mech.plan_new(plan=plan)
+    planned = rig_io.parse(os.path.join(plans, f"{plan}.mech"))
+    with open(os.path.join(plans, f"{plan}.mech")) as f:
+        assert convert.text(convert.lean(planned)) + "\n" == f.read(), f"the add-on writes the {plan} plan in the engine's own words"
+    assert not (d := same(canonical(rig_io.write(context)), canonical(planned))), (f"the {plan} plan reads and writes as it is", d)
 print("mech add-on: all checks passed")

@@ -1,9 +1,8 @@
 // Dragon: a mech dragon bolted together from primitives on a mech.Rig, riding a loop (mech.track_pin),
-// assembling out of its scattered pieces, drawn by mechdraw.Drawer. Ported from the mech playground on
+// assembling out of its scattered nodes, drawn by mechdraw.Drawer. Ported from the mech playground on
 // hucancode.com.
 package main
 
-import "core:fmt"
 import "core:log"
 import "core:math"
 import "core:math/linalg"
@@ -27,7 +26,7 @@ BUILD_SECONDS :: 6
 STROKES :: 4
 SWING :: 22 * DEG
 BEND :: 20 * DEG
-MAX_PIECES :: 4096
+MAX_NODES :: 4096
 
 LOOP := [?][3]f32{{7.8, 5.5, 0}, {5.5, 2.7, 5.5}, {0, 5.2, 7.7}, {-5.5, 2.5, 5.5}, {-7.8, 5.6, 0}, {-5.5, 2.6, -5.5}, {0, 5.0, -7.7}, {5.5, 2.8, -5.5}}
 
@@ -65,26 +64,27 @@ Move :: enum u8 {
 }
 
 Limb :: struct {
-  channel: string,
-  move:    Move,
-  sign:    f32,
-  phase:   f32,
+  bone:  string,
+  axis:  mech.Axis,
+  move:  Move,
+  sign:  f32,
+  phase: f32,
 }
 
 LIMBS := [?]Limb {
-  {"jaw.jaw", .JAW, 1, 0},
-  {"arm_l.shoulder", .ARM, 1, 0},
-  {"forearm_l.elbow", .ELBOW, 1, 0},
-  {"arm_r.shoulder", .ARM, -1, 0.5},
-  {"forearm_r.elbow", .ELBOW, 1, 0.5},
-  {"thigh_l.hip", .LEG, 1, 0.5},
-  {"shin_l.knee", .KNEE, 1, 0.5},
-  {"thigh_r.hip", .LEG, -1, 0},
-  {"shin_r.knee", .KNEE, 1, 0},
+  {"jaw.jaw", .ROTATE_X, .JAW, 1, 0},
+  {"arm_l.shoulder#0", .ROTATE_Y, .ARM, 1, 0},
+  {"forearm_l.elbow", .ROTATE_X, .ELBOW, 1, 0},
+  {"arm_r.shoulder#0", .ROTATE_Y, .ARM, -1, 0.5},
+  {"forearm_r.elbow", .ROTATE_X, .ELBOW, 1, 0.5},
+  {"thigh_l.hip#0", .ROTATE_Y, .LEG, 1, 0.5},
+  {"shin_l.knee", .ROTATE_X, .KNEE, 1, 0.5},
+  {"thigh_r.hip#0", .ROTATE_Y, .LEG, -1, 0},
+  {"shin_r.knee", .ROTATE_X, .KNEE, 1, 0},
 }
 
 Driven :: struct {
-  value: int,
+  channel:    int,
   using limb: Limb,
 }
 
@@ -97,7 +97,7 @@ App :: struct {
   orbit:    render.Orbit,
   loop:     geometry.Arc([3]f32),
   total:    f32,
-  body:     mech.Body,
+  rig:      mech.Rig,
   units:    []i32,
   spine:    [dynamic]int,
   driven:   []Driven,
@@ -106,7 +106,7 @@ App :: struct {
   build:    struct {
     t:       f32,
     playing: bool,
-    // the frames when the build began: where the parts park, fixed in the world
+    // the bones when the build began: where the parts park, fixed in the world
     begun:   [dynamic]mech.Mat,
   },
   pose:     Pose,
@@ -149,13 +149,12 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   sun := render.light_create(r, render.make_directional_light())
   mjolnir.spawn(&app.scene, r, sun, rotation = linalg.quaternion_from_forward_and_up([3]f32{-0.4, -1, -0.3}, [3]f32{0, 1, 0}))
   if !debugui.init(&app.debug, r) do return .FAIL
-  if !mechdraw.drawer_init(&app.drawer, r, MAX_PIECES) do return .FAIL
+  if !mechdraw.drawer_init(&app.drawer, r, MAX_NODES) do return .FAIL
 
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {24, 0.05, 24})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 40, radius = 20)), {0, 4, 0})
   if !build(app) do return .FAIL
-  app.units = make([]i32, len(app.body.units))
-  for u, i in app.body.units do app.units[i] = i32(mechdraw.drawer_unit(&app.drawer, r, mech.unit_mesh(u.unit, u.param, false)))
+  app.units = mechdraw.drawer_rig(&app.drawer, r, app.rig)
 
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 20, target = {0, 3, 0}}
   return .READY
@@ -163,7 +162,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  mech.body_destroy(&app.body)
+  mech.rig_destroy(&app.rig)
   delete(app.rest)
   delete(app.build.begun)
   delete(app.units)
@@ -193,26 +192,27 @@ update :: proc(app: ^App, dt: f32) {
 }
 
 // place poses the dragon at its loop offset: the spine on the loop, the limbs and jaw by the pose,
-// every piece on its bone, or flying to it while it assembles.
+// every node on its bone, or flying to it while it assembles.
 place :: proc(app: ^App) {
-  rig := app.body.rig
-  values := make([]f32, rig.values, context.temp_allocator)
-  pins := make([]mech.Mat, len(rig.frames), context.temp_allocator)
-  world := make([]mech.Mat, len(rig.frames), context.temp_allocator)
-  live := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
+  rig := app.rig
+  values := mech.rig_values(rig, context.temp_allocator)
+  pins := make([]mech.Mat, len(rig.bones), context.temp_allocator)
+  world := make([]mech.Mat, len(rig.bones), context.temp_allocator)
+  live := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
   ride(app, app.pose, values, pins)
-  mech.frames_world(rig, values, 1, world, pins)
-  mech.pieces_world(rig, world, live)
+  mech.rig_drive(rig, values)
+  mech.bones_world(rig, values, mech.IDENTITY, world, pins)
+  mech.nodes_world(rig, world, live)
   placed := live
   if app.build.t == 0 || len(app.build.begun) != len(world) {
     resize(&app.build.begun, len(world))
     copy(app.build.begun[:], world)
   }
   if app.build.t < 1 {
-    placed = make([]mech.Mat, len(rig.pieces), context.temp_allocator)
+    placed = make([]mech.Mat, len(rig.nodes), context.temp_allocator)
     mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
-  mechdraw.drawer_add(&app.drawer, rig, placed, PALETTE[:], seed = app.seed, units = app.units)
+  mechdraw.drawer_add(&app.drawer, rig, placed, app.units, PALETTE[:], seed = app.seed)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
@@ -258,21 +258,22 @@ angle_slider :: proc(ctx: ^mu.Context, label: string, value: ^f32, lo, hi: f32) 
 }
 
 build :: proc(app: ^App) -> bool {
-  model, loaded := mech.model_load(#load("assets/dragon.mech"), context.temp_allocator)
-  if !loaded do return false
-  app.body = mech.model_build(model)
-  app.rest = mech.body_rest(app.body, make([]f32, app.body.rig.values, context.temp_allocator), context.allocator)
-  root, _ := mech.frame_index(app.body, "root")
-  append(&app.spine, root)
-  for ch in app.body.channels {
-    if !strings.has_suffix(ch.name, ".spine") do continue
-    f, _ := mech.frame_index(app.body, ch.name)
-    append(&app.spine, f)
+  rig, error, loaded := mech.rig_load(#load("assets/dragon.mech"))
+  if !loaded {
+    log.error(error)
+    return false
   }
+  app.rig = rig
+  app.rest = make([]mech.Mat, len(rig.bones))
+  mech.bones_world(rig, mech.rig_values(rig, context.temp_allocator), mech.IDENTITY, app.rest)
+  root, _ := mech.bone_find(rig, "root")
+  append(&app.spine, root)
+  for b, i in rig.bones do if strings.has_suffix(b.name, ".spine") do append(&app.spine, i)
   app.driven = make([]Driven, len(LIMBS))
   for limb, i in LIMBS {
-    c, _ := mech.channel_index(app.body, limb.channel)
-    app.driven[i] = {app.body.channels[c].first, limb}
+    bone, _ := mech.bone_find(rig, limb.bone)
+    channel, _ := mech.channel_find(rig, bone, limb.axis)
+    app.driven[i] = {channel, limb}
   }
   return true
 }
@@ -281,22 +282,22 @@ build :: proc(app: ^App) -> bool {
 // riding the loop, its limbs striding and its jaw open by the pose.
 ride :: proc(app: ^App, pose: Pose, values: []f32, pins: []mech.Mat) {
   head := (pose.offset - math.floor(pose.offset)) * app.total
-  mech.track_pin(app.body.rig, app.rest, app.spine[:], app.loop, head, 1, {0, 1, 0}, {}, 0, pins)
+  mech.track_pin(app.rest, app.spine[:], app.loop, head, 1, {0, 1, 0}, pins)
   for d in app.driven {
     phase := (pose.offset * STROKES + d.phase) * 2 * math.PI
     swing := SWING * math.sin(phase)
     bend := BEND * math.sin(phase - HPI)
     switch d.move {
     case .JAW:
-      values[d.value] = pose.jaw
+      values[d.channel] = pose.jaw
     case .ARM:
-      values[d.value] = d.sign * (pose.arm_swing + swing)
+      values[d.channel] = d.sign * (pose.arm_swing + swing)
     case .LEG:
-      values[d.value] = d.sign * (pose.leg_swing + swing)
+      values[d.channel] = d.sign * (pose.leg_swing + swing)
     case .ELBOW:
-      values[d.value] = pose.elbow + bend
+      values[d.channel] = pose.elbow + bend
     case .KNEE:
-      values[d.value] = pose.knee + bend
+      values[d.channel] = pose.knee + bend
     }
   }
 }

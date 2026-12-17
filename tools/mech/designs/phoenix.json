@@ -1,0 +1,5465 @@
+{
+ "parts": [
+  {
+   "name": "flight",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "travel",
+     "kind": "SLIDE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "body",
+     "kind": "BALL",
+     "twist": 0.0,
+     "min": [
+      -1.6,
+      -1.5,
+      -1.2
+     ],
+     "max": [
+      1.6,
+      1.5,
+      1.2
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": []
+  },
+  {
+   "name": "chest",
+   "length": 0.0,
+   "joints": [],
+   "slots": [
+    {
+     "name": "neck",
+     "position": [
+      0,
+      0.038,
+      0.56
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "waist",
+     "position": [
+      0,
+      0,
+      -0.45
+     ],
+     "normal": [
+      0,
+      0,
+      -1
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "shoulder",
+     "position": [
+      0.216,
+      0.342,
+      0.0175
+     ],
+     "normal": [
+      0,
+      1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      1
+     ],
+     "mirror": "X",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      0.171,
+      -0.025
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.72,
+      0.342,
+      0.85
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.45,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.1748,
+      -0.025
+     ],
+     "rotation": [
+      3.1416,
+      0,
+      0
+     ],
+     "size": [
+      0.648,
+      0.3496,
+      0.85
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      0.0141,
+      0.425
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.6048,
+      0.5875,
+      0.05
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CONE",
+     "param": 0.7333,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      0.038,
+      0.48
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.432,
+      0.06,
+      0.432
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "belly",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "waist",
+     "kind": "BALL",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      -0.5,
+      -0.6
+     ],
+     "max": [
+      0.6,
+      0.5,
+      0.6
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.4888888888888889,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "tail",
+     "position": [
+      0,
+      -0.91,
+      -0.06
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "hip",
+     "position": [
+      0.2772,
+      -0.315,
+      0.12
+     ],
+     "normal": [
+      1,
+      0,
+      0
+     ],
+     "forward": [
+      0,
+      1,
+      0
+     ],
+     "mirror": "X",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.45,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.375,
+      -0.135
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.66,
+      0.27,
+      0.75
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.7,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.375,
+      0.15
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.5544,
+      0.3,
+      0.75
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CONE",
+     "param": 0.7222,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.83,
+      -0.06
+     ],
+     "rotation": [
+      -3.1416,
+      0,
+      0
+     ],
+     "size": [
+      0.4752,
+      0.16,
+      0.4752
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "neck",
+     "kind": "BALL",
+     "twist": 0.0,
+     "min": [
+      -0.8,
+      -1.1,
+      -0.8
+     ],
+     "max": [
+      0.8,
+      1.1,
+      0.8
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.43703703703703706,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.06,
+      0
+     ],
+     "rotation": [
+      3.1416,
+      0,
+      0
+     ],
+     "size": [
+      0.24,
+      0.12,
+      0.24
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.37,
+      0.06
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.42,
+      0.357,
+      0.5
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.8,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.87,
+      0.02
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.1764,
+      0.16,
+      0.5
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.795,
+      -0.1
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.1428,
+      0.08,
+      0.35
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.23,
+      -0.45,
+      0.11
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.13,
+      0.04,
+      0.13
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.19,
+      -0.465,
+      0.2385
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.08,
+      0.06,
+      0.25
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.23,
+      -0.45,
+      0.11
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.13,
+      0.04,
+      0.13
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      -0.19,
+      -0.465,
+      0.2385
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.08,
+      0.06,
+      0.25
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.5,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.254,
+      0.4185
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.06,
+      0.36,
+      0.672
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "upper_wing",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "sweep",
+     "kind": "PIVOT",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.22,
+     "extend": 0.0
+    },
+    {
+     "name": "flap",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.13749999999999998,
+     "extend": 0.0
+    },
+    {
+     "name": "twist",
+     "kind": "PIVOT",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.22,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "elbow",
+     "position": [
+      0,
+      -0.8,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      -1
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "ter",
+     "position": [
+      -0.11,
+      -0.08,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      -1
+     ],
+     "mirror": "NONE",
+     "count": 5,
+     "step": [
+      0,
+      -0.22,
+      -0.012
+     ]
+    },
+    {
+     "name": "lcv",
+     "position": [
+      -0.11,
+      -0.048,
+      -0.05
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      -1
+     ],
+     "mirror": "NONE",
+     "count": 5,
+     "step": [
+      0,
+      -0.218,
+      -0.012
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      -0.022,
+      -0.4,
+      0
+     ],
+     "rotation": [
+      0,
+      1.5708,
+      0
+     ],
+     "size": [
+      0.121,
+      0.8,
+      0.22
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0.099,
+      -0.4,
+      0
+     ],
+     "rotation": [
+      0,
+      1.5708,
+      0
+     ],
+     "size": [
+      0.088,
+      0.8,
+      0.066
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "fore_wing",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "elbow",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.061875,
+     "extend": 0.0
+    },
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "roll",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "wrist",
+     "position": [
+      0,
+      -1,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "sec",
+     "position": [
+      0,
+      0.12,
+      -0.09
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 7,
+     "step": [
+      0.012,
+      -0.2067,
+      0
+     ]
+    },
+    {
+     "name": "gcv",
+     "position": [
+      0.05,
+      0.1,
+      -0.09
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 7,
+     "step": [
+      0.012,
+      -0.2,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.5,
+      -0.018
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.099,
+      1,
+      0.18
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.5,
+      0.081
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.072,
+      1,
+      0.054
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "hand",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "wrist",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.061875,
+     "extend": 0.0
+    },
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "roll",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "pri",
+     "position": [
+      -0.1,
+      0.09,
+      -0.13
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 7,
+     "step": [
+      0.006,
+      -0.115,
+      0
+     ]
+    },
+    {
+     "name": "pcv",
+     "position": [
+      0.05,
+      -0.024,
+      -0.13
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 5,
+     "step": [
+      0.012,
+      -0.1365,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.5,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.3,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.1,
+      0.6,
+      0.26
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "ter_feather",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      0,
+      0
+     ],
+     "max": [
+      3.2,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "flex",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "vent",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.035,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.042,
+      0.09,
+      0.0541
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.294,
+      0.0845
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.1691,
+      0.448
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.294,
+      -0.0845
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.03,
+      0.1691,
+      0.448
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.997,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.609,
+      0.0845
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.1691,
+      0.182
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.997,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.609,
+      -0.0845
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.03,
+      0.1691,
+      0.182
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "lcv_feather",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      0,
+      0
+     ],
+     "max": [
+      3.2,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "flex",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "vent",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.23,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.42,
+      0.28
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "sec_feather",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      0,
+      0
+     ],
+     "max": [
+      3.2,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "flex",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "vent",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.055,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.042,
+      0.13,
+      0.062
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.462,
+      0.0968
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.1936,
+      0.704
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.462,
+      -0.0968
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.03,
+      0.1936,
+      0.704
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.9974,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.957,
+      0.0968
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.1936,
+      0.286
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.9974,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.957,
+      -0.0968
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.03,
+      0.1936,
+      0.286
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "gcv_feather",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      0,
+      0
+     ],
+     "max": [
+      3.2,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "flex",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "vent",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.27,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.5,
+      0.3
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "pri_feather",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      0,
+      0
+     ],
+     "max": [
+      3.2,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "flex",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "vent",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.0775,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.042,
+      0.175,
+      0.0645
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.651,
+      0.1007
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.2014,
+      0.992
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.651,
+      -0.1007
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.03,
+      0.2014,
+      0.992
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.9975,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -1.3485,
+      0.1007
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.2014,
+      0.403
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.9975,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -1.3485,
+      -0.1007
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.03,
+      0.2014,
+      0.403
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "pcv_feather",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      0,
+      0
+     ],
+     "max": [
+      3.2,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "flex",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "vent",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.27,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.03,
+      0.5,
+      0.2694
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "tail_hub",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "tail",
+     "kind": "BALL",
+     "twist": 0.0,
+     "min": [
+      -0.7,
+      -0.6,
+      -0.7
+     ],
+     "max": [
+      0.7,
+      0.6,
+      0.7
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.37037037037037035,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "plumes",
+     "position": [
+      0,
+      -0.46,
+      0.225
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      -1
+     ],
+     "mirror": "NONE",
+     "count": 7,
+     "step": [
+      0,
+      0,
+      -0.075
+     ]
+    },
+    {
+     "name": "ribbons",
+     "position": [
+      -0.11,
+      -0.36,
+      -0.3925
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 2,
+     "step": [
+      0.22,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.3,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.18,
+      0
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.5,
+      0.16,
+      0.36
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.32,
+      0
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.26,
+      0.625,
+      0.12
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.42,
+      -0.2825
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.24,
+      0.035,
+      0.26
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.42,
+      0.2825
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.24,
+      0.035,
+      0.26
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.46,
+      0
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.064,
+      0.645,
+      0.064
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.198,
+      -0.3325
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.3,
+      0.05,
+      0.324
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "plume",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "fan",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "bend",
+     "position": [
+      0,
+      -0.386,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      1
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.14,
+      0.06,
+      0.14
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.221,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.042,
+      0.35,
+      0.0544
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.206,
+      0.085
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.3
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.206,
+      -0.085
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -3.1416
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.3
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_1",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_2",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_3",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_4",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_5",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_6",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_7",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.249,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.102
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.249,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.102
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.1958,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.085,
+      0.114,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.168
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.1958,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.085,
+      0.114,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.17,
+      0.168
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_8",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.4286,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.0624,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.1248,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.4286,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.0624,
+      0.165,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.1248,
+      0.27
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "vane_9",
+   "length": 0.33,
+   "joints": [
+    {
+     "name": "bend",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.9916,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0.0297,
+      0.15,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      -1.5708
+     ],
+     "size": [
+      0.06,
+      0.0594,
+      0.3
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "WEDGE",
+     "param": 0.9916,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      -0.0297,
+      0.15,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      1.5708
+     ],
+     "size": [
+      0.06,
+      0.0594,
+      0.3
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "ribbon_root",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "swing",
+     "kind": "BALL",
+     "twist": 0.0,
+     "min": [
+      -0.6,
+      -0.6,
+      -0.6
+     ],
+     "max": [
+      0.6,
+      0.6,
+      0.6
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.05185185185185185,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "tip",
+     "position": [
+      0,
+      -0.17,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      -0.04
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.09,
+      0
+     ],
+     "rotation": [
+      -3.1416,
+      0,
+      0
+     ],
+     "size": [
+      0.07,
+      0.14,
+      0.07
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.14,
+      0
+     ],
+     "rotation": [
+      -1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.07,
+      0.05,
+      0.05
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "streamer",
+   "length": 0.59,
+   "joints": [
+    {
+     "name": "pitch",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "sway",
+     "kind": "HINGE",
+     "twist": 1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    },
+    {
+     "name": "roll",
+     "kind": "PIVOT",
+     "twist": -1.5708,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      0.295,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.2,
+      0.55,
+      0.07
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "ocellus",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "pitch",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.06,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.05,
+      0.14,
+      0.03
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.38,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.52,
+      0.03,
+      0.52
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    },
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.3384,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.234,
+      0.06,
+      0.234
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "thigh",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "swing",
+     "kind": "PIVOT",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.18,
+     "extend": 0.0
+    },
+    {
+     "name": "splay",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.11249999999999999,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "knee",
+     "position": [
+      0,
+      -0.22,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      0,
+      0,
+      -1
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.1,
+      0
+     ],
+     "rotation": [
+      0,
+      1.5708,
+      0
+     ],
+     "size": [
+      0.18,
+      0.28,
+      0.198
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "shin",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "knee",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.08125,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "ankle",
+     "position": [
+      0,
+      -0.24,
+      0
+     ],
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "CYLINDER",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.12,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.13,
+      0.24,
+      0.13
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "foot",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "ankle",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0625,
+     "extend": 0.0
+    },
+    {
+     "name": "twist",
+     "kind": "PIVOT",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [
+    {
+     "name": "toe_l",
+     "position": [
+      -0.0376,
+      -0.055,
+      0.0706
+     ],
+     "normal": [
+      -0.4255,
+      -0.4226,
+      0.8002
+     ],
+     "forward": [
+      0.8829,
+      0,
+      0.4695
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "toe_m",
+     "position": [
+      0,
+      -0.055,
+      0.08
+     ],
+     "normal": [
+      0,
+      -0.4226,
+      0.9063
+     ],
+     "forward": [
+      1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "toe_r",
+     "position": [
+      0.0376,
+      -0.055,
+      0.0706
+     ],
+     "normal": [
+      0.4255,
+      -0.4226,
+      0.8002
+     ],
+     "forward": [
+      0.8829,
+      0,
+      -0.4695
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "toe_back",
+     "position": [
+      0,
+      -0.055,
+      -0.08
+     ],
+     "normal": [
+      0,
+      -0.4226,
+      -0.9063
+     ],
+     "forward": [
+      -1,
+      0,
+      0
+     ],
+     "mirror": "NONE",
+     "count": 0,
+     "step": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      -0.05,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.2,
+      0.1,
+      0.2
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "toe",
+   "length": 0.2,
+   "joints": [
+    {
+     "name": "curl",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      0.1,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.065,
+      0.22,
+      0.078
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "toe_claw",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "curl",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.85,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.162,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.055,
+      0.099,
+      0.304
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "thumb",
+   "length": 0.17,
+   "joints": [
+    {
+     "name": "curl",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "BOX",
+     "param": 0.0,
+     "stretch": false,
+     "glow": false,
+     "position": [
+      0,
+      0.085,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.104,
+      0.19,
+      0.1248
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  },
+  {
+   "name": "thumb_claw",
+   "length": 0.0,
+   "joints": [
+    {
+     "name": "curl",
+     "kind": "HINGE",
+     "twist": 0.0,
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      0,
+      0,
+      0
+     ],
+     "flip": [
+      false,
+      false,
+      false
+     ],
+     "gap": [
+      0.0,
+      0.0
+     ],
+     "size": 0.0,
+     "extend": 0.0
+    }
+   ],
+   "slots": [],
+   "shapes": [
+    {
+     "unit": "WEDGE",
+     "param": 0.85,
+     "stretch": false,
+     "glow": true,
+     "position": [
+      0,
+      -0.138,
+      0
+     ],
+     "rotation": [
+      1.5708,
+      0,
+      0
+     ],
+     "size": [
+      0.088,
+      0.1584,
+      0.256
+     ],
+     "mirror": "NONE",
+     "ride": 0
+    }
+   ]
+  }
+ ],
+ "assembly": [
+  {
+   "name": "flight",
+   "part": "flight",
+   "parent": "",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "chest",
+   "part": "chest",
+   "parent": "flight",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "head",
+   "part": "head",
+   "parent": "chest",
+   "slot": "neck",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "belly",
+   "part": "belly",
+   "parent": "chest",
+   "slot": "waist",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "tail",
+   "part": "tail_hub",
+   "parent": "belly",
+   "slot": "tail",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "plume",
+   "part": "plume",
+   "parent": "tail",
+   "slot": "plumes",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_1",
+   "part": "vane_1",
+   "parent": "plume",
+   "slot": "bend",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_2",
+   "part": "vane_2",
+   "parent": "vane_1",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_3",
+   "part": "vane_3",
+   "parent": "vane_2",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_4",
+   "part": "vane_4",
+   "parent": "vane_3",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_5",
+   "part": "vane_5",
+   "parent": "vane_4",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_6",
+   "part": "vane_6",
+   "parent": "vane_5",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_7",
+   "part": "vane_7",
+   "parent": "vane_6",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_8",
+   "part": "vane_8",
+   "parent": "vane_7",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "vane_9",
+   "part": "vane_9",
+   "parent": "vane_8",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "ribbon",
+   "part": "ribbon_root",
+   "parent": "tail",
+   "slot": "ribbons",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "streamer",
+   "part": "streamer",
+   "parent": "ribbon",
+   "slot": "tip",
+   "twist": 0.0,
+   "repeat": 10,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "eye",
+   "part": "ocellus",
+   "parent": "streamer",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "wing",
+   "part": "upper_wing",
+   "parent": "chest",
+   "slot": "shoulder",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "fore",
+   "part": "fore_wing",
+   "parent": "wing",
+   "slot": "elbow",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "hand",
+   "part": "hand",
+   "parent": "fore",
+   "slot": "wrist",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "ter",
+   "part": "ter_feather",
+   "parent": "wing",
+   "slot": "ter",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 1.1145,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "lcv",
+   "part": "lcv_feather",
+   "parent": "wing",
+   "slot": "lcv",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "sec",
+   "part": "sec_feather",
+   "parent": "fore",
+   "slot": "sec",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 1.0435,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "gcv",
+   "part": "gcv_feather",
+   "parent": "fore",
+   "slot": "gcv",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "pri",
+   "part": "pri_feather",
+   "parent": "hand",
+   "slot": "pri",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 1.0601,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "pcv",
+   "part": "pcv_feather",
+   "parent": "hand",
+   "slot": "pcv",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 1.0194,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "thigh",
+   "part": "thigh",
+   "parent": "belly",
+   "slot": "hip",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "shin",
+   "part": "shin",
+   "parent": "thigh",
+   "slot": "knee",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "foot",
+   "part": "foot",
+   "parent": "shin",
+   "slot": "ankle",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_l",
+   "part": "toe",
+   "parent": "foot",
+   "slot": "toe_l",
+   "twist": 0.0,
+   "repeat": 2,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_l_claw",
+   "part": "toe_claw",
+   "parent": "toe_l",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_m",
+   "part": "toe",
+   "parent": "foot",
+   "slot": "toe_m",
+   "twist": 0.0,
+   "repeat": 2,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_m_claw",
+   "part": "toe_claw",
+   "parent": "toe_m",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_r",
+   "part": "toe",
+   "parent": "foot",
+   "slot": "toe_r",
+   "twist": 0.0,
+   "repeat": 2,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_r_claw",
+   "part": "toe_claw",
+   "parent": "toe_r",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_back",
+   "part": "thumb",
+   "parent": "foot",
+   "slot": "toe_back",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  },
+  {
+   "name": "toe_back_claw",
+   "part": "thumb_claw",
+   "parent": "toe_back",
+   "slot": "",
+   "twist": 0.0,
+   "repeat": 0,
+   "taper": 0.0,
+   "rig": {
+    "props": [],
+    "drives": []
+   }
+  }
+ ],
+ "pose": [
+  {
+   "name": "flight.body",
+   "values": [
+    0,
+    0,
+    0.1745
+   ]
+  },
+  {
+   "name": "head.neck",
+   "values": [
+    0,
+    0,
+    -0.15
+   ]
+  },
+  {
+   "name": "tail.tail",
+   "values": [
+    0,
+    0,
+    0.1047
+   ]
+  },
+  {
+   "name": "l_wing.sweep",
+   "values": [
+    0.1396
+   ]
+  },
+  {
+   "name": "r_wing.sweep",
+   "values": [
+    0.1396
+   ]
+  },
+  {
+   "name": "l_wing.flap",
+   "values": [
+    -1.3963
+   ]
+  },
+  {
+   "name": "r_wing.flap",
+   "values": [
+    -1.3963
+   ]
+  },
+  {
+   "name": "l_fore.elbow",
+   "values": [
+    -0.1745
+   ]
+  },
+  {
+   "name": "r_fore.elbow",
+   "values": [
+    -0.1745
+   ]
+  },
+  {
+   "name": "l_hand.wrist",
+   "values": [
+    0.384
+   ]
+  },
+  {
+   "name": "r_hand.wrist",
+   "values": [
+    0.384
+   ]
+  },
+  {
+   "name": "l_thigh.swing",
+   "values": [
+    0.9599
+   ]
+  },
+  {
+   "name": "r_thigh.swing",
+   "values": [
+    0.9599
+   ]
+  },
+  {
+   "name": "l_thigh.splay",
+   "values": [
+    -1.5708
+   ]
+  },
+  {
+   "name": "r_thigh.splay",
+   "values": [
+    -1.5708
+   ]
+  },
+  {
+   "name": "l_shin.knee",
+   "values": [
+    1.7279
+   ]
+  },
+  {
+   "name": "r_shin.knee",
+   "values": [
+    1.7279
+   ]
+  },
+  {
+   "name": "l_toe_l_1.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_l_1.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_l_2.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_l_2.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_m_1.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_m_1.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_m_2.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_m_2.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_r_1.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_r_1.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_r_2.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_r_2.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_back.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "r_toe_back.curl",
+   "values": [
+    0.3142
+   ]
+  },
+  {
+   "name": "l_toe_l_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "r_toe_l_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "l_toe_m_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "r_toe_m_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "l_toe_r_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "r_toe_r_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "l_toe_back_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "r_toe_back_claw.curl",
+   "values": [
+    0.576
+   ]
+  },
+  {
+   "name": "l_ter_1.fan",
+   "values": [
+    1.3614
+   ]
+  },
+  {
+   "name": "r_ter_1.fan",
+   "values": [
+    1.3614
+   ]
+  },
+  {
+   "name": "l_ter_2.fan",
+   "values": [
+    1.4050328699999999
+   ]
+  },
+  {
+   "name": "r_ter_2.fan",
+   "values": [
+    1.4050328699999999
+   ]
+  },
+  {
+   "name": "l_ter_3.fan",
+   "values": [
+    1.44866574
+   ]
+  },
+  {
+   "name": "r_ter_3.fan",
+   "values": [
+    1.44866574
+   ]
+  },
+  {
+   "name": "l_ter_4.fan",
+   "values": [
+    1.4922986100000002
+   ]
+  },
+  {
+   "name": "r_ter_4.fan",
+   "values": [
+    1.4922986100000002
+   ]
+  },
+  {
+   "name": "l_ter_5.fan",
+   "values": [
+    1.5359314800000001
+   ]
+  },
+  {
+   "name": "r_ter_5.fan",
+   "values": [
+    1.5359314800000001
+   ]
+  },
+  {
+   "name": "l_lcv_1.fan",
+   "values": [
+    1.3614
+   ]
+  },
+  {
+   "name": "r_lcv_1.fan",
+   "values": [
+    1.3614
+   ]
+  },
+  {
+   "name": "l_lcv_2.fan",
+   "values": [
+    1.4050328699999999
+   ]
+  },
+  {
+   "name": "r_lcv_2.fan",
+   "values": [
+    1.4050328699999999
+   ]
+  },
+  {
+   "name": "l_lcv_3.fan",
+   "values": [
+    1.44866574
+   ]
+  },
+  {
+   "name": "r_lcv_3.fan",
+   "values": [
+    1.44866574
+   ]
+  },
+  {
+   "name": "l_lcv_4.fan",
+   "values": [
+    1.4922986100000002
+   ]
+  },
+  {
+   "name": "r_lcv_4.fan",
+   "values": [
+    1.4922986100000002
+   ]
+  },
+  {
+   "name": "l_lcv_5.fan",
+   "values": [
+    1.5359314800000001
+   ]
+  },
+  {
+   "name": "r_lcv_5.fan",
+   "values": [
+    1.5359314800000001
+   ]
+  },
+  {
+   "name": "l_sec_1.fan",
+   "values": [
+    1.5708
+   ]
+  },
+  {
+   "name": "r_sec_1.fan",
+   "values": [
+    1.5708
+   ]
+  },
+  {
+   "name": "l_sec_2.fan",
+   "values": [
+    1.55624392
+   ]
+  },
+  {
+   "name": "r_sec_2.fan",
+   "values": [
+    1.55624392
+   ]
+  },
+  {
+   "name": "l_sec_3.fan",
+   "values": [
+    1.54168784
+   ]
+  },
+  {
+   "name": "r_sec_3.fan",
+   "values": [
+    1.54168784
+   ]
+  },
+  {
+   "name": "l_sec_4.fan",
+   "values": [
+    1.5271317599999998
+   ]
+  },
+  {
+   "name": "r_sec_4.fan",
+   "values": [
+    1.5271317599999998
+   ]
+  },
+  {
+   "name": "l_sec_5.fan",
+   "values": [
+    1.5125756799999999
+   ]
+  },
+  {
+   "name": "r_sec_5.fan",
+   "values": [
+    1.5125756799999999
+   ]
+  },
+  {
+   "name": "l_sec_6.fan",
+   "values": [
+    1.4980196
+   ]
+  },
+  {
+   "name": "r_sec_6.fan",
+   "values": [
+    1.4980196
+   ]
+  },
+  {
+   "name": "l_sec_7.fan",
+   "values": [
+    1.48346352
+   ]
+  },
+  {
+   "name": "r_sec_7.fan",
+   "values": [
+    1.48346352
+   ]
+  },
+  {
+   "name": "l_gcv_1.fan",
+   "values": [
+    1.5708
+   ]
+  },
+  {
+   "name": "r_gcv_1.fan",
+   "values": [
+    1.5708
+   ]
+  },
+  {
+   "name": "l_gcv_2.fan",
+   "values": [
+    1.55624392
+   ]
+  },
+  {
+   "name": "r_gcv_2.fan",
+   "values": [
+    1.55624392
+   ]
+  },
+  {
+   "name": "l_gcv_3.fan",
+   "values": [
+    1.54168784
+   ]
+  },
+  {
+   "name": "r_gcv_3.fan",
+   "values": [
+    1.54168784
+   ]
+  },
+  {
+   "name": "l_gcv_4.fan",
+   "values": [
+    1.5271317599999998
+   ]
+  },
+  {
+   "name": "r_gcv_4.fan",
+   "values": [
+    1.5271317599999998
+   ]
+  },
+  {
+   "name": "l_gcv_5.fan",
+   "values": [
+    1.5125756799999999
+   ]
+  },
+  {
+   "name": "r_gcv_5.fan",
+   "values": [
+    1.5125756799999999
+   ]
+  },
+  {
+   "name": "l_gcv_6.fan",
+   "values": [
+    1.4980196
+   ]
+  },
+  {
+   "name": "r_gcv_6.fan",
+   "values": [
+    1.4980196
+   ]
+  },
+  {
+   "name": "l_gcv_7.fan",
+   "values": [
+    1.48346352
+   ]
+  },
+  {
+   "name": "r_gcv_7.fan",
+   "values": [
+    1.48346352
+   ]
+  },
+  {
+   "name": "l_pri_1.fan",
+   "values": [
+    1.2915
+   ]
+  },
+  {
+   "name": "r_pri_1.fan",
+   "values": [
+    1.2915
+   ]
+  },
+  {
+   "name": "l_pri_2.fan",
+   "values": [
+    1.1024244
+   ]
+  },
+  {
+   "name": "r_pri_2.fan",
+   "values": [
+    1.1024244
+   ]
+  },
+  {
+   "name": "l_pri_3.fan",
+   "values": [
+    0.9133488000000002
+   ]
+  },
+  {
+   "name": "r_pri_3.fan",
+   "values": [
+    0.9133488000000002
+   ]
+  },
+  {
+   "name": "l_pri_4.fan",
+   "values": [
+    0.7242732000000001
+   ]
+  },
+  {
+   "name": "r_pri_4.fan",
+   "values": [
+    0.7242732000000001
+   ]
+  },
+  {
+   "name": "l_pri_5.fan",
+   "values": [
+    0.5351976000000002
+   ]
+  },
+  {
+   "name": "r_pri_5.fan",
+   "values": [
+    0.5351976000000002
+   ]
+  },
+  {
+   "name": "l_pri_6.fan",
+   "values": [
+    0.34612200000000004
+   ]
+  },
+  {
+   "name": "r_pri_6.fan",
+   "values": [
+    0.34612200000000004
+   ]
+  },
+  {
+   "name": "l_pri_7.fan",
+   "values": [
+    0.15704640000000006
+   ]
+  },
+  {
+   "name": "r_pri_7.fan",
+   "values": [
+    0.15704640000000006
+   ]
+  },
+  {
+   "name": "l_pcv_1.fan",
+   "values": [
+    1.2915
+   ]
+  },
+  {
+   "name": "r_pcv_1.fan",
+   "values": [
+    1.2915
+   ]
+  },
+  {
+   "name": "l_pcv_2.fan",
+   "values": [
+    1.0078866
+   ]
+  },
+  {
+   "name": "r_pcv_2.fan",
+   "values": [
+    1.0078866
+   ]
+  },
+  {
+   "name": "l_pcv_3.fan",
+   "values": [
+    0.7242732000000001
+   ]
+  },
+  {
+   "name": "r_pcv_3.fan",
+   "values": [
+    0.7242732000000001
+   ]
+  },
+  {
+   "name": "l_pcv_4.fan",
+   "values": [
+    0.4406598000000001
+   ]
+  },
+  {
+   "name": "r_pcv_4.fan",
+   "values": [
+    0.4406598000000001
+   ]
+  },
+  {
+   "name": "l_pcv_5.fan",
+   "values": [
+    0.15704640000000006
+   ]
+  },
+  {
+   "name": "r_pcv_5.fan",
+   "values": [
+    0.15704640000000006
+   ]
+  },
+  {
+   "name": "plume_1.fan",
+   "values": [
+    -0.5027
+   ]
+  },
+  {
+   "name": "plume_2.fan",
+   "values": [
+    -0.3351333333333334
+   ]
+  },
+  {
+   "name": "plume_3.fan",
+   "values": [
+    -0.1675666666666667
+   ]
+  },
+  {
+   "name": "plume_4.fan",
+   "values": [
+    0.0
+   ]
+  },
+  {
+   "name": "plume_5.fan",
+   "values": [
+    0.16756666666666664
+   ]
+  },
+  {
+   "name": "plume_6.fan",
+   "values": [
+    0.3351333333333334
+   ]
+  },
+  {
+   "name": "plume_7.fan",
+   "values": [
+    0.5027
+   ]
+  },
+  {
+   "name": "ribbon_1.swing",
+   "values": [
+    -0.1396,
+    -0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "ribbon_2.swing",
+   "values": [
+    0.1396,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "clips": []
+}
