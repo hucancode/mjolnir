@@ -85,10 +85,41 @@ ray_aabb_intersection :: #force_inline proc "contextless" (
 ) -> (
   t_near, t_far: f32,
 ) {
-  t1 := (aabb.min - origin) * inv_dir
-  t2 := (aabb.max - origin) * inv_dir
-  lo, hi := linalg.min(t1, t2), linalg.max(t1, t2)
-  return max(lo.x, lo.y, lo.z), min(hi.x, hi.y, hi.z)
+  return ray_aabb_interval(origin, inv_dir, aabb, inverse = true)
+}
+
+// The BVH can divide by the original direction to avoid rounding or overflowing
+// a reciprocal. Callers with a precomputed inverse use the same slab checks.
+@(private)
+ray_aabb_interval :: #force_inline proc "contextless" (
+  origin, dir: [3]f32,
+  aabb: Aabb,
+  $inverse: bool,
+) -> (
+  t_near, t_far: f32,
+) {
+  t_near, t_far = -math.INF_F32, math.INF_F32
+  #unroll for ax in 0 ..< 3 {
+    d := dir[ax]
+    parallel := abs(d) == math.INF_F32 when inverse else d == 0
+    if parallel {
+      // A parallel ray stays at its starting coordinate, including on either face.
+      if origin[ax] < aabb.min[ax] || origin[ax] > aabb.max[ax] do return 1, 0
+    } else {
+      t1, t2 := aabb.min[ax] - origin[ax], aabb.max[ax] - origin[ax]
+      if d < 0 do t1, t2 = t2, t1
+      when inverse {
+        t1 *= d
+        t2 *= d
+      } else {
+        t1 /= d
+        t2 /= d
+      }
+      t_near = max(t_near, t1)
+      t_far = min(t_far, t2)
+    }
+  }
+  return
 }
 
 // Obb is an oriented bounding box.
