@@ -1,4 +1,4 @@
-package design
+package joints
 
 import "../../../mjolnir/geometry"
 import "../../../mjolnir/mech"
@@ -120,32 +120,6 @@ hardware_gap :: proc(h: Hardware) -> [2]f32 {
   case .PIN, .SLIDE:
   }
   return {}
-}
-
-// hardware_width is how wide a kind's hardware is at size 1: what its size is fitted against.
-hardware_width :: proc(kind: JointKind) -> f32 {
-  switch kind {
-  case .HINGE, .CARDAN, .DISC:
-    return 1.6
-  case .BALL:
-    return 1.35
-  case .PIN, .PIVOT, .SLIDE:
-  }
-  return 1
-}
-
-// hardware_plate is the radius of the plate on the top (the female side) or bottom of a hinge-like joint, or of a
-// pivot's or ball's flange: what the plates a stack of joints meets at have to match.
-hardware_plate :: proc(h: Hardware, top: bool) -> f32 {
-  d := hardware_dims(h)
-  switch h.kind {
-  case .PIVOT, .BALL:
-    return d.flange_w / 2
-  case .HINGE, .PIN, .CARDAN, .DISC:
-    return math.hypot((jaw_width(d) if top else d.jaw) + 2 * d.lug_t, d.lug_d) / 2
-  case .SLIDE:
-  }
-  return 0
 }
 
 // hardware_shapes are the shapes of joint hardware `h`, each riding the frame it belongs to, the joint's own frame
@@ -276,65 +250,4 @@ ball_male :: proc(out: ^[dynamic]Shape, ride: i32, d: Dims) {
   add(out, ride, .SPHERE, {2 * d.ball_r, 2 * d.ball_r, 2 * d.ball_r}, {})
   cylinder(out, ride, d.stud_r, top)
   cylinder(out, ride, d.flange_w * 0.375, d.flange_t, {0, top, 0})
-}
-
-// joint_rig is joint `j` bolted onto `socket` of a holder bone, the rig's bone 0 at rest at the origin: the joint's
-// bones and channels, and, when `j.size` is set, the hardware of `look` dressing them, its gaps the hardware's.
-joint_rig :: proc(j: PartJoint, socket: geometry.Face, look: Hardware) -> Body {
-  joint := j
-  shapes: []Shape
-  if j.size > 0 {
-    spec := look
-    spec.kind, spec.size, spec.min, spec.max, spec.extend, spec.holder, spec.first = j.kind, j.size, j.min, j.max, j.extend, 1, 2
-    joint.gap = hardware_gap(spec)
-    shapes = hardware_shapes(spec, context.temp_allocator)
-  }
-  joints := []PartJoint{joint}
-  slots := []Slot{{name = "socket", position = socket.position, normal = socket.normal, forward = socket.forward}}
-  parts := []Part{{name = "holder", slots = slots}, {name = "part", joints = joints, shapes = shapes}}
-  assembly := []Instance{{name = "holder", part = "holder"}, {name = "part", part = "part", parent = "holder", slot = "socket"}}
-  m := build({parts = parts, assembly = assembly})
-  root := transmute(mech.Mat)m.rig.bones[0].rest
-  m.rig.bones[0].rest = transmute([16]f32)mech.IDENTITY
-  for &b in m.rig.bones[1:] do if b.parent == 0 do b.rest = transmute([16]f32)(root * transmute(mech.Mat)b.rest)
-  for &n in m.rig.nodes do if n.bone == 0 do n.local = transmute([16]f32)(root * transmute(mech.Mat)n.local)
-  return m
-}
-
-// JOINT_FRAMES is how many bones (frames) each kind of joint turns on.
-@(rodata)
-JOINT_FRAMES := [JointKind]i32 {
-  .HINGE  = 1,
-  .PIN    = 1,
-  .CARDAN = 2,
-  .BALL   = 1,
-  .PIVOT  = 1,
-  .SLIDE  = 1,
-  .DISC   = 3,
-}
-
-// dress is `model`, in the temp allocator, with every joint that has a `size` given the gap and the hardware that size fits, on the part's
-// shapes riding the joint's frames; each joint of a part bolts onto the one before it.
-dress :: proc(model: Model) -> Model {
-  out := model
-  out.parts = make([]Part, len(model.parts), context.temp_allocator)
-  for part, i in model.parts {
-    dressed := part
-    dressed.joints = make([]PartJoint, len(part.joints), context.temp_allocator)
-    shapes := make([dynamic]Shape, context.temp_allocator)
-    append(&shapes, ..part.shapes)
-    frames: i32
-    for j, k in part.joints {
-      dressed.joints[k] = j
-      if j.size > 0 {
-        spec := Hardware{kind = j.kind, size = j.size, min = j.min, max = j.max, extend = j.extend, holder = 1 if frames == 0 else -(frames + 1), first = frames + 2}
-        dressed.joints[k].gap = hardware_gap(spec)
-        append(&shapes, ..hardware_shapes(spec, context.temp_allocator))
-      }
-      frames += JOINT_FRAMES[j.kind]
-    }
-    dressed.shapes = shapes[:]
-    out.parts[i] = dressed
-  }
-  return out
 }

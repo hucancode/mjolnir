@@ -10,9 +10,16 @@ from decimal import Decimal
 import mathutils
 
 C4 = mathutils.Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+# a unit stands on its origin in Blender: its height (the engine's y) up Blender's z, lifted by `lift` onto z = 0
+SEAT_TURN = mathutils.Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 # the engine turns a bone about x, then y, then z, each about the turned axes: Rx @ Ry @ Rz, Blender's ZYX
 BONE_EULER_ORDER = "ZYX"
 AXES = ["ROTATE_X", "ROTATE_Y", "ROTATE_Z", "MOVE_X", "MOVE_Y", "MOVE_Z"]
+
+
+def seat(lift):
+    """The engine's unit space as Blender's meshes have it: turned upright and lifted by `lift`."""
+    return mathutils.Matrix.Translation((0, 0, lift)) @ SEAT_TURN
 
 
 def axis_path(axis):

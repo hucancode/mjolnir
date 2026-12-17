@@ -1,9 +1,7 @@
-// mech is the command line a mech authoring tool (the Blender add-on) asks what the engine makes of a rig: it bakes a
-// design into the flat rig, makes unit meshes and joints, and checks a rig's look and a tool's numbers against the
-// engine's. Every answer is JSON on stdout; what it could not make goes to stderr.
+// mech is the command line a mech authoring tool (the Blender add-on) asks what the engine makes of a rig: it makes
+// unit meshes and joints, and checks a rig's look and a tool's numbers against the engine's. Every answer is JSON on
+// stdout; what it could not make goes to stderr.
 //
-//   mech bake DESIGN.json        the flat rig (.mech) a design builds into
-//   mech dress DESIGN.json       the same with the hardware every sized joint of the design fits
 //   mech unit NAME PARAM [raw]   one unit mesh, sized so scaling it by a shape's size gives the shape (raw: as a node scales it)
 //   mech joint                   a joint (JointSpec as JSON on stdin) as a rig whose bone 0 is what holds it, and where
 //                                its look fails its stops
@@ -19,7 +17,7 @@ import "core:strconv"
 import "core:strings"
 import "../../mjolnir/geometry"
 import "../../mjolnir/mech"
-import "design"
+import "joints"
 
 Matrix :: [16]f32
 
@@ -30,9 +28,9 @@ Mesh :: struct {
 }
 
 JointSpec :: struct {
-  joint:  design.PartJoint,
+  joint:  joints.Joint,
   socket: geometry.Face,
-  look:   design.Hardware,
+  look:   joints.Hardware,
 }
 
 // Joint is a joint made by `mech joint` and the problems its look has over its stops.
@@ -85,15 +83,6 @@ read :: proc(path: string) -> ([]u8, bool) {
   return data, err == nil
 }
 
-bake :: proc(path: string, dressed: bool) -> bool {
-  model, ok := design.model_load(read(path) or_return)
-  if !ok do return false
-  body := design.build(design.dress(model) if dressed else model)
-  data := mech.rig_save(body.rig) or_return
-  fmt.print(string(data))
-  return true
-}
-
 unit :: proc(name, param: string, raw: bool) -> bool {
   u := fmt.string_to_enum_value(mech.Unit, name) or_return
   p, _ := strconv.parse_f32(param)
@@ -108,8 +97,8 @@ joint :: proc() -> bool {
   data, err := os.read_entire_file(os.stdin, context.allocator)
   spec: JointSpec
   if err != nil || json.unmarshal(data, &spec) != nil do return false
-  body := design.joint_rig(spec.joint, spec.socket, spec.look)
-  return emit(Joint{body.rig, rig_check(body.rig)})
+  rig := joints.joint_rig(spec.joint, spec.socket, spec.look)
+  return emit(Joint{rig, rig_check(rig)})
 }
 
 check :: proc(path, probe_path: string) -> bool {
@@ -158,10 +147,6 @@ main :: proc() {
   args := os.args[1:]
   ok := false
   switch {
-  case len(args) == 2 && args[0] == "bake":
-    ok = bake(args[1], false)
-  case len(args) == 2 && args[0] == "dress":
-    ok = bake(args[1], true)
   case len(args) >= 3 && args[0] == "unit":
     ok = unit(args[1], args[2], len(args) == 4 && args[3] == "raw")
   case len(args) == 1 && args[0] == "joint":
@@ -169,7 +154,7 @@ main :: proc() {
   case len(args) >= 2 && args[0] == "check":
     ok = check(args[1], args[2] if len(args) == 3 else "")
   case:
-    fmt.eprintln("usage: mech bake DESIGN | dress DESIGN | unit NAME PARAM [raw] | joint | check FILE [PROBE]")
+    fmt.eprintln("usage: mech unit NAME PARAM [raw] | joint | check FILE [PROBE]")
   }
   os.exit(0 if ok else 1)
 }

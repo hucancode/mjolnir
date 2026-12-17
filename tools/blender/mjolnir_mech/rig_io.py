@@ -116,9 +116,9 @@ def read(context, rig):
         o = bpy.data.objects.new(f"node{i:04d}", units.unit_mesh(n["unit"], n["param"]))
         coll.objects.link(o)
         o.parent, o.parent_type, o.parent_bone = arm, "BONE", bones[n["bone"]]["name"]
-        local = convert.matrix(n["local"])
-        o.matrix_basis = mathutils.Matrix.LocRotScale(*local.decompose())
-        o.matrix_parent_inverse = mathutils.Matrix.Translation((0, -BONE_LENGTH, 0)) @ local @ o.matrix_basis.inverted()
+        placed = convert.matrix(n["local"]) @ units.seat(n["unit"], n["param"]).inverted()
+        o.matrix_basis = mathutils.Matrix.LocRotScale(*placed.decompose())
+        o.matrix_parent_inverse = mathutils.Matrix.Translation((0, -BONE_LENGTH, 0)) @ placed @ o.matrix_basis.inverted()
         o.mjolnir_node["unit"], o.mjolnir_node["param"], o.mjolnir_node.glow = units.UNITS.index(n["unit"]), n["param"], n["glow"]
 
     named = [(bones[c["bone"]]["name"], c["axis"]) for c in channels]
@@ -224,7 +224,7 @@ def write(context):
             continue
         held = mathutils.Matrix.Translation((0, arm.data.bones[o.parent_bone].length, 0)) @ o.matrix_parent_inverse
         p = o.mjolnir_node
-        placed.append({"bone": index[o.parent_bone], "unit": p.unit, "param": p.param, "glow": p.glow, "local": convert.flat(held @ o.matrix_basis)})
+        placed.append({"bone": index[o.parent_bone], "unit": p.unit, "param": p.param, "glow": p.glow, "local": convert.flat(held @ o.matrix_basis @ units.seat(p.unit, p.param))})
     if problems:
         raise RigError("\n".join(problems))
 

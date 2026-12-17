@@ -1,5 +1,5 @@
-"""The Mech tab of the 3D view: import and export rigs, add nodes, joints, rigs and couplings at a bone, check the
-hardware against the channels, set the base pose, and choose the clips."""
+"""The Mech tab of the 3D view: import and export rigs, add nodes, joints and couplings at a bone, make parts of the
+mech's limbs and bolt parts onto it, check the hardware against the channels, set the base pose, and choose the clips."""
 import os
 import tempfile
 
@@ -8,10 +8,10 @@ import mathutils
 from bpy.props import EnumProperty, FloatProperty, FloatVectorProperty, StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import anim, cli, convert, hardware, prefab, rig_io, units
+from . import anim, cli, convert, hardware, parts, prefab, rig_io, units
 
 PLANS = os.path.join(os.path.dirname(__file__), "plans")
-FAILED = (anim.ExportError, rig_io.RigError, ValueError, RuntimeError)
+FAILED = (anim.ExportError, rig_io.RigError, parts.PartError, ValueError, RuntimeError)
 
 
 def active_bone(context):
@@ -173,6 +173,11 @@ class MECH_OT_node_add(_AtBone, bpy.types.Operator):
         o.parent, o.parent_type, o.parent_bone = arm, "BONE", bone.name
         o.matrix_world = context.scene.cursor.matrix
         o.mjolnir_node.unit = self.unit
+        for other in context.selected_objects:
+            other.select_set(False)
+        o.select_set(True)
+        context.view_layer.objects.active = o
+        bpy.ops.transform.translate("INVOKE_DEFAULT")
         return {"FINISHED"}
 
 
@@ -209,31 +214,80 @@ class MECH_OT_joint_add(_AtBone, bpy.types.Operator):
         made, problems = hardware.joint(self.name, self.kind, self.lo, self.hi, self.size, self.extend, cursor_socket(context, arm, at))
 
         def change(rig, arm):
-            prefab.merge(rig, made, [b["name"] for b in rig["bones"]].index(at), mathutils.Matrix.Identity(4), lambda n: n.split(".", 1)[1])
+            prefab.merge(rig, made, [b["name"] for b in rig["bones"]].index(at), mathutils.Matrix.Identity(4), lambda n: n)
 
         for p in problems:
             self.report({"WARNING"}, f"{p['fault'].lower()}: {p['bone']} {p['axis']} at {p['value']:.3f}")
         return rebuild(self, context, change)
 
 
-class MECH_OT_attach(_AtBone, bpy.types.Operator, ImportHelper):
-    bl_idname = "mech.attach"
-    bl_label = "Attach Rig"
-    bl_description = "Bolt a .mech onto the active bone at the 3D cursor: its root is the bone, its bones named under a prefix"
-    filename_ext = ".mech"
-    filter_glob: StringProperty(default="*.mech", options={"HIDDEN"})
-    prefix: StringProperty(name="Prefix", default="part")
+class MECH_OT_part_make(_AtBone, bpy.types.Operator):
+    bl_idname = "mech.part_make"
+    bl_label = "Make Part"
+    bl_description = "Copy the active bone, the bones under it and their nodes into a part of its own, an asset standing in the bone's plug frame"
+    bl_options = {"UNDO"}
+
+    name: StringProperty(name="Name", default="part")
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
 
     def execute(self, context):
         arm, bone = active_bone(context)
-        place = prefab.bone_frame(arm, bone.name, context.scene.cursor.matrix)
-        at = bone.name
-        part = rig_io.parse(self.filepath)
+        part = parts.extract(context, arm, bone.name, self.name)
+        part.users_collection[0].asset_mark()
+        return {"FINISHED"}
 
-        def change(rig, arm):
-            prefab.merge(rig, part, [b["name"] for b in rig["bones"]].index(at), place, lambda n: f"{self.prefix}.{n}")
 
-        return rebuild(self, context, change)
+class MECH_OT_bolt(bpy.types.Operator):
+    bl_idname = "mech.bolt"
+    bl_label = "Bolt"
+    bl_description = "Bolt the selected parts onto the mech: each part's origin stands on a node, +Z out, and its first bone joins that node's bone"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        mech = rig_io.armature(context.scene)
+        for part in [o for o in context.selected_objects if o.type == "ARMATURE" and o != mech]:
+            try:
+                parts.bolt(context, mech, part, part.name)
+            except FAILED as e:
+                self.report({"ERROR"}, str(e))
+                return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class MECH_OT_nodes_mirror(bpy.types.Operator):
+    bl_idname = "mech.nodes_mirror"
+    bl_label = "Mirror Nodes"
+    bl_description = "After Armature > Symmetrize: give each bone that has no nodes its mirror bone's nodes, reflected across x"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return rig_io.armature(context.scene) is not None
+
+    def execute(self, context):
+        made = parts.mirror_nodes(context, rig_io.armature(context.scene))
+        self.report({"INFO"}, f"{made} nodes mirrored")
+        return {"FINISHED"}
+
+
+class MECH_OT_snap(bpy.types.Operator):
+    bl_idname = "mech.snap"
+    bl_label = "Snap to Surfaces"
+    bl_description = "Moving anything snaps it flush onto the surface under the mouse, turned to lie on it: a node's origin is its foot, +Z out"
+
+    def execute(self, context):
+        tools = context.scene.tool_settings
+        tools.use_snap = not tools.use_snap
+        tools.snap_elements = {"FACE_PROJECT"}
+        tools.snap_target = "ACTIVE"
+        tools.use_snap_align_rotation = True
+        return {"FINISHED"}
 
 
 class MECH_OT_coupling_add(_AtBone, bpy.types.Operator):
@@ -329,6 +383,9 @@ class MECH_PT_mech(_Panel, bpy.types.Panel):
         row.operator("mech.import", icon="IMPORT")
         row.operator("mech.export", icon="EXPORT")
         col.operator("mech.check", icon="CHECKMARK")
+        col.operator("mech.snap", icon="SNAP_FACE", depress=context.scene.tool_settings.use_snap)
+        col.operator("mech.bolt", icon="LINKED")
+        col.operator("mech.nodes_mirror", icon="MOD_MIRROR")
         row = col.row(align=True)
         row.operator("mech.base_set", icon="POSE_HLT")
         row.operator("mech.base_show", icon="ARMATURE_DATA")
@@ -348,7 +405,7 @@ class MECH_PT_bone(_Panel, bpy.types.Panel):
         col = layout.column(align=True)
         col.menu("MECH_MT_node_add", icon="MESH_CUBE")
         col.operator("mech.joint_add", icon="CONSTRAINT_BONE")
-        col.operator("mech.attach", icon="LINKED")
+        col.operator("mech.part_make", icon="OUTLINER_COLLECTION")
         col.operator("mech.coupling_add", icon="CON_TRANSLIKE")
         row = col.row(align=True)
         row.operator("mech.nodes_edit", icon="EDITMODE_HLT")
@@ -380,7 +437,7 @@ class MECH_PT_clips(_Panel, bpy.types.Panel):
 
 CLASSES = [
     MECH_OT_import, MECH_OT_export, MECH_OT_plan_new, MECH_OT_check, MECH_OT_base_set, MECH_OT_base_show, MECH_OT_node_add,
-    MECH_OT_joint_add, MECH_OT_attach, MECH_OT_coupling_add, MECH_OT_nodes_edit, MECH_OT_nodes_all, MECH_OT_clip_play,
+    MECH_OT_joint_add, MECH_OT_part_make, MECH_OT_bolt, MECH_OT_nodes_mirror, MECH_OT_snap, MECH_OT_coupling_add, MECH_OT_nodes_edit, MECH_OT_nodes_all, MECH_OT_clip_play,
     MECH_MT_node_add, MECH_PT_mech, MECH_PT_bone, MECH_PT_node, MECH_PT_clips,
 ]
 

@@ -4,7 +4,7 @@
 
 The armature a rig reads into must place every bone as the engine does at any pose, inside the stops and past them, with
 its drivers and clips; every F-curve must evaluate in the engine as it does in Blender; a rig read and written again must
-come out the same; and the operators must put joints, rigs and couplings into the rig as the engine reads them.
+come out the same; and the operators must put joints, parts and couplings into the rig as the engine reads them.
 """
 import json
 import math
@@ -19,7 +19,7 @@ import mathutils
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mjolnir_mech
-from mjolnir_mech import anim, convert, prefab, rig_io
+from mjolnir_mech import anim, convert, parts, prefab, rig_io, units
 
 cli, source = sys.argv[sys.argv.index("--") + 1:][:2]
 work = tempfile.mkdtemp(prefix="mechtest")
@@ -230,14 +230,49 @@ rig_io.save(context, jointed)
 blocked = [p for p in json.loads(run("check", jointed).stdout)["problems"] if p["bone"] == "knee" and p["fault"] == "BLOCKED"]
 assert not blocked, ("a joint the engine's rules make clears its stops", blocked)
 
+plans = os.path.join(os.path.dirname(mjolnir_mech.__file__), "plans")
+
+for unit in units.UNITS:
+    for param in (0.0, 0.5, 1.0):
+        zs = [v.co.z for v in units.unit_mesh(unit, param).vertices]
+        assert abs(min(zs)) < TOLERANCE and max(zs) > 0, ("a unit stands on its origin, +Z out", unit, param)
+
 arm = rig_io.armature(scene)
 arm.data.bones.active = arm.data.bones["tail3"]
-plans = os.path.join(os.path.dirname(mjolnir_mech.__file__), "plans")
-arm_plan = rig_io.parse(os.path.join(plans, "arm.mech"))
-assert bpy.ops.mech.attach(filepath=os.path.join(plans, "arm.mech"), prefix="grab") == {"FINISHED"}
-attached = rig_io.write(context)
-assert len(attached["bones"]) == len(made["bones"]) + len(arm_plan["bones"]) - 1, "an attached rig adds its bones but its root, which is the active bone"
-assert sum(b["name"].startswith("grab.") for b in attached["bones"]) == len(arm_plan["bones"]) - 1, "an attached rig's bones are named under its prefix"
+bones_before, nodes_before = len(arm.data.bones), len(rig_io.nodes(arm))
+under = parts.subtree(arm, "tail3")
+assert bpy.ops.mech.part_make("EXEC_DEFAULT", name="grab") == {"FINISHED"}
+part = bpy.data.objects["grab"]
+assert part.users_collection[0].asset_data is not None, "a part is an asset"
+assert len(part.data.bones) == len(under) and len(parts.nodes_on(part, set(under))) == len(parts.nodes_on(arm, set(under))), "a part holds its bone's subtree and the nodes riding it"
+bpy.ops.object.select_all(action="DESELECT")
+part.select_set(True)
+assert bpy.ops.mech.bolt() == {"FINISHED"}
+arm = rig_io.armature(scene)
+assert len(arm.data.bones) == bones_before + len(under) and len(rig_io.nodes(arm)) == nodes_before + len(parts.nodes_on(arm, {f"grab.{n}" for n in under})), "a bolted part adds its bones and nodes"
+context.view_layer.update()
+for n in under:
+    was, now = arm.matrix_world @ arm.pose.bones[n].matrix, arm.matrix_world @ arm.pose.bones[f"grab.{n}"].matrix
+    assert max(abs(a - b) for r, q in zip(was, now) for a, b in zip(r, q)) < TOLERANCE, ("a bolted part stands where it was made", n)
+bolted = rig_io.write(context)
+assert sum(b["name"].startswith("grab.") for b in bolted["bones"]) == len(under), "a bolted part's bones are named under its name"
+
+arm.data.bones["tail3"].name = "tail3.L"
+bpy.ops.object.mode_set(mode="EDIT")
+twin = arm.data.edit_bones.new("tail3.R")
+twin.head, twin.tail = (1, 0, 0), (1, 0.2, 0)
+bpy.ops.object.mode_set(mode="OBJECT")
+reflect = arm.matrix_world @ mathutils.Matrix.Diagonal((-1, 1, 1, 1)) @ arm.matrix_world.inverted()
+cloud = lambda bone, plane: sorted(tuple(round(c, 3) for c in plane @ o.matrix_world @ v.co) for o in parts.nodes_on(arm, {bone}) for v in o.data.vertices)
+assert bpy.ops.mech.nodes_mirror() == {"FINISHED"}
+context.view_layer.update()
+assert parts.nodes_on(arm, {"tail3.R"}) and cloud("tail3.R", mathutils.Matrix.Identity(4)) == cloud("tail3.L", reflect), "mirroring nodes gives a bone's mirror the reflection of its nodes"
+for o in parts.nodes_on(arm, {"tail3.R"}):
+    bpy.data.objects.remove(o)
+bpy.ops.object.mode_set(mode="EDIT")
+arm.data.edit_bones.remove(arm.data.edit_bones["tail3.R"])
+bpy.ops.object.mode_set(mode="OBJECT")
+arm.data.bones["tail3.L"].name = "tail3"
 
 arm = rig_io.armature(scene)
 arm.data.bones.active = arm.data.bones["tail2"]
