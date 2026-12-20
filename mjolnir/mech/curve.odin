@@ -74,10 +74,10 @@ Key :: struct {
   kind:                    KeyKind,
 }
 
-// Curve moves bone `bone` on `axis` by keys first..first+count of its clip, held before the first and after the
+// Curve moves piece `piece` on `axis` by keys first..first+count of its clip, held before the first and after the
 // last key by `extrapolation`, or repeated by the cycles: `before` and `after` the keys for that many `*_cycles` (0 is forever).
 Curve :: struct {
-  bone:                       string,
+  piece:                      string,
   axis:                       Axis,
   first, count:               i32,
   extrapolation:              Extrapolation,

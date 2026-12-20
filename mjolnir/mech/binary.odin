@@ -18,7 +18,7 @@ rig_pack :: proc(rig: Rig, allocator := context.allocator) -> []u8 {
   return out[:]
 }
 
-// rig_unpack reads a rig from a .mechb file and compiles its drivers (rig_compile). Everything it makes is made with
+// rig_unpack reads a rig from a .mechb file, builds its nodes (rig_build) and compiles its drivers (rig_compile). Everything it makes is made with
 // `allocator`: free that (an arena) to free the rig.
 rig_unpack :: proc(data: []u8, allocator := context.allocator) -> (rig: Rig, error: string, ok: bool) {
   if !bytes.has_prefix(data, transmute([]u8)string(MECHB_MAGIC)) do return rig, "not a .mechb file", false
@@ -26,6 +26,7 @@ rig_unpack :: proc(data: []u8, allocator := context.allocator) -> (rig: Rig, err
   take(&r, rig)
   if !r.ok || len(r.data) != 0 do return rig, "a .mechb file that ends too soon or runs on", false
   context.allocator = allocator
+  rig_build(&rig)
   error, ok = rig_compile(&rig)
   return
 }
@@ -47,6 +48,10 @@ put :: proc(out: ^[dynamic]u8, v: any) {
     append(out, s)
   case runtime.Type_Info_Float:
     put_varint(out, u64(intrinsics.byte_swap((^u32)(v.data)^)))
+  case runtime.Type_Info_Bit_Set:
+    bits: u64
+    mem.copy(&bits, v.data, type_info_of(v.id).size)
+    put_varint(out, bits)
   case:
     i, _ := reflect.as_i64(v)
     put_varint(out, u64(i << 1 ~ i >> 63))
@@ -94,6 +99,9 @@ take :: proc(r: ^Reader, v: any) {
     r.data = r.data[n:]
   case runtime.Type_Info_Float:
     (^u32)(v.data)^ = intrinsics.byte_swap(u32(take_varint(r)))
+  case runtime.Type_Info_Bit_Set:
+    bits := take_varint(r)
+    mem.copy(v.data, &bits, type_info_of(v.id).size)
   case:
     n := take_varint(r)
     mem.copy(v.data, &[1]i64{i64(n >> 1) ~ -i64(n & 1)}, type_info_of(v.id).size)

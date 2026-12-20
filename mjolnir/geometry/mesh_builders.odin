@@ -241,6 +241,28 @@ make_sphere :: proc(
   return make_lathe(strips[:], segments, color = color, faceted = faceted)
 }
 
+// make_bowl builds the lower half of a hollow sphere of radius 1, open at the top: a shell `thickness` thick whose rim lies in the
+// XZ plane.
+make_bowl :: proc(
+  segments: u32 = 24,
+  rings: u32 = 8,
+  thickness: f32 = 0.12,
+  color: [4]f32 = {1.0, 1.0, 1.0, 1.0},
+) -> Mesh {
+  inner := 1 - thickness
+  outside := make([]ProfilePoint, rings + 1, context.temp_allocator)
+  inside := make([]ProfilePoint, rings + 1, context.temp_allocator)
+  for ring in 0 ..= rings {
+    phi := math.PI * (0.5 + 0.5 * f32(ring) / f32(rings))
+    n := [2]f32{math.sin(phi), math.cos(phi)}
+    outside[ring] = {n, n, f32(ring) / f32(rings)}
+    inside[rings - u32(ring)] = {inner * n, -n, f32(ring) / f32(rings)}
+  }
+  rim := [2]ProfilePoint{{{inner, 0}, {0, 1}, 0}, {{1, 0}, {0, 1}, 1}}
+  strips := [3][]ProfilePoint{outside, inside, rim[:]}
+  return make_lathe(strips[:], segments, color = color)
+}
+
 // make_cone builds a cone along Y with a capped base and its tip at +height/2. A top_radius
 // above 0 cuts the tip off into a capped frustum of that radius.
 make_cone :: proc(

@@ -3,19 +3,18 @@ package mech
 import "core:log"
 import "core:math"
 
-// clip_bind is, per curve of `clip`, the channel of `rig` it sets: the one moving the bone the curve names on the curve's
-// axis, -1 when the rig has none. Free the result with delete.
+// clip_bind is, per curve of `clip`, the slot of `rig` it sets: the axis of the piece the curve names, -1 when the rig has
+// no such piece. Free the result with delete.
 clip_bind :: proc(rig: Rig, clip: Clip, allocator := context.allocator) -> []i32 {
   out := make([]i32, len(clip.curves), allocator)
   for c, i in clip.curves {
     out[i] = -1
-    bone, found := bone_find(rig, c.bone)
-    channel, moves := channel_find(rig, bone, c.axis)
-    if !found || !moves {
-      log.warnf("mech: clip %q moves %q on %v, which the rig has no channel for", clip.name, c.bone, c.axis)
+    slot, found := piece_slot(rig, c.piece, c.axis)
+    if !found {
+      log.warnf("mech: clip %q moves %q, which the rig has no piece of", clip.name, c.piece)
       continue
     }
-    out[i] = i32(channel)
+    out[i] = i32(slot)
   }
   return out
 }
@@ -35,17 +34,17 @@ clip_frame :: proc(clip: Clip, seconds: f32, loop: bool) -> f32 {
   return clip.range[0] + into
 }
 
-// clip_sample writes `clip` at `seconds` into the channels it has curves for (`bindings`, clip_bind) and leaves the
+// clip_sample writes `clip` at `seconds` into the slots it has curves for (`bindings`, clip_bind) and leaves the
 // rest as they are.
 clip_sample :: proc(clip: Clip, bindings: []i32, seconds: f32, values: []f32, loop := true) {
   frame := clip_frame(clip, seconds, loop)
   for c, i in clip.curves do if bindings[i] >= 0 do values[bindings[i]] = curve_eval(clip, c, frame)
 }
 
-// clip_travel is how far `clip` moves channel `channel` from `from` to `to` seconds in, counting every whole loop it plays
+// clip_travel is how far `clip` moves slot `slot` from `from` to `to` seconds in, counting every whole loop it plays
 // on the way: the root motion of a looping cycle keyed in place but for its root.
-clip_travel :: proc(clip: Clip, bindings: []i32, channel: int, from, to: f32, loop := true) -> f32 {
-  for c, i in clip.curves do if int(bindings[i]) == channel {
+clip_travel :: proc(clip: Clip, bindings: []i32, slot: int, from, to: f32, loop := true) -> f32 {
+  for c, i in clip.curves do if int(bindings[i]) == slot {
     at :: proc(clip: Clip, c: Curve, seconds: f32, loop: bool) -> f32 {return curve_eval(clip, c, clip_frame(clip, seconds, loop))}
     moved := at(clip, c, to, loop) - at(clip, c, from, loop)
     length := clip_length(clip)

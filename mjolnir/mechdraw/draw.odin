@@ -25,18 +25,36 @@ Made :: struct {
   param: f32,
 }
 
-// Shade is how nodes are lit, flat rather than PBR (solid-colour primitives gain nothing from material shading): toward `light`, world space; the shade, base and light tones of their
-// colour (by how a face looks toward the light); how bright a glowing node lights.
-Shade :: struct {
-  light: [3]f32,
-  tones: [3]f32,
+// Material is what a node of a mech is made of: its `color`, and `glow`, how much it lights up on its own (0 not at all,
+// 1 its colour as bright as it is).
+Material :: struct {
+  color: [3]f32,
   glow:  f32,
 }
 
+// Look is how one node is drawn: its unit mesh (drawer_rig), the `hash` of its primitive that picks its colour from a
+// palette, and its `material` where its piece has a named one.
+Look :: struct {
+  unit:     i32,
+  hash:     u32,
+  material: Material,
+  named:    bool,
+}
+
+// Shade is how nodes are lit, Blinn-Phong: toward `light`, world space; the `ambient` share of a colour every face gets, the
+// `specular` brightness of the highlight and its `shininess`.
+Shade :: struct {
+  light:     [3]f32,
+  ambient:   f32,
+  specular:  f32,
+  shininess: f32,
+}
+
 SHADE :: Shade {
-  light = {0.3, 0.8, 0.5},
-  tones = {0.45, 1, 1.5},
-  glow  = 1,
+  light     = {0.3, 0.8, 0.5},
+  ambient   = 0.3,
+  specular  = 0.35,
+  shininess = 40,
 }
 
 // One node as mech.slang reads it.
@@ -57,7 +75,7 @@ DrawParams :: struct {
   first: u32,
   _:     [3]u32,
   light: [4]f32,
-  tones: [4]f32,
+  shade: [4]f32,
 }
 
 @(private)
@@ -89,26 +107,28 @@ drawer_unit :: proc(self: ^Drawer, r: ^render.Renderer, mesh: geometry.Mesh) -> 
   return len(self.units) - 1
 }
 
-// drawer_rig is, per node of `rig`, the unit mesh it is drawn with, making the mech unit meshes not made yet.
-drawer_rig :: proc(self: ^Drawer, r: ^render.Renderer, rig: mech.Rig, allocator := context.allocator) -> []i32 {
-  out := make([]i32, len(rig.nodes), allocator)
+// drawer_rig is, per node of `rig`, how it is drawn: its unit mesh (made if the drawer has not made it yet) and, where
+// its material is named in `materials`, that material.
+drawer_rig :: proc(self: ^Drawer, r: ^render.Renderer, rig: mech.Rig, materials: map[string]Material = nil, allocator := context.allocator) -> []Look {
+  out := make([]Look, len(rig.nodes), allocator)
   for n, i in rig.nodes {
     key := Made{n.unit, n.param}
-    if key not_in self.made do self.made[key] = i32(drawer_unit(self, r, mech.unit_mesh(n.unit, n.param, false)))
-    out[i] = self.made[key]
+    if key not_in self.made do self.made[key] = i32(drawer_unit(self, r, mech.unit_mesh(n.unit, n.param)))
+    material, named := materials[n.material]
+    out[i] = {self.made[key], primitive_hash(n, self.made[key]), material, named}
   }
   return out
 }
 
-// drawer_add adds a mech's nodes this tick: placed by `placed` (nodes_world, assemble), drawn with `units`
-// (drawer_rig). A node's colour is the entry of `palette` its primitive hashes to (its unit and size, so equal
-// primitives share a colour; `seed` reshuffles), a glowing node's `glow_tint` as far as it glows.
-drawer_add :: proc(self: ^Drawer, rig: mech.Rig, placed: []mech.Mat, units: []i32, palette: [][4]f32, glow_tint := [4]f32{1, 1, 1, 1}, seed: u32 = 0) {
-  for n, i in rig.nodes {
+// drawer_add adds a mech's nodes this tick: placed by `placed` (nodes_world, assemble), drawn as `looks` say
+// (drawer_rig). A node with no material is the entry of `palette` its primitive hashes to (its unit and size, so equal
+// primitives share a colour; `seed` reshuffles).
+drawer_add :: proc(self: ^Drawer, placed: []mech.Mat, looks: []Look, palette: [][3]f32, seed: u32 = 0) {
+  for l, i in looks {
     m := placed[i]
-    solid := palette[primitive_hash(n, units[i], seed) % u32(len(palette))]
-    c := solid + (glow_tint - solid) * min(n.glow, 1)
-    append(&self.added, Added{units[i], {{{m[0, 0], m[0, 1], m[0, 2], m[0, 3]}, {m[1, 0], m[1, 1], m[1, 2], m[1, 3]}, {m[2, 0], m[2, 1], m[2, 2], m[2, 3]}}, {c.r, c.g, c.b, n.glow}}})
+    unnamed := Material{palette[mix(l.hash, i32(seed)) % u32(len(palette))], 0}
+    material := l.material if l.named else unnamed
+    append(&self.added, Added{l.unit, {{{m[0, 0], m[0, 1], m[0, 2], m[0, 3]}, {m[1, 0], m[1, 1], m[1, 2], m[1, 3]}, {m[2, 0], m[2, 1], m[2, 2], m[2, 3]}}, {material.color.r, material.color.g, material.color.b, material.glow}}})
   }
 }
 
@@ -133,7 +153,7 @@ drawer_stage :: proc(self: ^Drawer, r: ^render.Renderer, shade := SHADE) {
   render.buffer_write(r, self.buffer, sorted)
   params := DrawParams {
     light = {shade.light.x, shade.light.y, shade.light.z, 0},
-    tones = {shade.tones.x, shade.tones.y, shade.tones.z, shade.glow},
+    shade = {shade.ambient, shade.specular, shade.shininess, 0},
   }
   // an empty tick still stages, so nothing drawn before lingers
   if n == 0 && len(self.units) > 0 do render.stage_draw(r, self.shader, self.units[0], 0, params)
@@ -145,13 +165,15 @@ drawer_stage :: proc(self: ^Drawer, r: ^render.Renderer, shade := SHADE) {
   }
 }
 
-// primitive_hash is the FNV-1a hash of node n's primitive: its drawer unit and its size on its bone, to 1/10000.
 @(private)
-primitive_hash :: proc(n: mech.Node, unit: i32, seed: u32) -> u32 {
-  h := u32(2166136261) ~ (seed * 0x9e3779b1)
-  mix :: proc(h: u32, v: i32) -> u32 {return (h ~ u32(v)) * 16777619}
-  h = mix(h, unit)
-  local := transmute(mech.Mat)n.local
-  for c in 0 ..< 3 do h = mix(h, i32(math.round(linalg.length(local[c].xyz) * 10000)))
+mix :: proc(h: u32, v: i32) -> u32 {
+  return (h ~ u32(v)) * 16777619
+}
+
+// primitive_hash is the FNV-1a hash of node n's primitive: its drawer unit and its size on its piece, to 1/10000.
+@(private)
+primitive_hash :: proc(n: mech.Node, unit: i32) -> u32 {
+  h := mix(2166136261, unit)
+  for c in 0 ..< 3 do h = mix(h, i32(math.round(linalg.length(n.local[c].xyz) * 10000)))
   return h
 }

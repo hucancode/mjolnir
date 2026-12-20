@@ -1,6 +1,6 @@
 // Hexapod: a six-legged spider mech loaded from its rig, walking and running by keyed cycles mixed at one phase (mech.mix),
 // turning by an additive layer, carried by root motion (mech.clip_travel). Four and eight legs are the same parts and clips
-// on other rigs, so the choice only swaps the rig. Its look control bone turns the head to the camera (mech.rig_override).
+// on other rigs, so the choice only swaps the rig. Its look control turns the head to the camera (mech.rig_override).
 // Drawn by mechdraw.Drawer.
 package main
 
@@ -22,7 +22,7 @@ LEGS := [3]string{"4", "6", "8"}
 LEGS_CHOSEN := [3]string{"[4]", "[6]", "[8]"}
 TURN_LIMIT :: 0.5
 
-PALETTE := [?][4]f32{{0.2, 0.2, 0.23, 1}, {0.32, 0.32, 0.36, 1}, {0.2, 0.2, 0.23, 1}, {0.78, 0.22, 0.12, 1}}
+PALETTE := [?][3]f32{{0.2, 0.2, 0.23}, {0.32, 0.32, 0.36}, {0.2, 0.2, 0.23}, {0.78, 0.22, 0.12}}
 
 Clips :: enum {
   WALK,
@@ -32,7 +32,7 @@ Clips :: enum {
 
 Model :: struct {
   rig:      mech.Rig,
-  units:    []i32,
+  looks:    []mechdraw.Look,
   bindings: [][]i32,
   clips:    [Clips]int,
   ahead:    int,
@@ -89,7 +89,7 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
     return false
   }
   m.rig = rig
-  m.units = mechdraw.drawer_rig(&app.drawer, &app.renderer, rig)
+  m.looks = mechdraw.drawer_rig(&app.drawer, &app.renderer, rig)
   m.bindings = make([][]i32, len(rig.clips))
   for clip, i in rig.clips {
     m.bindings[i] = mech.clip_bind(rig, clip)
@@ -102,18 +102,16 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
       m.clips[.TURN] = i
     }
   }
-  travel, _ := mech.bone_find(rig, "hop.hop")
-  look, _ := mech.bone_find(rig, "look")
-  m.ahead, _ = mech.channel_find(rig, travel, .MOVE_Z)
-  m.yaw, _ = mech.channel_find(rig, look, .ROTATE_Y)
-  m.pitch, _ = mech.channel_find(rig, look, .ROTATE_X)
+  m.ahead, _ = mech.piece_slot(rig, "hop", .MOVE_Z)
+  m.yaw, _ = mech.piece_slot(rig, "look", .ROTATE_Y)
+  m.pitch, _ = mech.piece_slot(rig, "look", .ROTATE_X)
   return true
 }
 
 model_destroy :: proc(m: ^Model) {
   for b in m.bindings do delete(b)
   delete(m.bindings)
-  delete(m.units)
+  delete(m.looks)
   mech.rig_destroy(&m.rig)
 }
 
@@ -149,7 +147,7 @@ update :: proc(app: ^App, dt: f32) {
   app.orbit.target = app.position
   mjolnir.orbit_drag(&app.orbit, render.main_camera(&app.renderer), &app.input)
   m := &app.models[app.chosen]
-  values := make([]f32, len(m.rig.channels), context.temp_allocator)
+  values := make([]f32, len(m.rig.pieces) * mech.AXES, context.temp_allocator)
   walk(app, m, dt, values)
   look(app, m, values)
   place(app, m, values)
@@ -188,7 +186,7 @@ walk :: proc(app: ^App, m: ^Model, dt: f32, values: []f32) {
     play(m, .TURN, length(m, .TURN), app.turn / TURN_LIMIT, loop = false, additive = true),
   }
   mech.mix(m.rig, plays[:], values)
-  mech.rig_override(values, m.ahead, m.rig.channels[m.ahead].base, 1)
+  mech.rig_override(values, m.ahead, mech.rig_values(m.rig, context.temp_allocator)[m.ahead], 1)
 }
 
 look :: proc(app: ^App, m: ^Model, values: []f32) {
@@ -205,11 +203,11 @@ look :: proc(app: ^App, m: ^Model, values: []f32) {
 place :: proc(app: ^App, m: ^Model, values: []f32) {
   mech.rig_drive(m.rig, values)
   root := linalg.matrix4_from_trs_f32(app.position, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
-  bones := make([]mech.Mat, len(m.rig.bones), context.temp_allocator)
+  world := make([]mech.Mat, len(m.rig.pieces), context.temp_allocator)
   placed := make([]mech.Mat, len(m.rig.nodes), context.temp_allocator)
-  mech.bones_world(m.rig, values, root, bones)
-  mech.nodes_world(m.rig, bones, placed)
-  mechdraw.drawer_add(&app.drawer, m.rig, placed, m.units, PALETTE[:])
+  mech.pieces_world(m.rig, values, root, world)
+  mech.nodes_world(m.rig, world, placed)
+  mechdraw.drawer_add(&app.drawer, placed, m.looks, PALETTE[:])
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 

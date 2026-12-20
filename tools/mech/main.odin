@@ -1,12 +1,11 @@
-// mech is the command line a mech authoring tool (the Blender add-on) asks what the engine makes of a rig: it makes
-// unit meshes and joints, and checks a rig's look and a tool's numbers against the engine's. Every answer is JSON on
-// stdout; what it could not make goes to stderr.
+// mech is a command line for what the engine makes of a mech file: unit meshes, the compact binary form, and a check of
+// a rig's mechanics and a tool's numbers against the engine's. Every answer is JSON on stdout; what it could not make goes
+// to stderr.
 //
-//   mech unit NAME PARAM [raw]   one unit mesh, sized so scaling it by a shape's size gives the shape (raw: as a node scales it)
-//   mech joint                   a joint (JointSpec as JSON on stdin) as a rig whose bone 0 is what holds it, and where
-//                                its look fails its stops
+//   mech unit NAME PARAM         one unit mesh, fitting a unit box, so scaling it by a shape's size gives the shape
 //   mech pack FILE.mech OUT.mechb the rig as a .mechb file, its compact binary form
-//   mech check FILE.mech [PROBE] where the rig's nodes fail its channels, and a tool's bone placements and curve
+//   mech nodes FILE.mech         the unit and rest position of every node of the rig
+//   mech check FILE.mech [PROBE] where the rig fails its mechanics, and a tool's piece placements and curve
 //                                samples (JSON file) against the engine's
 package main
 
@@ -18,9 +17,6 @@ import "core:strconv"
 import "core:strings"
 import "../../mjolnir/geometry"
 import "../../mjolnir/mech"
-import "joints"
-
-Matrix :: [16]f32
 
 Mesh :: struct {
   vertices: [][3]f32,
@@ -28,35 +24,23 @@ Mesh :: struct {
   indices:  []u32,
 }
 
-JointSpec :: struct {
-  joint:  joints.Joint,
-  socket: geometry.Face,
-  look:   joints.Hardware,
-}
-
-// Joint is a joint made by `mech joint` and the problems its look has over its stops.
-Joint :: struct {
-  rig:      mech.Rig,
-  problems: []Problem,
-}
-
 Probe :: struct {
   poses:   []PoseProbe,
   samples: []SampleProbe,
 }
 
-// PoseProbe is the bones a tool placed (world matrices by name) with clip `clip` `seconds` in, then `values` set, at
+// PoseProbe is the pieces a tool placed (world matrices by name, each column by column) with clip `clip` `seconds` in, then `values` set, at
 // scene frame `frame`.
 PoseProbe :: struct {
   values:  []Setting,
   clip:    string,
   seconds: f32,
   frame:   f32,
-  bones:   map[string]Matrix,
+  pieces:  map[string][16]f32,
 }
 
 Setting :: struct {
-  bone:  string,
+  piece: string,
   axis:  mech.Axis,
   value: f32,
 }
@@ -67,9 +51,9 @@ SampleProbe :: struct {
 }
 
 Checked :: struct {
-  problems:                 []Problem,
-  bone_error, curve_error:  f32,
-  worst:                    string,
+  problems:                  []mech.Problem,
+  piece_error, curve_error:  f32,
+  worst:                     string,
 }
 
 emit :: proc(v: any) -> bool {
@@ -84,22 +68,13 @@ read :: proc(path: string) -> ([]u8, bool) {
   return data, err == nil
 }
 
-unit :: proc(name, param: string, raw: bool) -> bool {
+unit :: proc(name, param: string) -> bool {
   u := fmt.string_to_enum_value(mech.Unit, name) or_return
   p, _ := strconv.parse_f32(param)
-  mesh := mech.unit_mesh(u, p, false)
-  size := mech.unit_scale(u, {1, 1, 1})
+  mesh := mech.unit_mesh(u, p)
   out := Mesh{make([][3]f32, len(mesh.vertices)), make([][3]f32, len(mesh.vertices)), mesh.indices}
-  for v, i in mesh.vertices do out.vertices[i], out.normals[i] = v.position * (1 if raw else size), v.normal
+  for v, i in mesh.vertices do out.vertices[i], out.normals[i] = v.position, v.normal
   return emit(out)
-}
-
-joint :: proc() -> bool {
-  data, err := os.read_entire_file(os.stdin, context.allocator)
-  spec: JointSpec
-  if err != nil || json.unmarshal(data, &spec) != nil do return false
-  rig := joints.joint_rig(spec.joint, spec.socket, spec.look)
-  return emit(Joint{rig, rig_check(rig)})
 }
 
 pack :: proc(path, out: string) -> bool {
@@ -111,33 +86,53 @@ pack :: proc(path, out: string) -> bool {
   return os.write_entire_file(out, mech.rig_pack(rig)) == nil
 }
 
-check :: proc(path, probe_path: string) -> bool {
+Placed :: struct {
+  unit:   mech.Unit,
+  at:     [3]f32,
+}
+
+nodes :: proc(path: string) -> bool {
   rig, error, ok := mech.rig_load(read(path) or_return)
+  if !ok {
+    fmt.eprintln(error)
+    return false
+  }
+  values := mech.rig_values(rig)
+  pieces := make([]mech.Mat, len(rig.pieces))
+  world := make([]mech.Mat, len(rig.nodes))
+  mech.pieces_world(rig, values, mech.IDENTITY, pieces)
+  mech.nodes_world(rig, pieces, world)
+  out := make([]Placed, len(world))
+  for n, i in rig.nodes do out[i] = {n.unit, mech.mat_position(world[i])}
+  return emit(out)
+}
+
+check :: proc(path, probe_path: string) -> bool {
+  data := read(path) or_return
+  rig, error, ok := mech.rig_load(data)
   if !ok {
     fmt.eprintln(error)
     return false
   }
   probe: Probe
   if probe_path != "" && json.unmarshal(read(probe_path) or_return, &probe) != nil do return false
-  out := Checked{problems = rig_check(rig)}
-  world := make([]mech.Mat, len(rig.bones))
+  out := Checked{problems = mech.rig_check(rig)}
+  world := make([]mech.Mat, len(rig.pieces))
   for pose in probe.poses {
     values := mech.rig_values(rig)
     for clip in rig.clips do if clip.name == pose.clip do mech.clip_sample(clip, mech.clip_bind(rig, clip), pose.seconds, values, loop = false)
     for s in pose.values {
-      bone, _ := mech.bone_find(rig, s.bone)
-      if c, found := mech.channel_find(rig, bone, s.axis); found do values[c] = s.value
+      if slot, found := mech.piece_slot(rig, s.piece, s.axis); found do values[slot] = s.value
     }
     mech.rig_drive(rig, values, pose.frame)
-    mech.bones_world(rig, values, mech.IDENTITY, world)
-    for name, theirs in pose.bones {
-      at, found := mech.bone_find(rig, name)
+    mech.pieces_world(rig, values, mech.IDENTITY, world)
+    for name, theirs in pose.pieces {
+      at, found := mech.piece_find(rig, name)
       if !found {
-        out.bone_error, out.worst = max(f32), name
+        out.piece_error, out.worst = max(f32), name
         continue
       }
-      mine := transmute(Matrix)world[at]
-      for k in 0 ..< 16 do if e := abs(mine[k] - theirs[k]); e > out.bone_error do out.bone_error, out.worst = e, name
+      for row in 0 ..< 4 do for column in 0 ..< 4 do if e := abs(world[at][row, column] - theirs[column * 4 + row]); e > out.piece_error do out.piece_error, out.worst = e, name
     }
   }
   for s in probe.samples {
@@ -145,7 +140,7 @@ check :: proc(path, probe_path: string) -> bool {
     out.curve_error = max(out.curve_error, abs(mech.curve_eval(clip, clip.curves[s.curve], s.frame) - s.value))
   }
   emit(out)
-  return out.bone_error <= 1e-5 && out.curve_error <= 1e-5
+  return out.piece_error <= 1e-5 && out.curve_error <= 1e-5
 }
 
 warn :: proc(_: rawptr, _: log.Level, text: string, _: log.Options, _ := #caller_location) {
@@ -157,16 +152,16 @@ main :: proc() {
   args := os.args[1:]
   ok := false
   switch {
-  case len(args) >= 3 && args[0] == "unit":
-    ok = unit(args[1], args[2], len(args) == 4 && args[3] == "raw")
-  case len(args) == 1 && args[0] == "joint":
-    ok = joint()
+  case len(args) == 3 && args[0] == "unit":
+    ok = unit(args[1], args[2])
   case len(args) == 3 && args[0] == "pack":
     ok = pack(args[1], args[2])
+  case len(args) == 2 && args[0] == "nodes":
+    ok = nodes(args[1])
   case len(args) >= 2 && args[0] == "check":
     ok = check(args[1], args[2] if len(args) == 3 else "")
   case:
-    fmt.eprintln("usage: mech unit NAME PARAM [raw] | joint | pack FILE OUT | check FILE [PROBE]")
+    fmt.eprintln("usage: mech unit NAME PARAM | pack FILE OUT | nodes FILE | check FILE [PROBE]")
   }
   os.exit(0 if ok else 1)
 }

@@ -3,7 +3,7 @@ package mech
 import "core:fmt"
 import "core:slice"
 
-// Axis is what a channel moves on its bone: a turn about the bone's x, y or z, or a slide along it.
+// Axis is what a piece moves on: a turn about its x, y or z, or a slide along it.
 Axis :: enum u8 {
   ROTATE_X,
   ROTATE_Y,
@@ -13,161 +13,146 @@ Axis :: enum u8 {
   MOVE_Z,
 }
 
-// Bone is a frame of the tree, placed at `rest` in its parent (in the root's space for parent -1) and moved there by its
-// channels. Parents come before their children. A rest has no scale.
-Bone :: struct {
-  name:   string,
-  parent: i32,
-  rest:   [16]f32,
-}
+AXES :: len(Axis)
 
-// Node is a rigid primitive following bone `bone`: unit mesh `unit` shaped by `param`, placed (and sized) by `local` in
-// the bone's frame, glowing `glow` (0 none, 1 its colour lit).
+// Node is a rigid primitive following piece `piece`: unit mesh `unit` shaped by `param`, placed (and sized) by `local` in
+// the piece's frame, of material `material` (its look is the drawer's business).
 Node :: struct {
-  bone:  i32,
-  unit:  Unit,
-  param: f32,
-  glow:  f32,
-  local: [16]f32,
+  piece:    i32,
+  unit:     Unit,
+  param:    f32,
+  material: string,
+  local:    Mat,
 }
 
-// Channel is one number of a pose, the value at its index in a value vector: how far bone `bone` turns (radians) or
-// slides on `axis`, held in its stops lo..hi (free where lo >= hi), `base` when nothing sets it. A bone with no node is a
-// control: its channels are numbers that drivers read.
-Channel :: struct {
-  bone:   i32,
-  axis:   Axis,
-  lo, hi: f32,
-  base:   f32,
-}
-
-// Var is a driver's variable `name`, reading channel `channel`.
+// Var is a driver's variable `name`, reading `axis` of piece `piece`.
 Var :: struct {
-  name:    string,
-  channel: i32,
+  name:  string,
+  piece: string,
+  axis:  Axis,
 }
 
-// Driver sets channel `channel` to `expression` of its variables (and of `frame`, the time in frames), compiled into
-// ops first..first+count of its rig.
+// Driver sets `axis` of piece `piece` to `expression` of its variables (and of `frame`, the time in frames).
 Driver :: struct {
-  channel:      i32,
-  expression:   string,
-  vars:         []Var,
-  first, count: i32 `json:"-"`,
+  piece:      string,
+  axis:       Axis,
+  expression: string,
+  vars:       []Var,
 }
 
-// Rig is a mech as it is authored and played: bones, the nodes following them, the channels moving them, the drivers
-// setting channels from others, and the clips keyed on them. rig_compile readies the drivers.
+// Rig is a mech as it is authored and played: the pieces of an object tree, the drivers setting an axis from others, and
+// the clips keyed on them; rig_build makes the nodes that draw them and rig_compile readies the drivers.
+// A pose is one number per axis of every piece, at slot `piece * AXES + axis` (slot_of) of a []f32.
 Rig :: struct {
-  bones:    [dynamic]Bone,
-  nodes:    [dynamic]Node,
-  channels: [dynamic]Channel,
-  drivers:  [dynamic]Driver,
-  clips:    [dynamic]Clip,
-  ops:      [dynamic]Op `json:"-"`,
+  pieces:  [dynamic]Piece,
+  drivers: [dynamic]Driver,
+  clips:   [dynamic]Clip,
+  nodes:   [dynamic]Node `json:"-"`,
+  ops:     [dynamic]Op `json:"-"`,
 }
 
-// rig_bone adds a bone; its index.
-rig_bone :: proc(rig: ^Rig, name: string, parent: int, rest := IDENTITY) -> int {
-  append(&rig.bones, Bone{name, i32(parent), transmute([16]f32)rest})
-  return len(rig.bones) - 1
+// rig_make is the rig of `pieces` (parents first), `clips` and `drivers` (their variables copied), built and compiled; it fails as
+// rig_compile does. Everything it makes is made with `allocator`.
+rig_make :: proc(pieces: []Piece, clips: []Clip = nil, drivers: []Driver = nil, allocator := context.allocator) -> (rig: Rig, error: string, ok: bool) {
+  context.allocator = allocator
+  append(&rig.pieces, ..pieces)
+  append(&rig.clips, ..clips)
+  for d in drivers {
+    owned := d
+    owned.vars = slice.clone(d.vars)
+    append(&rig.drivers, owned)
+  }
+  rig_build(&rig)
+  error, ok = rig_compile(&rig)
+  return
 }
 
-// rig_node adds a node of unit `unit` placed by `local` on bone `bone`; its index.
-rig_node :: proc(rig: ^Rig, bone: int, unit: Unit, local := IDENTITY, param: f32 = 0, glow: f32 = 0) -> int {
-  append(&rig.nodes, Node{i32(bone), unit, param, glow, transmute([16]f32)local})
-  return len(rig.nodes) - 1
+// piece_find is the index of the piece named `name`.
+piece_find :: proc(rig: Rig, name: string) -> (int, bool) {
+  for p, i in rig.pieces do if p.name == name do return i, true
+  return -1, false
 }
 
-// rig_channel adds a channel moving `bone` on `axis`; its index.
-rig_channel :: proc(rig: ^Rig, bone: int, axis: Axis, lo: f32 = 0, hi: f32 = 0, base: f32 = 0) -> int {
-  append(&rig.channels, Channel{i32(bone), axis, lo, hi, base})
-  return len(rig.channels) - 1
+// slot_of is where axis `axis` of piece `piece` is in a pose.
+slot_of :: #force_inline proc(piece: int, axis: Axis) -> int {
+  return piece * AXES + int(axis)
 }
 
-// rig_driver adds a driver setting `channel` to `expression` of `vars` (cloned). rig_compile readies it.
-rig_driver :: proc(rig: ^Rig, channel: int, expression: string, vars: []Var) {
-  append(&rig.drivers, Driver{channel = i32(channel), expression = expression, vars = slice.clone(vars)})
+// piece_slot is the slot of the axis `axis` of the piece named `name`.
+piece_slot :: proc(rig: Rig, name: string, axis: Axis) -> (slot: int, ok: bool) {
+  piece := piece_find(rig, name) or_return
+  return slot_of(piece, axis), true
 }
 
-// rig_compile compiles every driver and orders them so each runs once the channels it reads are set. It fails on an
-// expression that does not compile, a variable of no channel, or drivers that read each other round.
+// slot_name is how a slot is named to a person: its piece's name and its axis.
+slot_name :: proc(rig: Rig, slot: int) -> string {
+  return fmt.tprintf("%s %v", rig.pieces[slot / AXES].name, Axis(slot % AXES))
+}
+
+// rig_compile compiles the drivers into one program of the rig's `ops`, each driver's expression ending in a store to the slot it
+// sets, in an order where each runs once the values it reads are set. It fails on an expression that does not compile, a piece
+// that is none, or drivers that read each other round.
 rig_compile :: proc(rig: ^Rig) -> (error: string, ok: bool) {
   clear(&rig.ops)
   names := make([dynamic]string, context.temp_allocator)
   slots := make([dynamic]i32, context.temp_allocator)
-  for &d in rig.drivers {
+  programs := make([dynamic]Op, context.temp_allocator)
+  span := make([][2]int, len(rig.drivers), context.temp_allocator)
+  sets := make([]int, len(rig.drivers), context.temp_allocator)
+  for d, i in rig.drivers {
+    set, found := piece_slot(rig^, d.piece, d.axis)
+    if !found do return fmt.tprintf("a driver sets %q, which is no piece", d.piece), false
+    sets[i] = set
     clear(&names)
     clear(&slots)
     for v in d.vars {
-      if v.channel < 0 || int(v.channel) >= len(rig.channels) do return fmt.tprintf("driver of %s reads %q, which is no channel", channel_name(rig^, int(d.channel)), v.name), false
+      read, found := piece_slot(rig^, v.piece, v.axis)
+      if !found do return fmt.tprintf("driver of %s reads %q of %q, which is no piece", slot_name(rig^, set), v.name, v.piece), false
       append(&names, v.name)
-      append(&slots, v.channel)
+      append(&slots, i32(read))
     }
-    first := len(rig.ops)
-    if why, compiled := expr_compile(d.expression, names[:], slots[:], &rig.ops); !compiled {
-      return fmt.tprintf("driver of %s: %s", channel_name(rig^, int(d.channel)), why), false
+    first := len(programs)
+    if why, compiled := expr_compile(d.expression, names[:], slots[:], &programs); !compiled {
+      return fmt.tprintf("driver of %s: %s", slot_name(rig^, set), why), false
     }
-    d.first, d.count = i32(first), i32(len(rig.ops) - first)
+    span[i] = {first, len(programs)}
   }
-  writer := make([]int, len(rig.channels), context.temp_allocator)
+  writer := make([]int, len(rig.pieces) * AXES, context.temp_allocator)
   slice.fill(writer, -1)
-  for d, i in rig.drivers do writer[d.channel] = i
-  order := make([dynamic]int, context.temp_allocator)
+  for set, i in sets do writer[set] = i
   state := make([]u8, len(rig.drivers), context.temp_allocator)
-  visit :: proc(rig: ^Rig, i: int, writer: []int, state: []u8, order: ^[dynamic]int) -> bool {
+  visit :: proc(rig: ^Rig, i: int, programs: []Op, span: [][2]int, sets, writer: []int, state: []u8) -> bool {
     if state[i] == 2 do return true
     if state[i] == 1 do return false
     state[i] = 1
-    d := rig.drivers[i]
-    for op in rig.ops[d.first:d.first + d.count] do if op.code == .LOAD && writer[op.index] >= 0 {
-      visit(rig, writer[op.index], writer, state, order) or_return
+    for op in programs[span[i].x:span[i].y] do if op.code == .LOAD && writer[op.index] >= 0 {
+      visit(rig, writer[op.index], programs, span, sets, writer, state) or_return
     }
     state[i] = 2
-    append(order, i)
+    append(&rig.ops, ..programs[span[i].x:span[i].y])
+    append(&rig.ops, Op{code = .STORE, index = i32(sets[i])})
     return true
   }
   for i in 0 ..< len(rig.drivers) {
-    if !visit(rig, i, writer, state, &order) do return fmt.tprintf("drivers read each other round (%s)", channel_name(rig^, int(rig.drivers[i].channel))), false
+    if !visit(rig, i, programs[:], span, sets, writer, state) do return fmt.tprintf("drivers read each other round (%s)", slot_name(rig^, sets[i])), false
   }
-  sorted := make([]Driver, len(order), context.temp_allocator)
-  for i, k in order do sorted[k] = rig.drivers[i]
-  copy(rig.drivers[:], sorted)
   return "", true
 }
 
-// rig_destroy frees what the rig_* procs made. A rig from rig_load is freed with the allocator it was loaded into.
+// rig_destroy frees what rig_make made. A rig from rig_load is freed with the allocator it was loaded into.
 rig_destroy :: proc(rig: ^Rig) {
   for d in rig.drivers do delete(d.vars)
-  delete(rig.bones)
-  delete(rig.nodes)
-  delete(rig.channels)
+  delete(rig.pieces)
   delete(rig.drivers)
   delete(rig.clips)
+  delete(rig.nodes)
   delete(rig.ops)
   rig^ = {}
 }
 
-// bone_find is the index of the bone named `name`.
-bone_find :: proc(rig: Rig, name: string) -> (int, bool) {
-  for b, i in rig.bones do if b.name == name do return i, true
-  return -1, false
-}
-
-// channel_find is the index of the channel moving bone `bone` on `axis`.
-channel_find :: proc(rig: Rig, bone: int, axis: Axis) -> (int, bool) {
-  for c, i in rig.channels do if int(c.bone) == bone && c.axis == axis do return i, true
-  return -1, false
-}
-
-// channel_name is how a channel is named to a person: its bone's name and its axis.
-channel_name :: proc(rig: Rig, channel: int) -> string {
-  c := rig.channels[channel]
-  return fmt.tprintf("%s %v", rig.bones[c.bone].name, c.axis)
-}
-
-// bone_depth is how many bones hang above bone i.
-bone_depth :: proc(rig: Rig, i: int) -> (depth: int) {
-  for p := rig.bones[i].parent; p >= 0; p = rig.bones[p].parent do depth += 1
+// piece_depth is how many pieces hang above piece i.
+@(private)
+piece_depth :: proc(rig: Rig, i: int) -> (depth: int) {
+  for p := rig.pieces[i].parent; p >= 0; p = rig.pieces[p].parent do depth += 1
   return
 }

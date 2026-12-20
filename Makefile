@@ -65,6 +65,10 @@ endef
 mech-tool:
 	odin build tools/mech -out:bin/mech
 
+# The add-on's workflows, run in headless Blender against bin/mech.
+mech-addon-test: mech-tool
+	/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/mech_addon_test.py
+
 # Serve docs/build and open data/index.html?example=$(EXAMPLE).
 web: shader
 	$(web_runtime)
@@ -180,4 +184,4 @@ compare-physics:
 	perf report -i perf.data.old --stdio --no-children -n --percent-limit 1 >perf_report_before.txt
 	perf report -i perf.data --stdio --no-children -n --percent-limit 1 >perf_report_after.txt
 
-.PHONY: mech-tool run debug build build-debug shader run-wgpu build-wgpu example example-wgpu web doc record modules test-gpu clean long-proc long-file long-example compare-physics
+.PHONY: mech-tool mech-addon-test run debug build build-debug shader run-wgpu build-wgpu example example-wgpu web doc record modules test-gpu clean long-proc long-file long-example compare-physics

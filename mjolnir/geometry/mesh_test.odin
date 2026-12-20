@@ -129,3 +129,14 @@ test_merge_places_parts :: proc(t: ^testing.T) {
   testing.expect_value(t, aabb.max, [3]f32{5, 2, 1})
   expect_outward(t, g, "merged")
 }
+
+@(test)
+test_a_bowl_is_the_lower_half_of_a_shell :: proc(t: ^testing.T) {
+  bowl := make_bowl()
+  defer mesh_destroy(bowl)
+  low, high: f32 = 1, -1
+  for v in bowl.vertices {
+    low, high = min(low, v.position.y), max(high, v.position.y)
+  }
+  testing.expect(t, abs(low + 1) < 1e-4 && abs(high) < 1e-4, "it spans the radius below its rim")
+}

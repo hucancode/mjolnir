@@ -1,27 +1,13 @@
-"""Author mjolnir mechs in Blender: a .mech rig is one armature (bones, the nodes riding them, their channels, drivers
-and clips), read and written block for block."""
-import bpy
-from bpy.props import StringProperty
-
-from . import model, ui
-
-
-class Preferences(bpy.types.AddonPreferences):
-    bl_idname = __package__
-
-    cli_path: StringProperty(name="mech command line", description="The engine's mech tool (make mech-tool)", subtype="FILE_PATH")
-
-    def draw(self, context):
-        self.layout.prop(self, "cli_path")
+"""Author mjolnir mechs in Blender: a .mech file of pieces is an object tree (the mech's parts as objects, their freedom
+the objects' locks and limits), read and written object for object."""
+from . import pieces, ui
 
 
 def register():
-    bpy.utils.register_class(Preferences)
-    model.register()
+    pieces.register()
     ui.register()
 
 
 def unregister():
     ui.unregister()
-    model.unregister()
-    bpy.utils.unregister_class(Preferences)
+    pieces.unregister()

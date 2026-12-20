@@ -29,6 +29,7 @@ Code :: enum u8 {
   OR,
   SELECT,
   CALL,
+  STORE,
 }
 
 Function :: enum u8 {
@@ -94,7 +95,7 @@ FUNCTIONS := [?]struct {
 }
 
 // Op is one step of a program: CONST pushes `constant`, LOAD pushes value `index`, FRAME the time in frames, CALL calls function `index` on its
-// arguments, the rest work on the top of the stack.
+// arguments, STORE pops the top into value `index`, the rest work on the top of the stack.
 Op :: struct {
   code:     Code,
   index:    i32,
@@ -151,7 +152,7 @@ op_effect :: proc(op: Op) -> int {
     return -2
   case .CALL:
     return 1 - function_arity(Function(op.index))
-  case .ADD, .SUB, .MUL, .DIV, .LT, .LE, .GT, .GE, .EQ, .NE, .AND, .OR:
+  case .ADD, .SUB, .MUL, .DIV, .LT, .LE, .GT, .GE, .EQ, .NE, .AND, .OR, .STORE:
   }
   return -1
 }
@@ -183,6 +184,9 @@ expr_eval :: proc(program: []Op, values: []f32, frame: f32 = 0) -> f32 {
     case .FRAME:
       stack[top] = frame
       top += 1
+    case .STORE:
+      top -= 1
+      values[op.index] = stack[top]
     case .NEG:
       stack[top - 1] = -stack[top - 1]
     case .NOT:

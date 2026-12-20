@@ -3,11 +3,10 @@ package mech
 import "../geometry"
 import "core:math"
 import "core:math/linalg"
-import "core:slice"
 
-// track_pin rides bones `chain` (head first, each the parent of the next) along `arc` with the head
-// `head` along it, into `pins` (placements like bones_world's): every link sits on the track (a closed arc wraps), its
-// links as long as at rest (`rest`, bones_world of the base pose under the identity) times `scale`,
+// track_pin rides pieces `chain` (head first, each the parent of the next) along `arc` with the head
+// `head` along it, into `pins` (placements like pieces_world's): every link sits on the track (a closed arc wraps), its
+// links as long as at rest (`rest`, pieces_world of the base pose under the identity) times `scale`,
 // each lying along the track from the link behind it with `up` above.
 track_pin :: proc(rest: []Mat, chain: []int, arc: geometry.Arc([3]f32), head, scale: f32, up: [3]f32, pins: []Mat) {
   n := len(chain)
@@ -32,6 +31,7 @@ track_pin :: proc(rest: []Mat, chain: []int, arc: geometry.Arc([3]f32), head, sc
 }
 
 // track_at is `arc` at `distance` along it, wrapping round a closed arc.
+@(private)
 track_at :: proc(arc: geometry.Arc([3]f32), distance: f32) -> [3]f32 {
   total := geometry.arc_length(arc)
   d := distance - math.floor(distance / total) * total if arc.closed && total > 0 else distance
@@ -39,6 +39,7 @@ track_at :: proc(arc: geometry.Arc([3]f32), distance: f32) -> [3]f32 {
 }
 
 // march_back is how far along `arc` the point `dist` (straight line) behind the point at `s` lies.
+@(private)
 march_back :: proc(arc: geometry.Arc([3]f32), s, dist: f32) -> f32 {
   if dist <= 1e-9 do return s
   anchor := track_at(arc, s)
@@ -63,6 +64,7 @@ march_back :: proc(arc: geometry.Arc([3]f32), s, dist: f32) -> f32 {
 }
 
 // facing is the turn taking +z along `ahead` with +y toward `up`.
+@(private)
 facing :: proc(ahead, up: [3]f32) -> quaternion128 {
   fz := linalg.normalize0(ahead)
   fx := linalg.cross(up, fz)

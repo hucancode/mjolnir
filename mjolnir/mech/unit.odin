@@ -13,12 +13,23 @@ Unit :: enum u8 {
   CONE,
   SPHERE,
   PILL_RING,
+  BOWL,
 }
 
-// unit_mesh is the mesh of unit `u` at `param`, unit-sized (see unit_scale); `glow` lights its vertices.
-unit_mesh :: proc(u: Unit, param: f32, glow: bool) -> geometry.Mesh {
-  color := [4]f32{1, 1, 1, 1 if glow else 0}
-  p := clamp(param, 0, 1)
+// unit_mesh is the mesh of unit `u` at `param`, fitting a unit box (a round unit is a unit across and tall), so a node's scale is its size.
+unit_mesh :: proc(u: Unit, param: f32) -> geometry.Mesh {
+  mesh := made(u, clamp(param, 0, 1))
+  across: [3]f32 = {0.5, 1, 0.5} if u in ROUND_UNITS else 0.5
+  for &v in mesh.vertices do v.position *= across
+  return mesh
+}
+
+@(private = "file")
+ROUND_UNITS :: bit_set[Unit]{.CYLINDER, .HALF_CYLINDER, .QUARTER_CYLINDER, .CONE}
+
+@(private = "file")
+made :: proc(u: Unit, p: f32) -> geometry.Mesh {
+  color := [4]f32{1, 1, 1, 1}
   switch u {
   case .BOX:
     return geometry.make_cube(color)
@@ -36,17 +47,8 @@ unit_mesh :: proc(u: Unit, param: f32, glow: bool) -> geometry.Mesh {
     return geometry.make_sphere(color = color)
   case .PILL_RING:
     return geometry.make_pill_ring(2 * p, color)
+  case .BOWL:
+    return geometry.make_bowl(color = color)
   }
   return {}
-}
-
-// unit_scale is the scale that makes unit `u`'s mesh `size` across: boxes, wedges, spheres and rings are 2 across, the
-// round units 2 wide and 1 tall.
-unit_scale :: proc(u: Unit, size: [3]f32) -> [3]f32 {
-  switch u {
-  case .BOX, .WEDGE, .SPHERE, .PILL_RING:
-  case .CYLINDER, .HALF_CYLINDER, .QUARTER_CYLINDER, .CONE:
-    return {size.x / 2, size.y, size.z / 2}
-  }
-  return size / 2
 }

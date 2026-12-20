@@ -11,14 +11,14 @@ Play :: struct {
   additive: bool,
 }
 
-// mix poses `values` from `plays`: each channel the weighted mean of the plays that key it, eased from its base while
-// their weights add to less than 1, then every additive play's motion added on top. Channels no play keys keep their
+// mix poses `values` from `plays`: each slot the weighted mean of the plays that key it, eased from its base while
+// their weights add to less than 1, then every additive play's motion added on top. Slots no play keys keep their
 // base. Cycles that should step together play at one phase: seconds = phase · clip_length.
 mix :: proc(rig: Rig, plays: []Play, values: []f32) {
   sums := make([]f32, len(values), context.temp_allocator)
   weights := make([]f32, len(values), context.temp_allocator)
   sample := make([]f32, len(values), context.temp_allocator)
-  for c, i in rig.channels do values[i] = c.base
+  rig_reset(rig, values)
   for p in plays do if !p.additive && p.weight > 0 {
     clip := rig.clips[p.clip]
     clip_sample(clip, p.bindings, p.seconds, sample, p.loop)

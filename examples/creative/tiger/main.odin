@@ -1,5 +1,5 @@
 // Tiger: a mech tiger loaded from its rig, walking and trotting by keyed cycles mixed at one phase (mech.mix),
-// carried by their root motion (mech.clip_travel), its head turned to the camera by its look control bone
+// carried by their root motion (mech.clip_travel), its head turned to the camera by its look control
 // (mech.rig_override), drawn by mechdraw.Drawer.
 package main
 
@@ -18,7 +18,7 @@ import "mjolnir/world"
 
 MAX_NODES :: 1024
 
-PALETTE := [?][4]f32{{0.93, 0.45, 0.1, 1}, {0.85, 0.38, 0.08, 1}, {0.97, 0.6, 0.2, 1}, {0.95, 0.9, 0.78, 1}, {0.2, 0.15, 0.12, 1}}
+PALETTE := [?][3]f32{{0.93, 0.45, 0.1}, {0.85, 0.38, 0.08}, {0.97, 0.6, 0.2}, {0.95, 0.9, 0.78}, {0.2, 0.15, 0.12}}
 
 App :: struct {
   platform: platform.Platform,
@@ -29,7 +29,7 @@ App :: struct {
   orbit:    render.Orbit,
   drawer:   mechdraw.Drawer,
   rig:      mech.Rig,
-  units:    []i32,
+  looks:    []mechdraw.Look,
   bindings: [][]i32,
   walk:     int,
   trot:     int,
@@ -88,7 +88,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
     return .FAIL
   }
   app.rig = rig
-  app.units = mechdraw.drawer_rig(&app.drawer, r, rig)
+  app.looks = mechdraw.drawer_rig(&app.drawer, r, rig)
   app.bindings = make([][]i32, len(rig.clips))
   for clip, i in rig.clips {
     app.bindings[i] = mech.clip_bind(rig, clip)
@@ -101,11 +101,9 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
       app.pounce = i
     }
   }
-  hop, _ := mech.bone_find(rig, "hop.hop")
-  look, _ := mech.bone_find(rig, "look")
-  app.ahead, _ = mech.channel_find(rig, hop, .MOVE_Z)
-  app.yaw, _ = mech.channel_find(rig, look, .ROTATE_Y)
-  app.pitch, _ = mech.channel_find(rig, look, .ROTATE_X)
+  app.ahead, _ = mech.piece_slot(rig, "hop", .MOVE_Z)
+  app.yaw, _ = mech.piece_slot(rig, "look", .ROTATE_Y)
+  app.pitch, _ = mech.piece_slot(rig, "look", .ROTATE_X)
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 18, target = {0, 2, 0}}
   return .READY
 }
@@ -114,7 +112,7 @@ shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
   for b in app.bindings do delete(b)
   delete(app.bindings)
-  delete(app.units)
+  delete(app.looks)
   mech.rig_destroy(&app.rig)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
@@ -141,9 +139,9 @@ update :: proc(app: ^App, dt: f32) {
       append(&plays, mech.Play{k, app.bindings[k], app.phase * mech.clip_length(app.rig.clips[k]), weight, true, false})
     }
   }
-  values := make([]f32, len(app.rig.channels), context.temp_allocator)
+  values := make([]f32, len(app.rig.pieces) * mech.AXES, context.temp_allocator)
   mech.mix(app.rig, plays[:], values)
-  if !app.pouncing do mech.rig_override(values, app.ahead, app.rig.channels[app.ahead].base, 1)
+  if !app.pouncing do mech.rig_override(values, app.ahead, mech.rig_values(app.rig, context.temp_allocator)[app.ahead], 1)
   look(app, values)
   place(app, values)
   mjolnir.update(&app.scene, &app.renderer, dt)
@@ -178,11 +176,11 @@ place :: proc(app: ^App, values: []f32) {
   rig := app.rig
   mech.rig_drive(rig, values)
   root := linalg.matrix4_from_trs_f32(app.position, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
-  bones := make([]mech.Mat, len(rig.bones), context.temp_allocator)
+  world := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   nodes := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
-  mech.bones_world(rig, values, root, bones)
-  mech.nodes_world(rig, bones, nodes)
-  mechdraw.drawer_add(&app.drawer, rig, nodes, app.units, PALETTE[:])
+  mech.pieces_world(rig, values, root, world)
+  mech.nodes_world(rig, world, nodes)
+  mechdraw.drawer_add(&app.drawer, nodes, app.looks, PALETTE[:])
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 

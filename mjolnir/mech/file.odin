@@ -8,18 +8,20 @@ import "core:reflect"
 import "core:strconv"
 import "core:strings"
 
-// rig_load reads a rig from a .mech file (JSON) or a .mechb file (rig_pack) and compiles its drivers (rig_compile). A
-// field a .mech leaves out is zero. Everything it makes is made with `allocator`: free that (an arena) to free the rig.
+// rig_load reads a rig from a .mech file (JSON) or a .mechb file (rig_pack), builds its nodes (rig_build) and compiles
+// its drivers (rig_compile). A field a .mech leaves out is zero. Everything it makes is made with `allocator`: free
+// that (an arena) to free the rig.
 rig_load :: proc(data: []u8, allocator := context.allocator) -> (rig: Rig, error: string, ok: bool) {
   if bytes.has_prefix(data, transmute([]u8)string(MECHB_MAGIC)) do return rig_unpack(data, allocator)
   context.allocator = allocator
   if json.unmarshal(data, &rig, allocator = allocator) != nil do return rig, "not a .mech file", false
+  rig_build(&rig)
   error, ok = rig_compile(&rig)
   return
 }
 
 // rig_save writes `rig` as the JSON of a .mech file: every field but those at zero, every number the shortest decimal
-// that reads back the same, a line for each bone, node, channel, driver, clip, curve and key.
+// that reads back the same, a line for each piece, driver, clip, curve and key.
 rig_save :: proc(rig: Rig, allocator := context.allocator) -> (data: []u8, ok: bool) {
   b := strings.builder_make(allocator)
   lean(&b, rig) or_return
@@ -73,8 +75,8 @@ zero :: proc(v: any) -> bool {
 // group writes an object or array of `parts`, each on its own line when `lines`: the records of a list, and what holds
 // such a list.
 @(private = "file")
-group :: proc(b: ^strings.Builder, open: byte, parts: []string, close: byte, lines: bool) {
-  lines := lines && len(parts) > 0
+group :: proc(b: ^strings.Builder, open: byte, parts: []string, close: byte, spread: bool) {
+  lines := spread && len(parts) > 0
   strings.write_byte(b, open)
   if lines do strings.write_byte(b, '\n')
   strings.write_string(b, strings.join(parts, ",\n" if lines else ",", context.temp_allocator))

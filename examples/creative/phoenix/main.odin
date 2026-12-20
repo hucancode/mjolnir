@@ -1,6 +1,6 @@
 // Phoenix: a mech phoenix loaded from its rig, beating and gliding by keyed cycles mixed at one phase (mech.mix),
 // diving through a one-shot it fades into, banking by an additive layer, carried by root motion (mech.clip_travel).
-// Its spread control bone fans the feathers through drivers and its look control bone turns the head to the camera
+// Its spread control piece fans the feathers through drivers and its look control piece turns the head to the camera
 // (mech.rig_override); mech.assemble builds it from flying parts. Drawn by mechdraw.Drawer.
 package main
 
@@ -22,7 +22,7 @@ CRUISE :: 4
 FADE :: 0.3
 BUILD_SECONDS :: 8
 
-PALETTE := [?][4]f32{{0.95, 0.35, 0.08, 1}, {1, 0.55, 0.1, 1}, {0.98, 0.8, 0.25, 1}, {0.8, 0.15, 0.1, 1}, {0.3, 0.1, 0.08, 1}}
+PALETTE := [?][3]f32{{0.95, 0.35, 0.08}, {1, 0.55, 0.1}, {0.98, 0.8, 0.25}, {0.8, 0.15, 0.1}, {0.3, 0.1, 0.08}}
 
 Clips :: enum {
   FLAP,
@@ -40,7 +40,7 @@ App :: struct {
   orbit:    render.Orbit,
   drawer:   mechdraw.Drawer,
   rig:      mech.Rig,
-  units:    []i32,
+  looks:    []mechdraw.Look,
   bindings: [][]i32,
   clips:    [Clips]int,
   ahead:    int,
@@ -105,7 +105,10 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
     return .FAIL
   }
   app.rig = rig
-  app.units = mechdraw.drawer_rig(&app.drawer, r, rig)
+  materials: map[string]mechdraw.Material
+  defer delete(materials)
+  materials["glow"] = {color = {1, 1, 1}, glow = 1}
+  app.looks = mechdraw.drawer_rig(&app.drawer, r, rig, materials)
   app.bindings = make([][]i32, len(rig.clips))
   for clip, i in rig.clips {
     app.bindings[i] = mech.clip_bind(rig, clip)
@@ -120,13 +123,10 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
       app.clips[.BANK] = i
     }
   }
-  travel, _ := mech.bone_find(rig, "flight.travel")
-  look, _ := mech.bone_find(rig, "look")
-  fan, _ := mech.bone_find(rig, "spread")
-  app.ahead, _ = mech.channel_find(rig, travel, .MOVE_Z)
-  app.yaw, _ = mech.channel_find(rig, look, .ROTATE_Y)
-  app.pitch, _ = mech.channel_find(rig, look, .ROTATE_X)
-  app.spread, _ = mech.channel_find(rig, fan, .ROTATE_X)
+  app.ahead, _ = mech.piece_slot(rig, "flight.travel", .MOVE_Z)
+  app.yaw, _ = mech.piece_slot(rig, "look", .ROTATE_Y)
+  app.pitch, _ = mech.piece_slot(rig, "look", .ROTATE_X)
+  app.spread, _ = mech.piece_slot(rig, "spread", .ROTATE_X)
   app.orbit = {yaw = 0.7, pitch = 0.2, distance = 9, target = app.position}
   return .READY
 }
@@ -136,7 +136,7 @@ shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
   for b in app.bindings do delete(b)
   delete(app.bindings)
-  delete(app.units)
+  delete(app.looks)
   mech.rig_destroy(&app.rig)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
@@ -153,7 +153,7 @@ update :: proc(app: ^App, dt: f32) {
   app.build.playing &= app.build.t < 1
   app.orbit.target = app.position
   mjolnir.orbit_drag(&app.orbit, render.main_camera(&app.renderer), &app.input)
-  values := make([]f32, len(app.rig.channels), context.temp_allocator)
+  values := make([]f32, len(app.rig.pieces) * mech.AXES, context.temp_allocator)
   fly(app, dt, values)
   look(app, values)
   place(app, values)
@@ -200,7 +200,7 @@ fly :: proc(app: ^App, dt: f32, values: []f32) {
     play(app, .BANK, length(app, .BANK), app.turn / 0.3, loop = false, additive = true),
   }
   mech.mix(app.rig, plays[:], values)
-  mech.rig_override(values, app.ahead, app.rig.channels[app.ahead].base, 1)
+  mech.rig_override(values, app.ahead, mech.rig_values(app.rig, context.temp_allocator)[app.ahead], 1)
   mech.rig_override(values, app.spread, app.fan, 1 if app.fanning else 0)
 }
 
@@ -215,14 +215,14 @@ look :: proc(app: ^App, values: []f32) {
   mech.rig_override(values, app.pitch, clamp(rise, -0.5, 0.5), weight)
 }
 
-// place puts every node on its bone, or flying to it while the phoenix assembles.
+// place puts every node on its piece, or flying to it while the phoenix assembles.
 place :: proc(app: ^App, values: []f32) {
   rig := app.rig
   mech.rig_drive(rig, values)
   root := linalg.matrix4_from_trs_f32(app.position, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
-  bones := make([]mech.Mat, len(rig.bones), context.temp_allocator)
+  bones := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   live := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
-  mech.bones_world(rig, values, root, bones)
+  mech.pieces_world(rig, values, root, bones)
   mech.nodes_world(rig, bones, live)
   placed := live
   if app.build.t == 0 || len(app.build.begun) != len(bones) {
@@ -233,7 +233,7 @@ place :: proc(app: ^App, values: []f32) {
     placed = make([]mech.Mat, len(rig.nodes), context.temp_allocator)
     mech.assemble(rig, bones, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
-  mechdraw.drawer_add(&app.drawer, rig, placed, app.units, PALETTE[:])
+  mechdraw.drawer_add(&app.drawer, placed, app.looks, PALETTE[:])
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 

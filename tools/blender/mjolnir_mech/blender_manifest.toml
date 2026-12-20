@@ -2,11 +2,11 @@ schema_version = "1.0.0"
 id = "mjolnir_mech"
 version = "0.1.0"
 name = "Mjolnir Mech"
-tagline = "Author mjolnir mech rigs: bones, nodes, channels, drivers and clips"
+tagline = "Author mjolnir mechs as an object tree: parts, their freedom, and keyed clips"
 maintainer = "mjolnir"
 type = "add-on"
 blender_version_min = "4.2.0"
 license = ["SPDX:MIT"]
 
 [permissions]
-files = "Reads and writes .mech files, runs the mech command line"
+files = "Reads and writes .mech files"

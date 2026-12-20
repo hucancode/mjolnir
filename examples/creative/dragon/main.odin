@@ -30,23 +30,23 @@ MAX_NODES :: 4096
 
 LOOP := [?][3]f32{{7.8, 5.5, 0}, {5.5, 2.7, 5.5}, {0, 5.2, 7.7}, {-5.5, 2.5, 5.5}, {-7.8, 5.6, 0}, {-5.5, 2.6, -5.5}, {0, 5.0, -7.7}, {5.5, 2.8, -5.5}}
 
-PALETTE := [?][4]f32 {
-  {0.75, 0.22, 0.17, 1},
-  {0.9, 0.49, 0.13, 1},
-  {0.95, 0.77, 0.06, 1},
-  {0.49, 0.8, 0.18, 1},
-  {0.15, 0.68, 0.38, 1},
-  {0.1, 0.74, 0.61, 1},
-  {0.2, 0.6, 0.86, 1},
-  {0.17, 0.35, 0.63, 1},
-  {0.56, 0.27, 0.68, 1},
-  {0.83, 0.33, 0.64, 1},
-  {0.78, 0.63, 0.4, 1},
-  {0.55, 0.43, 0.39, 1},
-  {0.58, 0.65, 0.65, 1},
-  {0.36, 0.43, 0.49, 1},
-  {0.91, 0.89, 0.85, 1},
-  {0.22, 0.28, 0.31, 1},
+PALETTE := [?][3]f32 {
+  {0.75, 0.22, 0.17},
+  {0.9, 0.49, 0.13},
+  {0.95, 0.77, 0.06},
+  {0.49, 0.8, 0.18},
+  {0.15, 0.68, 0.38},
+  {0.1, 0.74, 0.61},
+  {0.2, 0.6, 0.86},
+  {0.17, 0.35, 0.63},
+  {0.56, 0.27, 0.68},
+  {0.83, 0.33, 0.64},
+  {0.78, 0.63, 0.4},
+  {0.55, 0.43, 0.39},
+  {0.58, 0.65, 0.65},
+  {0.36, 0.43, 0.49},
+  {0.91, 0.89, 0.85},
+  {0.22, 0.28, 0.31},
 }
 
 Pose :: struct {
@@ -64,7 +64,7 @@ Move :: enum u8 {
 }
 
 Limb :: struct {
-  bone:  string,
+  piece: string,
   axis:  mech.Axis,
   move:  Move,
   sign:  f32,
@@ -84,7 +84,7 @@ LIMBS := [?]Limb {
 }
 
 Driven :: struct {
-  channel:    int,
+  slot:       int,
   using limb: Limb,
 }
 
@@ -98,7 +98,7 @@ App :: struct {
   loop:     geometry.Arc([3]f32),
   total:    f32,
   rig:      mech.Rig,
-  units:    []i32,
+  looks:    []mechdraw.Look,
   spine:    [dynamic]int,
   driven:   []Driven,
   drawer:   mechdraw.Drawer,
@@ -106,7 +106,7 @@ App :: struct {
   build:    struct {
     t:       f32,
     playing: bool,
-    // the bones when the build began: where the parts park, fixed in the world
+    // the pieces when the build began: where the parts park, fixed in the world
     begun:   [dynamic]mech.Mat,
   },
   pose:     Pose,
@@ -154,7 +154,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   mjolnir.spawn(&app.scene, r, render.primitive(r, .CUBE, .GRAY), {0, -0.05, 0}, scale = {24, 0.05, 24})
   mjolnir.spawn(&app.scene, r, render.light_create(r, render.make_point_light(color = {1, 0.95, 0.85}, intensity = 40, radius = 20)), {0, 4, 0})
   if !build(app) do return .FAIL
-  app.units = mechdraw.drawer_rig(&app.drawer, r, app.rig)
+  app.looks = mechdraw.drawer_rig(&app.drawer, r, app.rig)
 
   app.orbit = {yaw = 0.7, pitch = 0.25, distance = 20, target = {0, 3, 0}}
   return .READY
@@ -165,7 +165,7 @@ shutdown :: proc(app: ^App) {
   mech.rig_destroy(&app.rig)
   delete(app.rest)
   delete(app.build.begun)
-  delete(app.units)
+  delete(app.looks)
   delete(app.spine)
   delete(app.driven)
   geometry.destroy(&app.loop)
@@ -192,16 +192,16 @@ update :: proc(app: ^App, dt: f32) {
 }
 
 // place poses the dragon at its loop offset: the spine on the loop, the limbs and jaw by the pose,
-// every node on its bone, or flying to it while it assembles.
+// every node on its piece, or flying to it while it assembles.
 place :: proc(app: ^App) {
   rig := app.rig
   values := mech.rig_values(rig, context.temp_allocator)
-  pins := make([]mech.Mat, len(rig.bones), context.temp_allocator)
-  world := make([]mech.Mat, len(rig.bones), context.temp_allocator)
+  pins := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
+  world := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   live := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
   ride(app, app.pose, values, pins)
   mech.rig_drive(rig, values)
-  mech.bones_world(rig, values, mech.IDENTITY, world, pins)
+  mech.pieces_world(rig, values, mech.IDENTITY, world, pins)
   mech.nodes_world(rig, world, live)
   placed := live
   if app.build.t == 0 || len(app.build.begun) != len(world) {
@@ -212,7 +212,7 @@ place :: proc(app: ^App) {
     placed = make([]mech.Mat, len(rig.nodes), context.temp_allocator)
     mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
-  mechdraw.drawer_add(&app.drawer, rig, placed, app.units, PALETTE[:], seed = app.seed)
+  mechdraw.drawer_add(&app.drawer, placed, app.looks, PALETTE[:], seed = app.seed)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
 }
 
@@ -264,16 +264,15 @@ build :: proc(app: ^App) -> bool {
     return false
   }
   app.rig = rig
-  app.rest = make([]mech.Mat, len(rig.bones))
-  mech.bones_world(rig, mech.rig_values(rig, context.temp_allocator), mech.IDENTITY, app.rest)
-  root, _ := mech.bone_find(rig, "root")
+  app.rest = make([]mech.Mat, len(rig.pieces))
+  mech.pieces_world(rig, mech.rig_values(rig, context.temp_allocator), mech.IDENTITY, app.rest)
+  root, _ := mech.piece_find(rig, "root")
   append(&app.spine, root)
-  for b, i in rig.bones do if strings.has_suffix(b.name, ".spine") do append(&app.spine, i)
+  for p, i in rig.pieces do if strings.has_suffix(p.name, ".spine") do append(&app.spine, i)
   app.driven = make([]Driven, len(LIMBS))
   for limb, i in LIMBS {
-    bone, _ := mech.bone_find(rig, limb.bone)
-    channel, _ := mech.channel_find(rig, bone, limb.axis)
-    app.driven[i] = {channel, limb}
+    slot, _ := mech.piece_slot(rig, limb.piece, limb.axis)
+    app.driven[i] = {slot, limb}
   }
   return true
 }
@@ -289,15 +288,15 @@ ride :: proc(app: ^App, pose: Pose, values: []f32, pins: []mech.Mat) {
     bend := BEND * math.sin(phase - HPI)
     switch d.move {
     case .JAW:
-      values[d.channel] = pose.jaw
+      values[d.slot] = pose.jaw
     case .ARM:
-      values[d.channel] = d.sign * (pose.arm_swing + swing)
+      values[d.slot] = d.sign * (pose.arm_swing + swing)
     case .LEG:
-      values[d.channel] = d.sign * (pose.leg_swing + swing)
+      values[d.slot] = d.sign * (pose.leg_swing + swing)
     case .ELBOW:
-      values[d.channel] = pose.elbow + bend
+      values[d.slot] = pose.elbow + bend
     case .KNEE:
-      values[d.channel] = pose.knee + bend
+      values[d.slot] = pose.knee + bend
     }
   }
 }
