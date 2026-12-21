@@ -18,7 +18,7 @@ import "mjolnir/world"
 
 MAX_NODES :: 1024
 
-PALETTE := [?][3]f32{{0.93, 0.45, 0.1}, {0.85, 0.38, 0.08}, {0.97, 0.6, 0.2}, {0.95, 0.9, 0.78}, {0.2, 0.15, 0.12}}
+PALETTE := [?][3]f32{{0.28, 0.28, 0.31}, {0.4, 0.4, 0.44}, {0.22, 0.22, 0.25}}
 
 App :: struct {
   platform: platform.Platform,
@@ -87,7 +87,14 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
     return .FAIL
   }
   app.rig = rig
-  app.looks = mechdraw.drawer_rig(&app.drawer, r, rig)
+  materials: map[string]mechdraw.Material
+  defer delete(materials)
+  materials["fur"] = {color = {0.93, 0.45, 0.1}}
+  materials["fur_dark"] = {color = {0.8, 0.34, 0.07}}
+  materials["stripe"] = {color = {0.12, 0.09, 0.08}}
+  materials["cream"] = {color = {0.96, 0.9, 0.76}}
+  materials["claw"] = {color = {0.85, 0.82, 0.72}}
+  app.looks = mechdraw.drawer_rig(&app.drawer, r, rig, materials)
   for clip, i in rig.clips {
     switch clip.name {
     case "walk":

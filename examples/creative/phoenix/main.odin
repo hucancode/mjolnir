@@ -22,7 +22,7 @@ CRUISE :: 4
 FADE :: 0.3
 BUILD_SECONDS :: 8
 
-PALETTE := [?][3]f32{{0.95, 0.35, 0.08}, {1, 0.55, 0.1}, {0.98, 0.8, 0.25}, {0.8, 0.15, 0.1}, {0.3, 0.1, 0.08}}
+PALETTE := [?][3]f32{{0.32, 0.1, 0.1}, {0.5, 0.14, 0.1}, {0.22, 0.12, 0.16}, {0.62, 0.3, 0.12}}
 
 Clips :: enum {
   FLAP,
@@ -106,7 +106,14 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   app.rig = rig
   materials: map[string]mechdraw.Material
   defer delete(materials)
-  materials["glow"] = {color = {1, 1, 1}, glow = 1}
+  materials["gold"] = {color = {1, 0.8, 0.22}, glow = 0.5}
+  materials["amber"] = {color = {1, 0.55, 0.1}, glow = 0.5}
+  materials["flame"] = {color = {0.96, 0.28, 0.07}, glow = 0.6}
+  materials["crimson"] = {color = {0.75, 0.07, 0.12}, glow = 0.45}
+  materials["violet"] = {color = {0.55, 0.12, 0.45}, glow = 0.4}
+  materials["azure"] = {color = {0.2, 0.75, 0.95}, glow = 0.9}
+  materials["talon"] = {color = {1, 0.92, 0.65}, glow = 0.7}
+  materials["talon_dark"] = {color = {0.22, 0.1, 0.08}, glow = 0}
   app.looks = mechdraw.drawer_rig(&app.drawer, r, rig, materials)
   for clip, i in rig.clips {
     switch clip.name {

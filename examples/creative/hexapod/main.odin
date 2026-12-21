@@ -22,7 +22,7 @@ LEGS := [3]string{"4", "6", "8"}
 LEGS_CHOSEN := [3]string{"[4]", "[6]", "[8]"}
 TURN_LIMIT :: 0.5
 
-PALETTE := [?][3]f32{{0.2, 0.2, 0.23}, {0.32, 0.32, 0.36}, {0.2, 0.2, 0.23}, {0.78, 0.22, 0.12}}
+PALETTE := [?][3]f32{{0.2, 0.22, 0.27}, {0.45, 0.5, 0.56}, {0.72, 0.46, 0.2}, {0.78, 0.22, 0.12}, {0.16, 0.6, 0.66}}
 
 Clips :: enum {
   WALK,
@@ -88,7 +88,16 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
     return false
   }
   m.rig = rig
-  m.looks = mechdraw.drawer_rig(&app.drawer, &app.renderer, rig)
+  materials: map[string]mechdraw.Material
+  defer delete(materials)
+  materials["shell"] = {color = {0.78, 0.22, 0.12}}
+  materials["amber"] = {color = {0.95, 0.6, 0.15}}
+  materials["bronze"] = {color = {0.72, 0.46, 0.2}}
+  materials["steel"] = {color = {0.5, 0.55, 0.62}}
+  materials["plate"] = {color = {0.16, 0.18, 0.23}}
+  materials["bone"] = {color = {0.92, 0.88, 0.75}}
+  materials["lens"] = {color = {0.16, 0.75, 0.8}, glow = 0.9}
+  m.looks = mechdraw.drawer_rig(&app.drawer, &app.renderer, rig, materials)
   for clip, i in rig.clips {
     switch clip.name {
     case "walk":
