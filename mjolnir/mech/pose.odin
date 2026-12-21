@@ -34,15 +34,21 @@ rig_drive :: proc(rig: Rig, values: []f32, frame: f32 = 0) {
   expr_eval(rig.ops[:], values, frame)
 }
 
-// pieces_world places every piece for pose `values` under `root` into `world`: a piece sits at its rest in its parent,
-// slid then turned in its Euler order, each value held in its stops. A piece whose `pins` placement is set (its [3, 3]
-// not 0) is put there instead, and its children follow it: a body riding a path (track_pin). Run rig_drive first.
-pieces_world :: proc(rig: Rig, values: []f32, root: Mat, world: []Mat, pins: []Mat = nil) {
-  for p, i in rig.pieces {
-    parent := world[p.parent] if p.parent >= 0 else root
-    world[i] = parent * piece_local(p, values[i * AXES:][:AXES])
-    if pins != nil && pins[i][3, 3] != 0 do world[i] = pins[i]
-  }
+// pieces_local places every piece in its parent for pose `values` into `local`: at its rest, slid then turned in its Euler
+// order, each value held in its stops. Run rig_drive first.
+pieces_local :: proc(rig: Rig, values: []f32, local: []Mat) {
+  for p, i in rig.pieces do local[i] = piece_local(p, values[i * AXES:][:AXES])
+}
+
+// pieces_attach turns the placements of the pieces in their parents (`placed`, pieces_local) into their placements under `root`, in place.
+pieces_attach :: proc(rig: Rig, root: Mat, placed: []Mat) {
+  for p, i in rig.pieces do placed[i] = (placed[p.parent] if p.parent >= 0 else root) * placed[i]
+}
+
+// pieces_world places every piece for pose `values` under `root` into `world`.
+pieces_world :: proc(rig: Rig, values: []f32, root: Mat, world: []Mat) {
+  pieces_local(rig, values, world)
+  pieces_attach(rig, root, world)
 }
 
 // piece_local is where piece `p` sits in its parent for its six pose `values`, held within its stops.

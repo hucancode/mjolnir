@@ -37,8 +37,7 @@ Material :: struct {
 Look :: struct {
   unit:     i32,
   hash:     u32,
-  material: Material,
-  named:    bool,
+  material: Maybe(Material),
 }
 
 // Shade is how nodes are lit, Blinn-Phong: toward `light`, world space; the `ambient` share of a colour every face gets, the
@@ -115,7 +114,7 @@ drawer_rig :: proc(self: ^Drawer, r: ^render.Renderer, rig: mech.Rig, materials:
     key := Made{n.unit, n.param}
     if key not_in self.made do self.made[key] = i32(drawer_unit(self, r, mech.unit_mesh(n.unit, n.param)))
     material, named := materials[n.material]
-    out[i] = {self.made[key], primitive_hash(n, self.made[key]), material, named}
+    out[i] = {self.made[key], primitive_hash(n, self.made[key]), material if named else nil}
   }
   return out
 }
@@ -126,8 +125,7 @@ drawer_rig :: proc(self: ^Drawer, r: ^render.Renderer, rig: mech.Rig, materials:
 drawer_add :: proc(self: ^Drawer, placed: []mech.Mat, looks: []Look, palette: [][3]f32, seed: u32 = 0) {
   for l, i in looks {
     m := placed[i]
-    unnamed := Material{palette[mix(l.hash, i32(seed)) % u32(len(palette))], 0}
-    material := l.material if l.named else unnamed
+    material := l.material.? or_else Material{palette[mix(l.hash, i32(seed)) % u32(len(palette))], 0}
     append(&self.added, Added{l.unit, {{{m[0, 0], m[0, 1], m[0, 2], m[0, 3]}, {m[1, 0], m[1, 1], m[1, 2], m[1, 3]}, {m[2, 0], m[2, 1], m[2, 2], m[2, 3]}}, {material.color.r, material.color.g, material.color.b, material.glow}}})
   }
 }

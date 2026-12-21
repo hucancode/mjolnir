@@ -196,12 +196,13 @@ update :: proc(app: ^App, dt: f32) {
 place :: proc(app: ^App) {
   rig := app.rig
   values := mech.rig_values(rig, context.temp_allocator)
-  pins := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   world := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   live := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
-  ride(app, app.pose, values, pins)
+  ride(app, app.pose, values)
   mech.rig_drive(rig, values)
-  mech.pieces_world(rig, values, mech.IDENTITY, world, pins)
+  mech.pieces_local(rig, values, world)
+  mech.track_pin(app.rest, app.spine[:], app.loop, (app.pose.offset - math.floor(app.pose.offset)) * app.total, 1, {0, 1, 0}, world)
+  mech.pieces_attach(rig, mech.IDENTITY, world)
   mech.nodes_world(rig, world, live)
   placed := live
   if app.build.t == 0 || len(app.build.begun) != len(world) {
@@ -277,11 +278,8 @@ build :: proc(app: ^App) -> bool {
   return true
 }
 
-// ride poses the dragon at loop offset `pose.offset` into `values` and `pins`: its head and spine
-// riding the loop, its limbs striding and its jaw open by the pose.
-ride :: proc(app: ^App, pose: Pose, values: []f32, pins: []mech.Mat) {
-  head := (pose.offset - math.floor(pose.offset)) * app.total
-  mech.track_pin(app.rest, app.spine[:], app.loop, head, 1, {0, 1, 0}, pins)
+// ride poses the dragon's limbs striding and its jaw open by `pose` into `values`.
+ride :: proc(app: ^App, pose: Pose, values: []f32) {
   for d in app.driven {
     phase := (pose.offset * STROKES + d.phase) * 2 * math.PI
     swing := SWING * math.sin(phase)

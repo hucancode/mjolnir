@@ -76,6 +76,7 @@ Key :: struct {
 
 // Curve moves piece `piece` on `axis` by keys first..first+count of its clip, held before the first and after the
 // last key by `extrapolation`, or repeated by the cycles: `before` and `after` the keys for that many `*_cycles` (0 is forever).
+// `slot` is the slot of the rig the curve moves (rig_compile), -1 where the rig has no such piece.
 Curve :: struct {
   piece:                      string,
   axis:                       Axis,
@@ -84,6 +85,7 @@ Curve :: struct {
   smoothing:                  Smoothing,
   before, after:              Cycle,
   before_cycles, after_cycles: i32,
+  slot:                       i32 `json:"-"`,
 }
 
 // Clip is one animation: curves over frames of `fps / fps_base` a second, played over `range`.

@@ -1,10 +1,9 @@
 package mech
 
-// Play is a clip in a mix: clip `clip` of the rig (its curves bound by `bindings`, clip_bind) played `seconds` in, taking
+// Play is a clip in a mix: clip `clip` of the rig played `seconds` in, taking
 // `weight` of the pose. An additive play adds how far it has moved from its first frame instead of taking a share.
 Play :: struct {
   clip:     int,
-  bindings: []i32,
   seconds:  f32,
   weight:   f32,
   loop:     bool,
@@ -21,17 +20,17 @@ mix :: proc(rig: Rig, plays: []Play, values: []f32) {
   rig_reset(rig, values)
   for p in plays do if !p.additive && p.weight > 0 {
     clip := rig.clips[p.clip]
-    clip_sample(clip, p.bindings, p.seconds, sample, p.loop)
-    for b in p.bindings do if b >= 0 {
-      sums[b] += sample[b] * p.weight
-      weights[b] += p.weight
+    clip_sample(clip, p.seconds, sample, p.loop)
+    for c in clip.curves do if c.slot >= 0 {
+      sums[c.slot] += sample[c.slot] * p.weight
+      weights[c.slot] += p.weight
     }
   }
   for w, i in weights do if w > 0 do values[i] += (sums[i] / w - values[i]) * min(w, 1)
   for p in plays do if p.additive && p.weight != 0 {
     clip := rig.clips[p.clip]
-    for c, k in clip.curves do if b := p.bindings[k]; b >= 0 {
-      values[b] += (curve_eval(clip, c, clip_frame(clip, p.seconds, p.loop)) - curve_eval(clip, c, clip.range[0])) * p.weight
+    for c in clip.curves do if c.slot >= 0 {
+      values[c.slot] += (curve_eval(clip, c, clip_frame(clip, p.seconds, p.loop)) - curve_eval(clip, c, clip.range[0])) * p.weight
     }
   }
 }

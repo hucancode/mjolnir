@@ -50,8 +50,7 @@ Piece :: struct {
 // rig_build makes the nodes of `rig` (parents first): the hardware of each joint, then the look of each piece.
 rig_build :: proc(rig: ^Rig) {
   clear(&rig.nodes)
-  parts := rig_parts(rig^)
-  for p, i in rig.pieces do if joined(p) do joint_dress(rig, parts, i)
+  for joint, i in rig_joints(rig^, rig_parts(rig^)) do if joined(rig.pieces[i]) do joint_dress(rig, joint, i)
   for p, i in rig.pieces do if p.size != 0 {
     local := linalg.matrix4_translate_f32(p.centre) * linalg.matrix4_scale_f32(p.size)
     append(&rig.nodes, Node{i32(i), p.unit, p.param, p.material, local})

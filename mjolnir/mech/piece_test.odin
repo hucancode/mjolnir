@@ -95,9 +95,8 @@ test_a_locked_axis_holds_its_authored_value_until_posed :: proc(t: ^testing.T) {
 test_a_curve_binds_to_the_slot_of_its_piece_and_axis :: proc(t: ^testing.T) {
   clip := Clip{name = "swing", curves = {{piece = "ball", axis = .ROTATE_Z}, {piece = "ball", axis = .ROTATE_X}}}
   rig := build({{name = "base", parent = -1}, hung("ball", 0, {}, BALL)}, {clip})
-  bound := clip_bind(rig, rig.clips[0], context.temp_allocator)
-  testing.expect_value(t, bound[0], i32(slot_of(1, .ROTATE_Z)))
-  testing.expect_value(t, bound[1], i32(slot_of(1, .ROTATE_X)))
+  testing.expect_value(t, rig.clips[0].curves[0].slot, i32(slot_of(1, .ROTATE_Z)))
+  testing.expect_value(t, rig.clips[0].curves[1].slot, i32(slot_of(1, .ROTATE_X)))
 }
 
 // resizing a part never moves a piece: the look only dresses
@@ -110,22 +109,22 @@ test_a_look_never_moves_a_piece :: proc(t: ^testing.T) {
   for m, i in plain do testing.expect(t, near(m, grown[i]))
 }
 
-// a part is the pieces welded together: its look is its head's own, else the box around the looks welded to it
+// a part is the pieces welded together: each of them with a look gives it one, in the frame of its head
 @(test)
 test_a_part_is_the_pieces_welded_together :: proc(t: ^testing.T) {
   rig := build({{name = "body", parent = -1, unit = .BOX, centre = {0, 1, 0}, size = {2, 2, 2}}, {name = "arm", parent = 0, rest_at = {3, 0, 0}, free = HINGE_X}, {name = "hand", parent = 1, rest_at = {0, -1, 0}, unit = .BOX, centre = {0, -0.5, 0}, size = {1, 1, 1}}, {name = "finger", parent = 2, rest_at = {0, -1, 0}, free = HINGE_X}})
   parts := rig_parts(rig)
   testing.expect_value(t, parts.head[2], 1)
   testing.expect_value(t, parts.head[3], 3)
-  testing.expect_value(t, parts.look[0], Box{{0, 1, 0}, {2, 2, 2}})
-  testing.expect_value(t, parts.look[1], Box{{0, -1.5, 0}, {1, 1, 1}})
+  testing.expect_value(t, stand_on(parts, 0, 0), Box{{0, 1, 0}, {2, 2, 2}})
+  testing.expect_value(t, stand_on(parts, 1, 2), Box{{0, -1.5, 0}, {1, 1, 1}})
 }
 
 // a part with no look is a link: a slab across the middle of its run to its pivot, as wide as the part it carries
 @(test)
 test_a_link_is_as_wide_as_the_part_it_carries :: proc(t: ^testing.T) {
   rig := build({{name = "base", parent = -1, unit = .BOX, centre = {0, 0.5, 0}, size = {1, 1, 1}}, {name = "link", parent = 0, rest_at = {0, 1, 0}, free = HINGE_X}, {name = "tip", parent = 1, rest_at = {0, 0.4, 0}, free = HINGE_X, unit = .BOX, centre = {0, 0.3, 0}, size = {0.4, 0.6, 0.2}}})
-  testing.expect_value(t, rig_parts(rig).look[1], Box{{0, 0.2, 0}, {0.4, 0, 0.2}})
+  testing.expect_value(t, stand_on(rig_parts(rig), 1, 1), Box{{0, 0.2, 0}, {0.4, 0, 0.2}})
 }
 
 // a .mech file loads into the rig its pieces make
@@ -153,10 +152,9 @@ joint :: proc(above, below: f32, free: Free) -> []Piece {
 @(private = "file")
 plates :: proc(pieces: []Piece) -> (base, padding: f32) {
   rig := build(pieces)
-  parts := rig_parts(rig)
-  child, _, faces := joint_faces(rig, parts, 1)
-  reach := joint_reach(rig, parts, 1)
-  return mate_size(child, parts.look[1], faces[1], min(reach[0], reach[1]))
+  joint := joint_of(rig, rig_parts(rig), 1)
+  reach := [2]f32{half_reach(joint.half[0]), half_reach(joint.half[1])}
+  return mate_size(rig.pieces[1], joint.half[1].look, joint.half[1].face, min(reach[0], reach[1]))
 }
 
 // the length of a half is the room between its base and the pivot: it follows the gap of its own part, and a hinge with
@@ -248,7 +246,7 @@ test_a_turntable_draws_a_stem_across_its_gap :: proc(t: ^testing.T) {
 faults :: proc(pieces: []Piece) -> (out: bit_set[Fault]) {
   problems := make([dynamic]Problem, context.temp_allocator)
   rig := build(pieces)
-  joint_faults(rig, rig_parts(rig), &problems)
+  joint_faults(rig, rig_joints(rig, rig_parts(rig)), &problems)
   for p in problems do out += {p.fault}
   return
 }
@@ -315,19 +313,28 @@ test_a_gimbal_is_dressed_only_on_its_outer_parts :: proc(t: ^testing.T) {
   testing.expect(t, carried, "a half standing above the links turns with the link it hangs from")
 }
 
-// a joint stands on the look of the piece it hangs from where that has one, not on the box around its whole part
+// a half stands on the look of the piece it hangs from where that has one, else on its part's housing: the look of its head,
+// or the box around the looks welded to it
 @(test)
-test_a_joint_stands_on_the_look_of_the_piece_it_hangs_from :: proc(t: ^testing.T) {
+test_a_half_stands_on_the_look_of_the_piece_it_hangs_from_else_the_housing :: proc(t: ^testing.T) {
   pieces := []Piece{
     {name = "body", parent = -1, unit = .BOX, centre = {0, 0.5, 0}, size = {2, 1, 0.4}},
     {name = "pad", parent = 0, unit = .BOX, centre = {0, 1.5, 0}, size = {0.4, 1, 0.4}},
-    {name = "arm", parent = 1, rest_at = {0, 2.5, 0}, free = HINGE_X, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 1, 0.4}},
+    {name = "top", parent = 1, rest_at = {0, 2.5, 0}, free = HINGE_X, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 1, 0.4}},
+    {name = "side", parent = 0, rest_at = {1.5, 0.5, 0}, rest_turn = {0, 0, -math.PI / 2}, free = HINGE_X, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 1, 0.4}},
+    {name = "frame", parent = -1},
+    {name = "left", parent = 4, unit = .BOX, centre = {-1, 0.5, 0}, size = {0.4, 1, 0.4}},
+    {name = "right", parent = 4, unit = .BOX, centre = {1, 0.5, 0}, size = {0.4, 1, 0.4}},
+    {name = "hung", parent = 4, rest_at = {0, 2, 0}, free = HINGE_X, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 1, 0.4}},
   }
   rig := build(pieces)
-  testing.expect(t, len(rig.nodes) > 3)
-  for n in rig.nodes[3:] do if n.piece != 2 do testing.expect_value(t, int(n.piece), 1)
   parts := rig_parts(rig)
-  testing.expect_value(t, joint_reach(rig, parts, 2)[0], f32(0.5))
+  top, side, hung := joint_of(rig, parts, 2), joint_of(rig, parts, 3), joint_of(rig, parts, 7)
+  testing.expect_value(t, top.half[0].look, Box{{0, 1.5, 0}, {0.4, 1, 0.4}})
+  testing.expect_value(t, half_reach(top.half[0]), f32(0.5))
+  testing.expect_value(t, side.half[0].look, Box{{0, 0.5, 0}, {2, 1, 0.4}})
+  testing.expect_value(t, half_reach(side.half[0]), f32(0.5))
+  testing.expect(t, abs(hung.half[0].look.size.x - 2.4) < 1e-5 && hung.half[0].look.centre == {0, 0.5, 0}, "the box around the left and right")
 }
 
 // a ball joint with room is a sphere on one part held in a bigger bowl on the other, each on its own plate
@@ -485,7 +492,7 @@ test_a_part_clip_mixes_without_touching_the_others :: proc(t: ^testing.T) {
     values := rig_values(rig, allocator = context.temp_allocator)
     plays := make([dynamic]Play, allocator = context.temp_allocator)
     for clip, i in rig.clips do if with_tail || clip.name == "leg.walk" {
-      append(&plays, Play{i, clip_bind(rig, clip, context.temp_allocator), 0.5, 1, false, false})
+      append(&plays, Play{i, 0.5, 1, false, false})
     }
     mix(rig, plays[:], values)
     return values
@@ -499,7 +506,7 @@ test_a_part_clip_mixes_without_touching_the_others :: proc(t: ^testing.T) {
 @(private = "file")
 joint_problems :: proc(rig: Rig) -> []Problem {
   problems := make([dynamic]Problem, context.temp_allocator)
-  joint_faults(rig, rig_parts(rig), &problems)
+  joint_faults(rig, rig_joints(rig, rig_parts(rig)), &problems)
   return problems[:]
 }
 

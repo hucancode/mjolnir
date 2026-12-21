@@ -128,13 +128,14 @@ rig_check :: proc(rig: Rig, allocator := context.allocator) -> []Problem {
   out := make([dynamic]Problem, allocator)
   shapes := node_shapes(rig)
   parts := rig_parts(rig)
+  joints := rig_joints(rig, parts)
   segment := parts.head
   base := rig_values(rig, context.temp_allocator)
   rest := posed(rig, shapes, base)
   carried := make([]bool, len(rig.pieces), context.temp_allocator)
   for n in rig.nodes do for p := int(n.piece); p >= 0; p = int(rig.pieces[p].parent) do carried[p] = true
   for p, i in rig.pieces {
-    if p.free == {} || p.parent < 0 || !carried[i] || joint_centred(rig, parts, i) != {false, false} do continue
+    if p.free == {} || p.parent < 0 || !carried[i] || joints[i].centred != {false, false} do continue
     holder := segment[p.parent]
     pivot := mat_position(rest.world[i])
     shown := false
@@ -143,7 +144,7 @@ rig_check :: proc(rig: Rig, allocator := context.allocator) -> []Problem {
   }
   append(&out, ..floating(rig, shapes, rest)[:])
   mirror_faults(rig, &out)
-  joint_faults(rig, parts, &out)
+  joint_faults(rig, joints, &out)
   step: virtual.Arena
   _ = virtual.arena_init_growing(&step)
   defer virtual.arena_destroy(&step)
@@ -175,9 +176,10 @@ rig_check :: proc(rig: Rig, allocator := context.allocator) -> []Problem {
 
 // joint_faults finds the joints a rig never refuses: a hinge or turntable turned off its parent's face (MISALIGNED).
 @(private)
-joint_faults :: proc(rig: Rig, parts: Parts, out: ^[dynamic]Problem) {
+joint_faults :: proc(rig: Rig, joints: []Joint, out: ^[dynamic]Problem) {
   for c, i in rig.pieces do if joined(c) {
-    if joint_centred(rig, parts, i) == {false, false} && misaligned(joint_faces(rig, parts, i)) do append(out, Problem{fault = .MISALIGNED, piece = c.name, nodes = {-1, -1}})
+    j := joints[i]
+    if j.centred == {false, false} && misaligned(c, j) do append(out, Problem{fault = .MISALIGNED, piece = c.name, nodes = {-1, -1}})
   }
 }
 

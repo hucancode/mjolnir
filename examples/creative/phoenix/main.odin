@@ -41,7 +41,6 @@ App :: struct {
   drawer:   mechdraw.Drawer,
   rig:      mech.Rig,
   looks:    []mechdraw.Look,
-  bindings: [][]i32,
   clips:    [Clips]int,
   ahead:    int,
   yaw:      int,
@@ -109,9 +108,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   defer delete(materials)
   materials["glow"] = {color = {1, 1, 1}, glow = 1}
   app.looks = mechdraw.drawer_rig(&app.drawer, r, rig, materials)
-  app.bindings = make([][]i32, len(rig.clips))
   for clip, i in rig.clips {
-    app.bindings[i] = mech.clip_bind(rig, clip)
     switch clip.name {
     case "flap":
       app.clips[.FLAP] = i
@@ -134,8 +131,6 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 shutdown :: proc(app: ^App) {
   delete(app.build.begun)
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  for b in app.bindings do delete(b)
-  delete(app.bindings)
   delete(app.looks)
   mech.rig_destroy(&app.rig)
   world.shutdown(&app.scene)
@@ -166,12 +161,12 @@ length :: proc(app: ^App, which: Clips) -> f32 {
 
 play :: proc(app: ^App, which: Clips, seconds, weight: f32, loop := true, additive := false) -> mech.Play {
   k := app.clips[which]
-  return {k, app.bindings[k], seconds, weight, loop, additive}
+  return {k, seconds, weight, loop, additive}
 }
 
 travelled :: proc(app: ^App, which: Clips, from, to: f32, loop := true) -> f32 {
   k := app.clips[which]
-  return mech.clip_travel(app.rig.clips[k], app.bindings[k], app.ahead, from, to, loop)
+  return mech.clip_travel(app.rig.clips[k], app.ahead, from, to, loop)
 }
 
 // fly steps the cycles on at one phase, carries the phoenix as far as their root motion goes (and the dive's), banking into

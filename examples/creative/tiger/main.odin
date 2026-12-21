@@ -30,7 +30,6 @@ App :: struct {
   drawer:   mechdraw.Drawer,
   rig:      mech.Rig,
   looks:    []mechdraw.Look,
-  bindings: [][]i32,
   walk:     int,
   trot:     int,
   pounce:   int,
@@ -89,9 +88,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   }
   app.rig = rig
   app.looks = mechdraw.drawer_rig(&app.drawer, r, rig)
-  app.bindings = make([][]i32, len(rig.clips))
   for clip, i in rig.clips {
-    app.bindings[i] = mech.clip_bind(rig, clip)
     switch clip.name {
     case "walk":
       app.walk = i
@@ -110,8 +107,6 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
-  for b in app.bindings do delete(b)
-  delete(app.bindings)
   delete(app.looks)
   mech.rig_destroy(&app.rig)
   world.shutdown(&app.scene)
@@ -131,12 +126,12 @@ update :: proc(app: ^App, dt: f32) {
   if app.pouncing {
     app.clock += dt
     app.pouncing = app.clock < mech.clip_length(app.rig.clips[app.pounce])
-    append(&plays, mech.Play{app.pounce, app.bindings[app.pounce], app.clock, 1, false, false})
+    append(&plays, mech.Play{app.pounce, app.clock, 1, false, false})
   } else if app.walking {
     stride(app, dt)
     for k, i in ([2]int{app.walk, app.trot}) {
       weight := app.pace if i == 1 else 1 - app.pace
-      append(&plays, mech.Play{k, app.bindings[k], app.phase * mech.clip_length(app.rig.clips[k]), weight, true, false})
+      append(&plays, mech.Play{k, app.phase * mech.clip_length(app.rig.clips[k]), weight, true, false})
     }
   }
   values := make([]f32, len(app.rig.pieces) * mech.AXES, context.temp_allocator)
@@ -153,8 +148,8 @@ stride :: proc(app: ^App, dt: f32) {
   from := app.phase
   app.phase += dt / math.lerp(mech.clip_length(walk), mech.clip_length(trot), app.pace)
   travel := math.lerp(
-    mech.clip_travel(walk, app.bindings[app.walk], app.ahead, from * mech.clip_length(walk), app.phase * mech.clip_length(walk)),
-    mech.clip_travel(trot, app.bindings[app.trot], app.ahead, from * mech.clip_length(trot), app.phase * mech.clip_length(trot)),
+    mech.clip_travel(walk, app.ahead, from * mech.clip_length(walk), app.phase * mech.clip_length(walk)),
+    mech.clip_travel(trot, app.ahead, from * mech.clip_length(trot), app.phase * mech.clip_length(trot)),
     app.pace,
   )
   app.heading += app.turn * travel

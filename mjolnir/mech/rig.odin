@@ -1,6 +1,7 @@
 package mech
 
 import "core:fmt"
+import "core:log"
 import "core:slice"
 
 // Axis is what a piece moves on: a turn about its x, y or z, or a slide along it.
@@ -89,11 +90,17 @@ slot_name :: proc(rig: Rig, slot: int) -> string {
   return fmt.tprintf("%s %v", rig.pieces[slot / AXES].name, Axis(slot % AXES))
 }
 
-// rig_compile compiles the drivers into one program of the rig's `ops`, each driver's expression ending in a store to the slot it
+// rig_compile binds each curve of the clips to the slot it moves (a curve of no piece is bound to -1 and warned of), and
+// compiles the drivers into one program of the rig's `ops`, each driver's expression ending in a store to the slot it
 // sets, in an order where each runs once the values it reads are set. It fails on an expression that does not compile, a piece
 // that is none, or drivers that read each other round.
 rig_compile :: proc(rig: ^Rig) -> (error: string, ok: bool) {
   clear(&rig.ops)
+  for clip in rig.clips do for &c in clip.curves {
+    slot, found := piece_slot(rig^, c.piece, c.axis)
+    c.slot = i32(slot) if found else -1
+    if !found do log.warnf("mech: clip %q moves %q, which the rig has no piece of", clip.name, c.piece)
+  }
   names := make([dynamic]string, context.temp_allocator)
   slots := make([dynamic]i32, context.temp_allocator)
   programs := make([dynamic]Op, context.temp_allocator)

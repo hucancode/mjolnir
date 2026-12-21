@@ -160,9 +160,9 @@ test_a_piece_is_found_by_name_and_its_axis_by_slot :: proc(t: ^testing.T) {
 test_a_clip_binds_to_the_slot_of_the_piece_and_axis_it_names :: proc(t: ^testing.T) {
   a := arm()
   defer rig_destroy(&a.rig)
-  bound := clip_bind(a.rig, ramp("elbow", .ROTATE_X, 0, 1), context.temp_allocator)
-  missing := clip_bind(a.rig, ramp("wrist", .ROTATE_X, 0, 1), context.temp_allocator)
-  testing.expect(t, int(bound[0]) == a.bend && missing[0] == -1, "elbow x is the bend; the rig has no wrist")
+  append(&a.rig.clips, ramp("elbow", .ROTATE_X, 0, 1), ramp("wrist", .ROTATE_X, 0, 1))
+  rig_compile(&a.rig)
+  testing.expect(t, int(a.rig.clips[0].curves[0].slot) == a.bend && a.rig.clips[1].curves[0].slot == -1, "elbow x is the bend; the rig has no wrist")
 }
 
 @(test)
@@ -170,16 +170,14 @@ test_a_mix_weighs_its_clips_and_eases_from_the_base_while_their_weights_fall_sho
   a := arm()
   defer rig_destroy(&a.rig)
   append(&a.rig.clips, ramp("shoulder", .ROTATE_X, 1, 1), ramp("shoulder", .ROTATE_X, 0, 0), ramp("elbow", .ROTATE_X, 0, 1))
-  b0 := clip_bind(a.rig, a.rig.clips[0], context.temp_allocator)
-  b1 := clip_bind(a.rig, a.rig.clips[1], context.temp_allocator)
-  b2 := clip_bind(a.rig, a.rig.clips[2], context.temp_allocator)
+  rig_compile(&a.rig)
   values := make([]f32, len(a.rig.pieces) * AXES, context.temp_allocator)
-  mix(a.rig, {{clip = 0, bindings = b0, weight = 3}, {clip = 1, bindings = b1, weight = 1}}, values)
+  mix(a.rig, {{clip = 0, weight = 3}, {clip = 1, weight = 1}}, values)
   testing.expect(t, abs(values[a.lift] - 0.75) < 1e-6, "the weighted mean of 1 and 0, 3 to 1")
   testing.expect(t, values[a.bend] == 0, "a slot no clip keys keeps its base")
-  mix(a.rig, {{clip = 0, bindings = b0, weight = 0.25}}, values)
+  mix(a.rig, {{clip = 0, weight = 0.25}}, values)
   testing.expect(t, abs(values[a.lift] - 0.25) < 1e-6, "a quarter weight is a quarter of the way from the base")
-  mix(a.rig, {{clip = 0, bindings = b0, weight = 1}, {clip = 2, bindings = b2, seconds = 0.5, weight = 0.5, additive = true}}, values)
+  mix(a.rig, {{clip = 0, weight = 1}, {clip = 2, seconds = 0.5, weight = 0.5, additive = true}}, values)
   testing.expect(t, values[a.lift] == 1 && abs(values[a.bend] - 0.25) < 1e-6, "an additive clip adds half its motion so far")
 }
 
@@ -187,10 +185,11 @@ test_a_mix_weighs_its_clips_and_eases_from_the_base_while_their_weights_fall_sho
 test_a_looping_cycle_travels_its_rise_every_loop_it_plays :: proc(t: ^testing.T) {
   a := arm()
   defer rig_destroy(&a.rig)
-  clip := ramp("shoulder", .ROTATE_X, 0, 2)
-  bound := clip_bind(a.rig, clip, context.temp_allocator)
-  testing.expect(t, abs(clip_travel(clip, bound, a.lift, 0.5, 2.5) - 4) < 1e-4, "two loops of 2")
-  testing.expect(t, abs(clip_travel(clip, bound, a.lift, 0.25, 0.5, loop = false) - 0.5) < 1e-4, "within one loop, what it moved")
+  append(&a.rig.clips, ramp("shoulder", .ROTATE_X, 0, 2))
+  rig_compile(&a.rig)
+  clip := a.rig.clips[0]
+  testing.expect(t, abs(clip_travel(clip, a.lift, 0.5, 2.5) - 4) < 1e-4, "two loops of 2")
+  testing.expect(t, abs(clip_travel(clip, a.lift, 0.25, 0.5, loop = false) - 0.5) < 1e-4, "within one loop, what it moved")
   testing.expect(t, abs(clip_length(clip) - 1) < 1e-6, "10 frames at 10 a second")
 }
 

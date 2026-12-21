@@ -33,7 +33,6 @@ Clips :: enum {
 Model :: struct {
   rig:      mech.Rig,
   looks:    []mechdraw.Look,
-  bindings: [][]i32,
   clips:    [Clips]int,
   ahead:    int,
   yaw:      int,
@@ -90,9 +89,7 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
   }
   m.rig = rig
   m.looks = mechdraw.drawer_rig(&app.drawer, &app.renderer, rig)
-  m.bindings = make([][]i32, len(rig.clips))
   for clip, i in rig.clips {
-    m.bindings[i] = mech.clip_bind(rig, clip)
     switch clip.name {
     case "walk":
       m.clips[.WALK] = i
@@ -109,8 +106,6 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
 }
 
 model_destroy :: proc(m: ^Model) {
-  for b in m.bindings do delete(b)
-  delete(m.bindings)
   delete(m.looks)
   mech.rig_destroy(&m.rig)
 }
@@ -160,12 +155,12 @@ length :: proc(m: ^Model, which: Clips) -> f32 {
 
 play :: proc(m: ^Model, which: Clips, seconds, weight: f32, loop := true, additive := false) -> mech.Play {
   k := m.clips[which]
-  return {k, m.bindings[k], seconds, weight, loop, additive}
+  return {k, seconds, weight, loop, additive}
 }
 
 travelled :: proc(m: ^Model, which: Clips, from, to: f32) -> f32 {
   k := m.clips[which]
-  return mech.clip_travel(m.rig.clips[k], m.bindings[k], m.ahead, from, to, true)
+  return mech.clip_travel(m.rig.clips[k], m.ahead, from, to, true)
 }
 
 // walk steps the cycles on at one phase, carries the spider as far as their root motion goes, turning it by the additive

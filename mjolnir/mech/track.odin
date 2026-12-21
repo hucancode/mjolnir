@@ -4,11 +4,11 @@ import "../geometry"
 import "core:math"
 import "core:math/linalg"
 
-// track_pin rides pieces `chain` (head first, each the parent of the next) along `arc` with the head
-// `head` along it, into `pins` (placements like pieces_world's): every link sits on the track (a closed arc wraps), its
+// track_pin rides pieces `chain` (a root piece, then each the child of the one before) along `arc` with the head
+// `head` along it, into `local` (pieces_local's): every link sits on the track (a closed arc wraps), its
 // links as long as at rest (`rest`, pieces_world of the base pose under the identity) times `scale`,
 // each lying along the track from the link behind it with `up` above.
-track_pin :: proc(rest: []Mat, chain: []int, arc: geometry.Arc([3]f32), head, scale: f32, up: [3]f32, pins: []Mat) {
+track_pin :: proc(rest: []Mat, chain: []int, arc: geometry.Arc([3]f32), head, scale: f32, up: [3]f32, local: []Mat) {
   n := len(chain)
   if n == 0 do return
   points := make([][3]f32, n, context.temp_allocator)
@@ -18,6 +18,7 @@ track_pin :: proc(rest: []Mat, chain: []int, arc: geometry.Arc([3]f32), head, sc
     s = march_back(arc, s, linalg.length(mat_position(rest[chain[k - 1]]) - mat_position(rest[chain[k]])) * scale)
     points[k] = track_at(arc, s)
   }
+  parent := IDENTITY
   for i, k in chain {
     // a link lies from the one behind it to its own pivot, the last one along the link ahead
     back := min(k + 1, n - 1)
@@ -26,7 +27,9 @@ track_pin :: proc(rest: []Mat, chain: []int, arc: geometry.Arc([3]f32), head, sc
     rest_ahead := mat_position(rest[chain[front]]) - mat_position(rest[chain[back]])
     turn := facing(ahead, up) * linalg.quaternion_inverse(facing(rest_ahead, {0, 1, 0}))
     _, q, sc := geometry.decompose_matrix(rest[i])
-    pins[i] = linalg.matrix4_from_trs_f32(points[k], linalg.normalize(turn * q), sc * scale)
+    world := linalg.matrix4_from_trs_f32(points[k], linalg.normalize(turn * q), sc * scale)
+    local[i] = linalg.inverse(parent) * world
+    parent = world
   }
 }
 

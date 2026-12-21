@@ -120,7 +120,7 @@ check :: proc(path, probe_path: string) -> bool {
   world := make([]mech.Mat, len(rig.pieces))
   for pose in probe.poses {
     values := mech.rig_values(rig)
-    for clip in rig.clips do if clip.name == pose.clip do mech.clip_sample(clip, mech.clip_bind(rig, clip), pose.seconds, values, loop = false)
+    for clip in rig.clips do if clip.name == pose.clip do mech.clip_sample(clip, pose.seconds, values, loop = false)
     for s in pose.values {
       if slot, found := mech.piece_slot(rig, s.piece, s.axis); found do values[slot] = s.value
     }

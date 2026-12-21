@@ -2,4 +2,4 @@
 // Each tick: mix the clips into the pose values, override any from code, rig_drive, pieces_world, nodes_world, then draw (mechdraw).
 package mech
 
-// Layer 3: glue
+// Layer 2: systems

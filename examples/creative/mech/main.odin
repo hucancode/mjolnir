@@ -69,7 +69,6 @@ Model :: struct {
   lift:     f32,
   heads:    f32,
   looks:    []mechdraw.Look,
-  bindings: [][]i32,
   clips:    [Clips]int,
   ahead:    int,
   keys:     int,
@@ -128,9 +127,7 @@ model_init :: proc(app: ^App, m: ^Model, groups: []Group, file: []u8) -> bool {
   for &v in m.scales do v = 1
   for clip in m.authored.clips do m.keys += len(clip.keys)
   m.problems = len(mech.rig_check(m.authored, context.temp_allocator))
-  m.bindings = make([][]i32, len(m.authored.clips))
   for clip, i in m.authored.clips {
-    m.bindings[i] = mech.clip_bind(m.authored, clip)
     switch clip.name {
     case "walk":
       m.clips[.WALK] = i
@@ -143,8 +140,6 @@ model_init :: proc(app: ^App, m: ^Model, groups: []Group, file: []u8) -> bool {
 }
 
 model_destroy :: proc(m: ^Model) {
-  for b in m.bindings do delete(b)
-  delete(m.bindings)
   delete(m.looks)
   delete(m.scales)
   delete(m.built)
@@ -197,12 +192,12 @@ length :: proc(m: ^Model, which: Clips) -> f32 {
 
 play :: proc(m: ^Model, which: Clips, seconds, weight: f32) -> mech.Play {
   k := m.clips[which]
-  return {k, m.bindings[k], seconds, weight, true, false}
+  return {k, seconds, weight, true, false}
 }
 
 travelled :: proc(m: ^Model, which: Clips, from, to: f32) -> f32 {
   k := m.clips[which]
-  return mech.clip_travel(m.authored.clips[k], m.bindings[k], m.ahead, from, to, true)
+  return mech.clip_travel(m.authored.clips[k], m.ahead, from, to, true)
 }
 
 group_of :: proc(groups: []Group, name: string) -> int {
