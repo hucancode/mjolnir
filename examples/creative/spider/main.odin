@@ -182,7 +182,7 @@ move_body :: proc(app: ^App, dt: f32) {
   if app.autopilot {
     lap := app.lap_time
     app.time = math.mod(app.time + dt, 2 * lap)
-    direction: f32 = 1 if app.time < lap else -1
+    direction := math.cos(math.PI * app.time / lap)
     app.body_position.x = clamp(app.body_position.x + direction * app.body_speed_max * dt, -BODY_RANGE, BODY_RANGE)
     app.body_position.y = app.body_height
     return

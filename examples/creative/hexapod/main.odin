@@ -1,9 +1,10 @@
 // Hexapod: a six-legged spider mech loaded from its rig, walking and running by keyed cycles mixed at one phase (mech.mix),
 // turning by an additive layer, carried by root motion (mech.clip_travel). Four and eight legs are the same parts and clips
-// on other rigs, so the choice only swaps the rig. Its look control turns the head to the camera (mech.rig_override).
+// on other rigs, so the choice only swaps the rig. Its look control turns the head to the camera (mech.rig_override), its feet stand on the ground (mech.feet_plant).
 // Drawn by mechdraw.Drawer.
 package main
 
+import "core:fmt"
 import "core:log"
 import "core:math"
 import "core:math/linalg"
@@ -21,6 +22,7 @@ MAX_NODES :: 1024
 LEGS := [3]string{"4", "6", "8"}
 LEGS_CHOSEN := [3]string{"[4]", "[6]", "[8]"}
 TURN_LIMIT :: 0.5
+CONTACT :: 0.4
 
 PALETTE := [?][3]f32{{0.2, 0.22, 0.27}, {0.45, 0.5, 0.56}, {0.72, 0.46, 0.2}, {0.78, 0.22, 0.12}, {0.16, 0.6, 0.66}}
 
@@ -33,6 +35,7 @@ Clips :: enum {
 Model :: struct {
   rig:      mech.Rig,
   looks:    []mechdraw.Look,
+  feet:     [dynamic]mech.Foot,
   clips:    [Clips]int,
   ahead:    int,
   yaw:      int,
@@ -108,6 +111,11 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
       m.clips[.TURN] = i
     }
   }
+  for side in ([]string{"l", "r"}) do for leg in 1 ..= 4 {
+    hip, tip := fmt.tprintf("%s_coxa%d.swing", side, leg), fmt.tprintf("%s_tarsus%d.ankle", side, leg)
+    foot, found := mech.foot_make(rig, hip, tip)
+    if found do append(&m.feet, foot)
+  }
   m.ahead, _ = mech.piece_slot(rig, "hop", .MOVE_Z)
   m.yaw, _ = mech.piece_slot(rig, "look", .ROTATE_Y)
   m.pitch, _ = mech.piece_slot(rig, "look", .ROTATE_X)
@@ -115,6 +123,8 @@ model_init :: proc(app: ^App, m: ^Model, file: []u8) -> bool {
 }
 
 model_destroy :: proc(m: ^Model) {
+  for &foot in m.feet do mech.foot_destroy(&foot)
+  delete(m.feet)
   delete(m.looks)
   mech.rig_destroy(&m.rig)
 }
@@ -207,6 +217,7 @@ look :: proc(app: ^App, m: ^Model, values: []f32) {
 place :: proc(app: ^App, m: ^Model, values: []f32) {
   mech.rig_drive(m.rig, values)
   root := linalg.matrix4_from_trs_f32(app.position, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
+  mech.feet_plant(m.rig, m.feet[:], values, root, CONTACT)
   world := make([]mech.Mat, len(m.rig.pieces), context.temp_allocator)
   placed := make([]mech.Mat, len(m.rig.nodes), context.temp_allocator)
   mech.pieces_world(m.rig, values, root, world)

@@ -1,8 +1,9 @@
 // Tiger: a mech tiger loaded from its rig, walking and trotting by keyed cycles mixed at one phase (mech.mix),
 // carried by their root motion (mech.clip_travel), its head turned to the camera by its look control
-// (mech.rig_override), drawn by mechdraw.Drawer.
+// (mech.rig_override), its paws standing on the ground (mech.feet_plant), drawn by mechdraw.Drawer.
 package main
 
+import "core:fmt"
 import "core:log"
 import "core:math"
 import "core:math/linalg"
@@ -17,6 +18,8 @@ import "mjolnir/render"
 import "mjolnir/world"
 
 MAX_NODES :: 1024
+CONTACT :: 0.25
+PAWS := [?][2]string{{"%s_hthigh.hip#0", "%s_hhub.knuckle"}, {"%s_fscap.roll", "%s_fhub.knuckle"}}
 
 PALETTE := [?][3]f32{{0.28, 0.28, 0.31}, {0.4, 0.4, 0.44}, {0.22, 0.22, 0.25}}
 
@@ -30,6 +33,7 @@ App :: struct {
   drawer:   mechdraw.Drawer,
   rig:      mech.Rig,
   looks:    []mechdraw.Look,
+  feet:     [dynamic]mech.Foot,
   walk:     int,
   trot:     int,
   pounce:   int,
@@ -50,7 +54,7 @@ App :: struct {
 main :: proc() {
   context.logger = log.create_console_logger()
   app := new(App)
-  app.turn = 0.25
+  app.turn = 0.1
   app.position = {-1 / app.turn, 0, 0}
   app.walking = true
   app.looking = true
@@ -95,6 +99,11 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   materials["cream"] = {color = {0.96, 0.9, 0.76}}
   materials["claw"] = {color = {0.85, 0.82, 0.72}}
   app.looks = mechdraw.drawer_rig(&app.drawer, r, rig, materials)
+  for paw in PAWS do for side in ([]string{"l", "r"}) {
+    foot, found := mech.foot_make(rig, fmt.tprintf(paw[0], side), fmt.tprintf(paw[1], side))
+    if !found do return .FAIL
+    append(&app.feet, foot)
+  }
   for clip, i in rig.clips {
     switch clip.name {
     case "walk":
@@ -115,6 +124,8 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
   delete(app.looks)
+  for &foot in app.feet do mech.foot_destroy(&foot)
+  delete(app.feet)
   mech.rig_destroy(&app.rig)
   world.shutdown(&app.scene)
   debugui.shutdown(&app.debug)
@@ -178,6 +189,7 @@ place :: proc(app: ^App, values: []f32) {
   rig := app.rig
   mech.rig_drive(rig, values)
   root := linalg.matrix4_from_trs_f32(app.position, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
+  mech.feet_plant(rig, app.feet[:], values, root, CONTACT)
   world := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   nodes := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
   mech.pieces_world(rig, values, root, world)
