@@ -1,4 +1,4 @@
-package mech
+package mechjoint
 
 import "../geometry"
 import "core:math"

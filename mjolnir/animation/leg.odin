@@ -1,5 +1,6 @@
 package animation
 
+import "../kinematics"
 import "core:math"
 import "core:math/linalg"
 
@@ -9,7 +10,7 @@ import "core:math/linalg"
 // with the limb, leg_reach solves. Walking, stepping and ground contact are built on it.
 
 // LegRig is what leg_measure reads off a chain at rest. `middle` is the joint that bends it
-// (ik_chain_middle; 0 none) and `ends` how many bones at its end are the end's own joints (an
+// (kinematics.ik_chain_middle; 0 none) and `ends` how many bones at its end are the end's own joints (an
 // ankle, a wrist: they turn it, they don't reach); `end` is the point that reaches, in the last
 // bone's frame (a sole, a palm). `bend` is the way the middle joint stands off the line from the
 // joint above it to the end (`line`) at rest: bent at rest, the way it is bent (a strider's
@@ -24,13 +25,13 @@ LegRig :: struct {
 // leg_measure reads `chain` (root first, each bone the parent of the next) as posed at rest: what
 // reaches (`end`, in its last bone's frame), its own joints at its end (`ends`), and how it bends
 // (LegRig).
-leg_measure :: proc(pose: Pose, chain: []u32, end: [3]f32, ends: u32 = 0) -> (leg: LegRig) {
+leg_measure :: proc(pose: kinematics.Pose, chain: []u32, end: [3]f32, ends: u32 = 0) -> (leg: LegRig) {
   leg.end, leg.ends = end, ends
   if len(chain) < 2 do return
   last := chain[len(chain) - 1]
-  tip := bone_point(pose, last, end)
+  tip := kinematics.bone_point(pose, last, end)
   reaching := len(chain) - min(int(ends), len(chain) - 1)
-  leg.middle = ik_chain_middle(pose, chain, end, reaching)
+  leg.middle = kinematics.ik_chain_middle(pose, chain, end, reaching)
   for k in 1 ..< len(chain) do leg.length += linalg.length(pose.positions[chain[k]] - pose.positions[chain[k - 1]])
   leg.length += linalg.length(tip - pose.positions[last])
   if leg.middle == 0 do return
@@ -45,7 +46,7 @@ leg_measure :: proc(pose: Pose, chain: []u32, end: [3]f32, ends: u32 = 0) -> (le
   }
   // straight at rest: the side its stops let it bend (a knee forward, a hock back)
   d := tip - at
-  l := limit_of(pose, bone)
+  l := kinematics.limit_of(pose, bone)
   for axis in 0 ..< 3 {
     if l.lo[axis] == l.hi[axis] do continue
     e: [3]f32
@@ -70,7 +71,7 @@ leg_measure :: proc(pose: Pose, chain: []u32, end: [3]f32, ends: u32 = 0) -> (le
 // hanging with its elbow back, swung forward to punch, has its elbow down. Straight back against
 // its rest line the swing has no one way to go: the bend is then only turned with the body.
 // `swivel` (radians) then turns the bend about that line: an elbow flared, a knee swung out.
-leg_pole :: proc(leg: LegRig, pose: Pose, chain: []u32, target: [3]f32, swivel: f32 = 0, turn := linalg.QUATERNIONF32_IDENTITY) -> [3]f32 {
+leg_pole :: proc(leg: LegRig, pose: kinematics.Pose, chain: []u32, target: [3]f32, swivel: f32 = 0, turn := linalg.QUATERNIONF32_IDENTITY) -> [3]f32 {
   if leg.middle == 0 do return target
   above := pose.positions[chain[leg.middle - 1]]
   bend := linalg.mul(turn, leg.bend)
@@ -83,8 +84,8 @@ leg_pole :: proc(leg: LegRig, pose: Pose, chain: []u32, target: [3]f32, swivel: 
 // leg_reach bends `leg`'s chain so its end reaches `target`, toward its pole (leg_pole), within
 // its joints' stops; the end's own joints keep their turns, or with `face` (not 0) turn it to face
 // that way in skeleton space (a planted foot), giving last.
-leg_reach :: proc(pose: Pose, chain: []u32, leg: LegRig, target: [3]f32, swivel: f32 = 0, turn := linalg.QUATERNIONF32_IDENTITY, face: quaternion128 = 0, iterations := 16) {
-  ik_solve(pose, chain, {
+leg_reach :: proc(pose: kinematics.Pose, chain: []u32, leg: LegRig, target: [3]f32, swivel: f32 = 0, turn := linalg.QUATERNIONF32_IDENTITY, face: quaternion128 = 0, iterations := 16) {
+  kinematics.ik_solve(pose, chain, {
     target      = target,
     pole        = leg_pole(leg, pose, chain, target, swivel, turn),
     pole_weight = 1,

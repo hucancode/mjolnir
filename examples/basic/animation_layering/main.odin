@@ -7,6 +7,7 @@ import "core:math/linalg"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 import "mjolnir/debugui"
 import "mjolnir/gltf"
 import "mjolnir/input"
@@ -89,9 +90,9 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   rig, animator := &app.fox_model.rigs[app.rig], &app.fox.animators[app.rig]
   app.walk_layer = clip_layer(app, "Walk", 1, weight = 1)
   app.run_layer = clip_layer(app, "Run", 1)
-  app.survey_layer = clip_layer(app, "Survey", 0.5, animation.bone_subtree(&rig.skeleton, "b_Spine01_02", context.temp_allocator))
-  if neck, ok := animation.bones_find(&rig.skeleton, {"b_Spine01_02", "b_Spine02_03", "b_Neck_04", "b_Head_05"}, context.temp_allocator); ok {
-    ik := animation.IKParams{target = app.target, pole = IK_POLE, pole_weight = 1, space = .WORLD}
+  app.survey_layer = clip_layer(app, "Survey", 0.5, kinematics.bone_subtree(&rig.skeleton, "b_Spine01_02", context.temp_allocator))
+  if neck, ok := kinematics.bones_find(&rig.skeleton, {"b_Spine01_02", "b_Spine02_03", "b_Neck_04", "b_Head_05"}, context.temp_allocator); ok {
+    ik := kinematics.IKParams{target = app.target, pole = IK_POLE, pole_weight = 1, space = .WORLD}
     app.ik_layer = animation.layer_create(animator, rig, ik, neck, weight = 0)
   }
   set_walk_run(app)
@@ -131,7 +132,7 @@ blend_layers :: proc(app: ^App) {
   animator := &app.fox.animators[app.rig]
   animation.layer_fade(animator, app.survey_layer, app.survey_weight)
   animation.layer_fade(animator, app.ik_layer, app.ik_weight)
-  if ik, ok := animation.layer_params(animator, app.ik_layer, animation.IKParams); ok {
+  if ik, ok := animation.layer_params(animator, app.ik_layer, kinematics.IKParams); ok {
     ik.target, ik.pole = app.target, IK_POLE
   }
 }

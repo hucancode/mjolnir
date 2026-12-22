@@ -2,6 +2,7 @@
 #+private
 package animation
 
+import "../kinematics"
 import "../geometry"
 import "core:math/linalg"
 import "core:testing"
@@ -9,9 +10,9 @@ import "core:testing"
 // A three-bone leg (hip, knee, foot) from `points`, at rest as given, each joint turning about x
 // within `limits` (nil: free).
 @(private = "file")
-test_leg :: proc(points: [3][3]f32, limits: []JointLimit = nil) -> (pose: Pose, chain: []u32) {
+test_leg :: proc(points: [3][3]f32, limits: []kinematics.JointLimit = nil) -> (pose: kinematics.Pose, chain: []u32) {
   n :: 3
-  pose = Pose {
+  pose = kinematics.Pose {
     local      = make([]geometry.Transform, n, context.temp_allocator),
     positions  = make([][3]f32, n, context.temp_allocator),
     rotations  = make([]quaternion128, n, context.temp_allocator),
@@ -32,14 +33,14 @@ test_leg :: proc(points: [3][3]f32, limits: []JointLimit = nil) -> (pose: Pose, 
     pose.rest[i] = pose.local[i]
     pose.lengths[i] = linalg.length(at) if i > 0 else 0
   }
-  pose_compose(pose)
+  kinematics.pose_compose(pose)
   return
 }
 
 // A pin about x within lo, hi.
 @(private = "file")
-pin :: proc(lo, hi: f32) -> JointLimit {
-  return {{lo, 0, 0}, {hi, 0, 0}}
+pin :: proc(lo, hi: f32) -> kinematics.JointLimit {
+  return {lo = {lo, 0, 0}, hi = {hi, 0, 0}}
 }
 
 // Every kind of leg bends the way it is built, with no pole given: a human knee forward and a dog's
@@ -51,7 +52,7 @@ test_leg_bends_as_built :: proc(t: ^testing.T) {
   squat := [3]f32{0, -1.5, 0}
   {
     // a human knee: its shin turns +x, swinging the foot back (-z), the knee forward
-    pose, chain := test_leg(straight, []JointLimit{pin(-1.5, 1.5), pin(0, 2.5), {}})
+    pose, chain := test_leg(straight, []kinematics.JointLimit{pin(-1.5, 1.5), pin(0, 2.5), {}})
     leg := leg_measure(pose, chain, {})
     testing.expectf(t, leg.middle == 1 && linalg.dot(leg.bend, {0, 0, 1}) > 0.99, "a knee bends forward: %v", leg)
     leg_reach(pose, chain, leg, squat)
@@ -60,7 +61,7 @@ test_leg_bends_as_built :: proc(t: ^testing.T) {
   }
   {
     // a dog's hock: the other way round
-    pose, chain := test_leg(straight, []JointLimit{pin(-1.5, 1.5), pin(-2.5, 0), {}})
+    pose, chain := test_leg(straight, []kinematics.JointLimit{pin(-1.5, 1.5), pin(-2.5, 0), {}})
     leg := leg_measure(pose, chain, {})
     leg_reach(pose, chain, leg, squat)
     testing.expectf(t, pose.positions[1].z < -0.3, "the hock back: %v", pose.positions[1])

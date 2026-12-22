@@ -25,7 +25,7 @@ SPINE_CONTROLS = [("hips", PELVIS), ("belly", CENTER), ("shoulders", WITHERS)]
 # ahead of the nose, holding its aim while the trunk turns under it. Each joint turns at most this far (pitch, yaw in
 # degrees) and this stiffly, so the head turns mostly on the neck and keeps its shape
 LOOK_AHEAD = 0.3
-HEAD_AIM = {"head": (45, 60, 0.0), "skull": (10, 10, 0.6), "cranium": (10, 10, 0.8), "muzzle": (10, 10, 0.8)}
+HEAD_AIM = {"head": (15, 27, 0.0), "skull": (10, 10, 0.6), "cranium": (10, 10, 0.8), "muzzle": (10, 10, 0.8)}
 HEAD_BASE = CENTER + Vector((0, -0.58, 0.24))
 # the head's frame: forward along y, up along z, so x points to the animal's right
 FACE_FRAME = Matrix.Translation(HEAD_BASE) @ Matrix(((-1, 0, 0), (0, -1, 0), (0, 0, 1))).to_4x4()
@@ -49,39 +49,40 @@ SPINE = [
 ]
 
 # leg profiles in (forward y, z) relative to the leg's ground anchor; forward is -y
-# the foot hangs from the ankle's base: the heel reaches back from it, the feet forward to the ball, the toe on to the tip
-HIND = dict(hip=(0.0, 0.6), knee=(-0.1, 0.38), ankle=(0.06, 0.17), base=(0.06, 0.075), heel=(0.11, GROUND),
-            ball=(-0.04, GROUND), tip=(-0.11, GROUND))
-FORE = dict(hip=(-0.03, 0.52), knee=(0.07, 0.32), ankle=(0.0, 0.13), base=(0.0, 0.07), heel=(0.045, GROUND),
-            ball=(-0.06, GROUND), tip=(-0.13, GROUND))
+# digitigrade, as a tiger stands: the ankle is the hock or wrist, the metatarsus stands from it almost upright to the base,
+# the toes run forward and down from there to the ball and on flat to the tip; the heel is the pad just behind the ball
+HIND = dict(hip=(0.0, 0.6), knee=(-0.1, 0.38), ankle=(0.14, 0.17), base=(0.05, 0.052), heel=(0.03, GROUND),
+            ball=(-0.03, GROUND), tip=(-0.1, GROUND))
+FORE = dict(hip=(-0.03, 0.52), knee=(0.07, 0.32), ankle=(0.08, 0.13), base=(0.0, 0.05), heel=(0.03, GROUND),
+            ball=(-0.05, GROUND), tip=(-0.12, GROUND))
 
-# per-leg key poses and their frames. The planted foot glides back from contact to push, where it stands on the toe
-# tip and leaves the ground; up is the paw lifted in the swing
-POSE_FRAMES = {"contact": 0, "down": 4, "passing": 12, "push": STANCE, "up": STANCE + 4}
-# each channel is keyed only at the poses that shape it, as (pose, value); between them the curve eases. Stride is a
-# share of the stride, roll, curl, swing and sink are degrees. The toe curls out reaching for contact, lies flat while
-# the paw bears weight, and curls in once the paw is up
+# per-leg key poses and their frames. The planted foot glides back from contact to push at a steady pace, where it
+# stands on the toe tip and leaves the ground; break is the roll where the heel is off the ball; up is the paw lifted in
+# the swing
+POSE_FRAMES = {"contact": 0, "down": 4, "passing": 12, "break": 17, "push": STANCE, "up": STANCE + 4, "carry": STANCE + 7}
+# foot roll: below zero tips back on the heel, up to the break peels the heel off the ball, past it rises onto the toe tip
+ROLL_BREAK = 30
+CURL_IN = 75
+# each channel is keyed only at the poses that shape it, as (pose, value); between them the curve eases. Roll, curl,
+# swing and sink are degrees. The toe curls out reaching for contact, bends back as the heel rolls off the ball to stay
+# flat on the ground, and curls in once the paw is up
 LEG_KEYS = {
-    "stride": [("contact", -0.5), ("push", 0.5)],
-    "roll": [("contact", -15), ("down", 0), ("passing", 0), ("push", 55)],
-    "curl": [("contact", -30), ("down", 0), ("push", 0), ("up", 40)],
+    "roll": [("contact", -15), ("down", 0), ("passing", 0), ("break", ROLL_BREAK), ("push", 55)],
+    "curl": [("contact", -30), ("down", 0), ("passing", 0), ("break", -ROLL_BREAK), ("push", -ROLL_BREAK), ("up", CURL_IN), ("carry", CURL_IN)],
     "swing": [("contact", -18), ("push", 18)],
     "sink": [("contact", 0), ("down", 7), ("passing", -3), ("push", 0)],
 }
-# foot roll: below zero tips back on the heel, up to the break peels the heel off the ball, past it rises onto the toe tip
-ROLL_BREAK = 30
-# foot segments: name, parent, from joint, to joint; each aims at its end riding the rolling foot, given as a bone of the
-# reverse foot and how far along it (0 its head, 1 its tail)
-FOOT_SEGMENTS = [("ankle", "lower", "ankle", "base"), ("heel", "ankle", "base", "heel"), ("feet", "ankle", "base", "ball"),
+# two controls rig a foot: the ankle control is the leg's IK target and carries the whole foot in its turn, the tip
+# control the IK target of the pad and toe, which hinge about x only, within this range of degrees (under the sole when
+# positive), the pad stiffer so the toe takes most of the bend
+FOOT_RANGE = {"hind": (-30, 60), "fore": (-8, 60)}
+FOOT_STIFFNESS = {"feet": 0.7, "toe": 0.0}
+# a pole control hangs this far off each leg's hip-to-ankle line, past the knee, and the pole angle (degrees) turns the
+# bone's side that faces it: the hind knee bends forward and the fore elbow back
+POLE_REACH, POLE_ANGLE = 0.3, {"hind": -90, "fore": 90}
+# foot segments: name, parent, from joint, to joint
+FOOT_SEGMENTS = [("ankle", "lower", "ankle", "base"), ("feet", "ankle", "base", "ball"),
                  ("toe", "feet", "ball", "tip")]
-FOOT_AIMS = {"ankle": ("pin.ankle", 1), "heel": ("roll.ball", 1), "feet": ("roll.ball", 0), "toe": ("pin.tip", 0)}
-# the toe curls about the ball, under the sole when positive, but never further than its tip reaching the ground from
-# the ball's height (the lift, plus what rocking back on the heel or up on the tip raises it), less the tilt the pivots
-# already gave the foot
-BALL_HEIGHT = "(lift + {toe} * sin(radians(max(roll - brk, 0))) + {heel} * sin(radians(-min(roll, 0))))"
-ROLL_PIVOTS = {"heel": "min(roll, 0)", "ball": "max(0, min(roll, brk))", "tip": "max(roll - brk, 0)",
-               "curl": f"min(curl, degrees(asin(min({BALL_HEIGHT} / {{toe}}, 1))) - min(roll, 0) - max(0, min(roll, brk))"
-                       " - max(roll - brk, 0))"}
 SWING_ARC = (0.3, 0.14)
 # each leg hangs from its own girdle plate pivoting on the spine: it swings with the stride and sinks under the leg's load,
 # so the bounce stays in the plates. The spine bone a pair grows from turns by the pair's swing difference (bend gain),
@@ -118,6 +119,22 @@ HEAD = [
     ("fang", "muzzle", "tooth", (".L", ".R"), LOFT_ALONG_Z, FACE_SCALE, [(-0.03, 0.05, 0.085, 0.415, 0.455), (-0.19, 0.06, 0.075, 0.425, 0.44)]),
 ]
 SIDES = {"": 1, ".L": 1, ".R": -1}
+# the mech copy's shapes are blocks with at most one slanted side: these replace the sections of the pieces that taper
+# on more, as (piece: sections)
+MECH_SECTIONS = {
+    "muzzle": [(0.286, -0.095, 0.095, -0.052, 0.104), (0.467, -0.095, 0.095, -0.052, 0.026)],
+    "jaw": [(0.1, -0.08, 0.08, -0.15, -0.06), (0.43, -0.08, 0.08, -0.15, -0.11)],
+    "ear": [(0.07, 0.09, 0.16, 0.05, 0.15), (0.127, 0.09, 0.16, 0.05, 0.09)],
+    "fang": [(-0.03, 0.05, 0.085, 0.415, 0.455), (-0.19, 0.05, 0.085, 0.415, 0.425)],
+}
+MECH_THIGHS = {"hind": [(-0.35, 0.06, -0.06, 0.115), (1.0, 0.06, -0.06, 0.045)],
+               "fore": [(-0.35, 0.05, -0.05, 0.095), (1.0, 0.05, -0.05, 0.042)]}
+GIRDLE_BOX = (0.08, 0.1)
+# the fore blades hang from a clavicle that reaches out from the withers this far, so no blade grows from the spine itself
+CLAVICLES = {"fore": 0.06}
+# the local axes of the bone that swings a girdle, about armature x (swing) and y (sink): a swing bone points down the leg,
+# a clavicle lies across the body
+SWING_AXES = {"swing": (0, 2), "clavicle": (1, 0)}
 # thigh and upper arm: heavy at the hip, the mass set behind the bone (glutes and hamstring, triceps), lean at the
 # knee. Ends as fractions of the bone's length, half width, depth behind the bone (z low, z high)
 THIGHS = {"hind": [(-0.35, 0.078, -0.08, 0.115), (1.0, 0.045, -0.045, 0.045)],
@@ -126,9 +143,9 @@ THIGHS = {"hind": [(-0.35, 0.078, -0.08, 0.115), (1.0, 0.045, -0.045, 0.045)],
 # spine bends hardest away from it; half a cycle later the other side
 # control widgets by name prefix: shape, scale of the bone's length, turn (deg). Things moved get a box, things turned
 # a ring around the axis they turn about; the root's ring lies on the ground
-# the bones the reverse foot, girdle sockets and pins are built from are mechanism, hidden from the animator
-CONTROL_SHAPES = {"root": ("ring", 2.0, (0, 0, 0)), "ctrl": ("box", 1.5, (0, 0, 0)), "look": ("box", 1.2, (0, 0, 0)),
-                  "swing": ("ring", 0.5, (0, 90, 0)), "hips": ("box", 3.0, (0, 0, 0)), "belly": ("box", 2.5, (0, 0, 0)),
+# the girdle sockets and tail sway pivots are mechanism, hidden from the animator
+CONTROL_SHAPES = {"root": ("ring", 2.0, (0, 0, 0)), "pole": ("box", 1.0, (0, 0, 0)), "ctrl": ("box", 1.5, (0, 0, 0)), "look": ("box", 1.2, (0, 0, 0)),
+                  "swing": ("ring", 0.5, (0, 90, 0)), "tip": ("box", 1.5, (0, 0, 0)), "hips": ("box", 3.0, (0, 0, 0)), "belly": ("box", 2.5, (0, 0, 0)),
                   "shoulders": ("box", 3.0, (0, 0, 0)), "tail": ("box", 1.5, (0, 0, 0))}
 BONE_GROUPS = {"Deform": "DEFAULT", "Controls": "THEME09", "Mechanism": "THEME03"}
 LEGS = [("hind.L", +1, HIND, 0), ("fore.L", +1, FORE, STANCE % CYCLE), ("hind.R", -1, HIND, CYCLE // 2),
@@ -157,16 +174,15 @@ POUNCE_LEGS = {
     "hind": {"swing": [("rest", 0), ("crouch", -10), ("coil", -12), ("launch", 10), ("reach", 15), ("slam", 5),
                        ("settle", 0)],
              "sink": [("rest", 0), ("crouch", 8), ("coil", 10), ("launch", 0), ("follow", 6), ("settle", 0)]},
-    "fore": {"roll": [("rest", 0), ("crouch", 10), ("coil", 10), ("launch", 30), ("reach", 0), ("slam", 0)],
-             "curl": [("rest", 0), ("crouch", 30), ("coil", 30), ("launch", 20), ("reach", 45), ("slam", 0)],
+    "fore": {"curl": [("rest", 0), ("crouch", 30), ("coil", 30), ("launch", 20), ("reach", 45), ("slam", 0)],
              "swing": [("rest", 0), ("crouch", 12), ("coil", 12), ("launch", -10), ("reach", -30), ("slam", -20),
                        ("follow", -10), ("settle", 0)],
              "sink": [("rest", 0), ("crouch", 5), ("coil", 5), ("reach", 0), ("slam", 12), ("follow", 4), ("settle", 0)]},
 }
-# the fore paws' moves as (pose, (forward y, z)); each steps from rest to its first pose and from its last pose back
+# the fore paws' moves as (pose, (forward y, z, roll)); each steps from rest to its first pose and from its last pose back
 # home, at its own frames: the right half a step behind the left
-POUNCE_PAW = [("crouch", (0.3, 0)), ("coil", (0.3, 0)), ("launch", (-0.2, 0.35)), ("reach", (-1.0, 0.85)),
-              ("slam", (-0.6, 0))]
+POUNCE_PAW = [("crouch", (0.3, 0, 10)), ("coil", (0.3, 0, 10)), ("launch", (-0.2, 0.35, 30)), ("reach", (-1.0, 0.85, 0)),
+              ("slam", (-0.6, 0, 0))]
 POUNCE_STEPS = {"fore.L": (0, 45), "fore.R": (4, 50)}
 # how far each leg's own poses lag the body's, as a share of the strike from launch to slam
 POUNCE_LAGS = {"hind.L": 0, "hind.R": 0, "fore.L": 0.15, "fore.R": 0.4}
@@ -219,9 +235,9 @@ def tail_arc(count):
     return points
 
 
-def build_armature(scene):
-    data = bpy.data.armatures.new("Quadruped")
-    arm = bpy.data.objects.new("Quadruped", data)
+def build_armature(scene, name, shapes, offset=0.0):
+    data = bpy.data.armatures.new(name)
+    arm = bpy.data.objects.new(name, data)
     scene.collection.objects.link(arm)
     data.display_type = "OCTAHEDRAL"
     arm.show_in_front = True
@@ -274,43 +290,50 @@ def build_armature(scene):
     for leg in LEGS:
         name = leg[0]
         girdle, spine, *_, root = GIRDLES[name.split(".")[0]]
-        for plate, parent, group in ((f"swing.{name}", root, "Controls"), (f"{girdle}.{name}", spine, "Deform")):
-            b = bone(plate, eb[spine].tail, point(leg, "hip"), parent, group == "Deform", group)
+        base, reach = eb[spine].tail, CLAVICLES.get(name.split(".")[0], 0.0)
+        hang = spine
+        if reach:
+            clavicle = bone(f"clavicle.{name}", base, base + Vector((leg[1] * reach, 0, 0)), spine, True)
+            clavicle.inherit_scale = "NONE"
+            clavicle.use_inherit_rotation = False
+            base, hang = clavicle.tail.copy(), clavicle.name
+        plates = [(f"{girdle}.{name}", base, hang, "Deform")]
+        if not reach:
+            plates.insert(0, (f"swing.{name}", eb[spine].tail, root, "Controls"))
+        for plate, head, parent, group in plates:
+            b = bone(plate, head, point(leg, "hip"), parent, group == "Deform", group)
             b.align_roll((0, 1, 0))
             b.use_inherit_rotation = False
             b.inherit_scale = "NONE"
-        pivot(f"socket.{name}", point(leg, "hip"), f"swing.{name}", "Mechanism")
+        pivot(f"socket.{name}", point(leg, "hip"), swinger(name), "Mechanism")
         upper = bone(f"upper.{name}", point(leg, "hip"), point(leg, "knee"), f"{girdle}.{name}", True)
         upper.inherit_scale = "NONE"
         bone(f"lower.{name}", point(leg, "knee"), point(leg, "ankle"), f"upper.{name}", True)
         for segment, parent, head, tail in FOOT_SEGMENTS:
             bone(f"{segment}.{name}", point(leg, head), point(leg, tail), f"{parent}.{name}", True)
-        pivot(f"ctrl.{name}", point(leg, "ball"), "root")
-        pivot(f"roll.heel.{name}", point(leg, "heel"), f"ctrl.{name}", "Mechanism")
-        pivot(f"roll.tip.{name}", point(leg, "tip"), f"roll.heel.{name}", "Mechanism")
-        pivot(f"roll.ball.{name}", point(leg, "ball"), f"roll.tip.{name}", "Mechanism", point(leg, "heel"))
-        pivot(f"pin.ankle.{name}", point(leg, "ankle"), f"roll.ball.{name}", "Mechanism", point(leg, "base"))
-        pivot(f"roll.curl.{name}", point(leg, "ball"), f"roll.ball.{name}", "Mechanism")
-        pivot(f"pin.tip.{name}", point(leg, "tip"), f"roll.curl.{name}", "Mechanism")
+        pivot(f"ctrl.{name}", point(leg, "ankle"), "root", tail=point(leg, "base"))
+        bend = point(leg, "knee") - (point(leg, "hip") + point(leg, "ankle")) / 2
+        pivot(f"pole.{name}", point(leg, "knee") + bend.normalized() * POLE_REACH, spine)
+        pivot(f"tip.{name}", point(leg, "tip"), f"ctrl.{name}")
     bpy.ops.object.mode_set(mode="POSE")
 
     for pb in arm.pose.bones:
         pb.rotation_mode = "XYZ"
     for name, *_ in LEGS:
         ik = arm.pose.bones[f"lower.{name}"].constraints.new("IK")
-        ik.target, ik.subtarget, ik.chain_count = arm, f"pin.ankle.{name}", 2
+        ik.target, ik.subtarget, ik.chain_count = arm, f"ctrl.{name}", 2
+        ik.pole_target, ik.pole_subtarget = arm, f"pole.{name}"
+        ik.pole_angle = math.radians(POLE_ANGLE[name.split(".")[0]])
         slide = arm.pose.bones[f"socket.{name}"].constraints.new("LIMIT_DISTANCE")
-        slide.target, slide.subtarget = arm, f"pin.ankle.{name}"
+        slide.target, slide.subtarget = arm, f"ctrl.{name}"
         slide.limit_mode = "LIMITDIST_INSIDE"
         slide.distance = LEG_REACH * sum(arm.data.bones[f"{part}.{name}"].length for part in ("upper", "lower"))
         stretch = arm.pose.bones[f"{GIRDLES[name.split('.')[0]][0]}.{name}"].constraints.new("STRETCH_TO")
         stretch.target, stretch.subtarget, stretch.volume = arm, f"socket.{name}", "NO_VOLUME"
-        for part, (target, along_target) in FOOT_AIMS.items():
-            track = arm.pose.bones[f"{part}.{name}"].constraints.new("DAMPED_TRACK")
-            track.target, track.subtarget, track.head_tail = arm, f"{target}.{name}", along_target
-        rig_foot_roll(arm, name)
+        rig_foot(arm, name)
     rig_spine(arm)
-    shape_controls(bpy.context.scene, arm)
+    arm.pose.bones["root"].location.x = offset
+    shape_controls(arm, shapes)
     bpy.ops.object.mode_set(mode="OBJECT")
     return arm
 
@@ -323,20 +346,42 @@ def widget(scene, name, verts, edges):
     return obj
 
 
-def shape_controls(scene, arm):
+def make_widgets(scene):
     widgets = bpy.data.collections.new("Widgets")
     scene.collection.children.link(widgets)
     widgets.hide_viewport = widgets.hide_render = True
     corners = [(x, y, z) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]
     ring = [(math.cos(2 * math.pi * i / 32), math.sin(2 * math.pi * i / 32), 0) for i in range(32)]
-    shapes = {"box": widget(scene, "WGT-box", corners, [(a, a | bit) for bit in (1, 2, 4) for a in range(8) if not a & bit]),
-              "ring": widget(scene, "WGT-ring", ring, [(i, (i + 1) % 32) for i in range(32)])}
+    return {"box": widget(scene, "WGT-box", corners, [(a, a | bit) for bit in (1, 2, 4) for a in range(8) if not a & bit]),
+            "ring": widget(scene, "WGT-ring", ring, [(i, (i + 1) % 32) for i in range(32)])}
+
+
+def shape_controls(arm, shapes):
     for bone in arm.data.collections["Controls"].bones:
         shape, scale, turn = CONTROL_SHAPES[bone.name.split(".")[0]]
         pb = arm.pose.bones[bone.name]
         pb.custom_shape = shapes[shape]
         pb.custom_shape_scale_xyz = (scale,) * 3
         pb.custom_shape_rotation_euler = [math.radians(a) for a in turn]
+
+
+def swinger(name):
+    """The bone whose turns swing and sink a leg's girdle: its clavicle where it has one, else its swing control."""
+    return f"clavicle.{name}" if name.split(".")[0] in CLAVICLES else f"swing.{name}"
+
+
+def turn_axis(arm, bone, world):
+    """(index, sign): the local axis a girdle's swing bone turns about to turn about an armature axis (0 swings the leg
+    fore and aft, 1 sinks it), and whether that axis runs along or against it."""
+    index = SWING_AXES[bone.split(".")[0]][world]
+    return index, axis_sign(arm, bone, index, world)
+
+
+def local_axis(arm, bone, world):
+    """(index, sign): the bone's local axis closest to an armature axis, and whether it runs along or against it."""
+    column = [arm.data.bones[bone].matrix_local.col[i][world] for i in range(3)]
+    index = max(range(3), key=lambda i: abs(column[i]))
+    return index, math.copysign(1.0, column[index])
 
 
 def axis_sign(arm, bone, local, world):
@@ -364,14 +409,15 @@ GIRDLE_SWINGS = [f"{kind}_{side}" for kind in GIRDLES for side in "lr"]
 
 def girdle_swings(arm):
     """The driver variables: each girdle plate's keyed swing."""
-    return {f"{kind}_{side}": f'pose.bones["swing.{kind}.{side.upper()}"].rotation_euler[0]' for kind in GIRDLES for side in "lr"}
+    return {f"{kind}_{side}": f'pose.bones["{swinger(f"{kind}.{side.upper()}")}"].rotation_euler[{turn_axis(arm, swinger(f"{kind}.{side.upper()}"), 0)[0]}]'
+            for kind in GIRDLES for side in "lr"}
 
 
 def spine_turn(arm, kind):
     """A spine end's turn about up, as weights of the girdle swings: its pair's swing difference, the side whose leg
     reaches forward leading."""
     gain = GIRDLES[kind][4]
-    lead = {f"{kind}_l": gain * axis_sign(arm, f"swing.{kind}.L", 0, 0), f"{kind}_r": -gain * axis_sign(arm, f"swing.{kind}.R", 0, 0)}
+    lead = {f"{kind}_l": gain * turn_axis(arm, swinger(f"{kind}.L"), 0)[1], f"{kind}_r": -gain * turn_axis(arm, swinger(f"{kind}.R"), 0)[1]}
     return [lead.get(v, 0.0) for v in GIRDLE_SWINGS]
 
 
@@ -481,17 +527,22 @@ def rig_tail(arm):
     arm.pose.bones["tail.base"].lock_location = (True, True, True)
 
 
-def rig_foot_roll(arm, leg):
-    properties(arm.pose.bones[f"ctrl.{leg}"], (("roll", 0.0, -90, 90), ("roll_break", float(ROLL_BREAK), 0, 90), ("curl", 0.0, -90, 90)))
-    for pivot, expression in ROLL_PIVOTS.items():
-        driver = arm.pose.bones[f"roll.{pivot}.{leg}"].driver_add("rotation_euler", 0).driver
-        toe, heel = (arm.pose.bones[f"roll.{end}.{leg}"].head - arm.pose.bones[f"roll.ball.{leg}"].head for end in ("tip", "heel"))
-        driver.expression = f"radians({expression.format(toe=toe.length, heel=heel.length)})"
-        for var_name, prop in (("roll", '["roll"]'), ("brk", '["roll_break"]'), ("curl", '["curl"]'), ("lift", ".location[2]")):
-            var = driver.variables.new()
-            var.name, var.type = var_name, "SINGLE_PROP"
-            var.targets[0].id = arm
-            var.targets[0].data_path = f'pose.bones["ctrl.{leg}"]{prop}'
+def rig_foot(arm, leg):
+    """The ankle takes the ankle control's turn; the pad and toe reach for the tip control, hinged about x."""
+    pose = arm.pose.bones
+    follow = pose[f"ankle.{leg}"].constraints.new("COPY_ROTATION")
+    follow.target, follow.subtarget = arm, f"ctrl.{leg}"
+    tip = pose[f"tip.{leg}"]
+    tip.lock_rotation = tip.lock_scale = (True, True, True)
+    tip.lock_location[0] = True
+    reach = pose[f"toe.{leg}"].constraints.new("IK")
+    reach.target, reach.subtarget, reach.chain_count = arm, tip.name, len(FOOT_STIFFNESS)
+    for part, stiffness in FOOT_STIFFNESS.items():
+        hinge, sign = pose[f"{part}.{leg}"], axis_sign(arm, f"{part}.{leg}", 0, 0)
+        hinge.lock_ik_y = hinge.lock_ik_z = True
+        hinge.use_ik_limit_x = True
+        hinge.ik_min_x, hinge.ik_max_x = sorted(math.radians(sign * a) for a in FOOT_RANGE[leg.split(".")[0]])
+        hinge.ik_stiffness_x = stiffness
 
 
 def link(scene, arm, bone_name, bm, mat, name, parent_inverse=Matrix()):
@@ -554,38 +605,56 @@ def along(line, y):
     return z0 + (z1 - z0) * t
 
 
-def block(scene, arm, bone_name, low, high, mat, name):
+def block(scene, arm, bone_name, low, high, mat, name, shear=True):
     """An armature-space box between two corners, sheared to follow the back line, carried by the bone."""
     bone = arm.data.bones[bone_name]
     low, high = Vector(map(min, low, high)), Vector(map(max, low, high))
     tail = bone.matrix_local @ Matrix.Translation((0, bone.length, 0))
     bm = cube(high - low, (low + high) / 2)
     for v in bm.verts:
-        v.co.z += along(BACK_LINE, v.co.y)
+        v.co.z += along(BACK_LINE, v.co.y if shear else (low.y + high.y) / 2)
     link(scene, arm, bone_name, bm, mat, name, tail.inverted())
 
 
-def build_body(scene, arm):
-    fur = material("fur", (0.75, 0.45, 0.2))
-    dark = material("dark", (0.25, 0.15, 0.1))
-    mats = {"fur": fur, "dark": dark, "cream": material("cream", (0.92, 0.82, 0.62)),
-            "tooth": material("tooth", (0.96, 0.95, 0.9))}
-    sides = {+1: material("left", (0.85, 0.6, 0.3)), -1: material("right", (0.55, 0.3, 0.15))}
+def make_materials():
+    return {"fur": material("fur", (0.75, 0.45, 0.2)), "dark": material("dark", (0.25, 0.15, 0.1)),
+            "cream": material("cream", (0.92, 0.82, 0.62)), "tooth": material("tooth", (0.96, 0.95, 0.9)),
+            +1: material("left", (0.85, 0.6, 0.3)), -1: material("right", (0.55, 0.3, 0.15))}
+
+
+def slants(sections):
+    """How many of a loft's four sides lean: those whose span changes along it."""
+    first = sections[0][1:]
+    return sum(any(abs(s[1 + i] - first[i]) > 1e-9 for s in sections) for i in range(4))
+
+
+def build_body(scene, arm, mats, mech=False):
+    fur, dark, sides = mats["fur"], mats["dark"], mats
     top = CENTER.z + 0.15
     for bone, _, (front, back), scale in SPINE:
         half, depth = TRUNK_HALF_WIDTH * scale, TRUNK_DEPTH * scale
-        block(scene, arm, bone, (-half, front, top - depth), (half, back, top), fur, bone)
+        block(scene, arm, bone, (-half, front, top - depth), (half, back, top), fur, bone, not mech)
     for name, side, _, _ in LEGS:
         girdle, spine, _, reach, *_ = GIRDLES[name.split(".")[0]]
         scale = {bone: scale for bone, _, _, scale in SPINE}[spine]
+        if mech:
+            box(scene, arm, f"{girdle}.{name}", GIRDLE_BOX, sides[side], name=f"{girdle}.{name}")
+            continue
         y = anchor((name, side, None, 0)).y
         inner = side * (TRUNK_HALF_WIDTH * scale - 0.03)
         outer = inner + side * 0.07 * scale
-        low = top - (TRUNK_DEPTH + 0.01) * scale
+        thigh_top = -THIGHS[name.split(".")[0]][0][0] * arm.data.bones[f"upper.{name}"].length
+        low = max(top - (TRUNK_DEPTH + 0.01) * scale, point((name, side, FORE if name.startswith("fore") else HIND, 0), "hip").z + thigh_top)
         block(scene, arm, f"{girdle}.{name}", (inner, y - reach * scale, low), (outer, y + reach * scale, top), sides[side], f"{girdle}.{name}")
     box(scene, arm, "neck", (0.15, 0.15), fur, (0.0, 1.0))
+    for name, side, _, _ in LEGS:
+        if name.split(".")[0] in CLAVICLES:
+            box(scene, arm, f"clavicle.{name}", (0.07, 0.07), sides[side], (0.0, 1.0))
     left = math.copysign(1.0, FACE_FRAME[0][0])
     for piece, bone, mat, suffixes, axes, scale, sections in HEAD:
+        if mech:
+            sections = MECH_SECTIONS.get(piece, sections)
+            assert slants(sections) <= 1, piece
         frame = arm.data.bones[bone].matrix_local.inverted() @ FACE_FRAME
         for suffix in suffixes:
             loft(scene, arm, bone, sections, mats[mat], piece + suffix, (left * SIDES[suffix], 1), axes, scale, FACE_PIVOT, frame)
@@ -596,13 +665,13 @@ def build_body(scene, arm):
         mat = sides[side]
         upper = f"upper.{name}"
         length, behind = arm.data.bones[upper].length, axis_sign(arm, upper, 2, 1)
-        sections = [(length * a, -w, w, z0, z1) for a, w, z0, z1 in THIGHS[name.split(".")[0]]]
+        sections = [(length * a, -w, w, z0, z1) for a, w, z0, z1 in (MECH_THIGHS if mech else THIGHS)[name.split(".")[0]]]
+        assert not mech or slants(sections) <= 1, upper
         loft(scene, arm, upper, sections, mat, upper, (1, behind))
         box(scene, arm, f"lower.{name}", (0.08, 0.08), mat, (0.0, 1.05))
         box(scene, arm, f"ankle.{name}", (0.075, 0.075), mat, (-0.2, 1.2))
-        box(scene, arm, f"heel.{name}", (0.08, 0.045), dark, (0.0, 1.0))
         box(scene, arm, f"feet.{name}", (0.09, 0.05), mat, (-0.1, 1.0))
-        box(scene, arm, f"toe.{name}", (0.09, 0.04), dark, (-0.1, 1.0))
+        box(scene, arm, f"toe.{name}", (0.09, 0.05), dark, (-0.1, 1.0))
 
 
 def channelbag(arm, name, length):
@@ -655,16 +724,38 @@ def loop(keys):
 
 
 def key_leg(bag, arm, leg, keys):
-    """Key a leg's channels among foot roll, toe curl, girdle swing and sink, each as (frame, value)."""
+    """Key a leg's channels among girdle swing and sink, each as (frame, value)."""
     name, side, _, _ = leg
-    ctrl, swing = f'pose.bones["ctrl.{name}"]', f"swing.{name}"
+    swing = swinger(name)
+    (turn, turn_sign), (dip, dip_sign) = turn_axis(arm, swing, 0), turn_axis(arm, swing, 1)
     sway = GIRDLES[name.split(".")[0]][2]
-    targets = {"roll": (ctrl + '["roll"]', 0, 1), "curl": (ctrl + '["curl"]', 0, 1),
-               "swing": (f'pose.bones["{swing}"].rotation_euler', 0, math.radians(axis_sign(arm, swing, 0, 0) * sway)),
-               "sink": (f'pose.bones["{swing}"].rotation_euler', 2, math.radians(axis_sign(arm, swing, 2, 1) * side))}
+    targets = {"swing": (f'pose.bones["{swing}"].rotation_euler', turn, math.radians(turn_sign * sway)),
+               "sink": (f'pose.bones["{swing}"].rotation_euler', dip, math.radians(dip_sign * side))}
     for channel, frames in keys.items():
         path, index, scale = targets[channel]
         curve(bag, path, index, [(f, scale * v, "BEZIER") for f, v in frames], name)
+
+
+def key_toe(bag, arm, leg, frames):
+    """Key the tip control to curl the toe about the ball by (frame, degrees), under the sole when positive."""
+    name = leg[0]
+    ball, tip = point(leg, "ball"), point(leg, "tip")
+    animate(bag, arm, f"tip.{name}", [(f, turn_about(tip, ball, curl) - tip, (0, 0, 0), "BEZIER") for f, curl in frames], name)
+
+
+def turn_about(point, pivot, degrees):
+    """A point turned in the (y, z) plane about a pivot, the heel (behind the pivot, +y) rising when positive."""
+    angle, d = math.radians(degrees), point - pivot
+    return pivot + Vector((0, d.y * math.cos(angle) - d.z * math.sin(angle), d.y * math.sin(angle) + d.z * math.cos(angle)))
+
+
+def planted(leg, roll):
+    """How far the ankle moves when the foot rolls with its ground contact held still: on the heel below zero, the ball up
+    to the break, the toe tip past it."""
+    ankle = point(leg, "ankle")
+    held = turn_about(ankle, point(leg, "ball"), max(0, min(roll, ROLL_BREAK)))
+    held = turn_about(held, point(leg, "tip"), max(roll - ROLL_BREAK, 0))
+    return turn_about(held, point(leg, "heel"), min(roll, 0)) - ankle
 
 
 def animate_pounce(bag, arm):
@@ -684,27 +775,30 @@ def animate_pounce(bag, arm):
         animate(bag, arm, bone, moves(frames(poses, (0, 0))), "body")
     for leg in LEGS:
         lag = POUNCE_LAGS[leg[0]]
-        key_leg(bag, arm, leg, {channel: frames(poses, 0, lag) for channel, poses in POUNCE_LEGS[leg[0].split(".")[0]].items()})
+        channels = {channel: frames(poses, 0, lag) for channel, poses in POUNCE_LEGS[leg[0].split(".")[0]].items()}
+        key_toe(bag, arm, leg, channels.pop("curl", frames([], 0)))
+        key_leg(bag, arm, leg, channels)
     count, lift = STEP
-    home, first, last = (0, 0), POUNCE_PAW[0][1], POUNCE_PAW[-1][1]
+    home, first, last = (0, 0, 0), POUNCE_PAW[0][1], POUNCE_PAW[-1][1]
 
     def step(start, a, b):
-        return [(start, a), (start + count / 2, ((a[0] + b[0]) / 2, lift)), (start + count, b)]
+        return [(start, a), (start + count / 2, ((a[0] + b[0]) / 2, lift, (a[2] + b[2]) / 2)), (start + count, b)]
 
     paw_at, look_at, look = dict(POUNCE_PAW), dict(POUNCE_BODY["look"]), arm.data.bones["look"].head_local
 
     def facing(ball, pose):
         """The pitch turning a sole, facing down at rest, to face the look target."""
-        to = look + Vector((0, *look_at[pose])) - ball - Vector((0, *paw_at[pose]))
+        to = look + Vector((0, *look_at[pose])) - ball - Vector((0, *paw_at[pose][:2]))
         return math.degrees(math.atan2(to.y, -to.z))
 
     for name, (tuck, back) in POUNCE_STEPS.items():
         lag = POUNCE_LAGS[name] * strike
         keys = step(tuck, home, first) + frames(POUNCE_PAW, home, POUNCE_LAGS[name])[:-1] + step(back, last, home) + [(end, home)]
-        ball = arm.data.bones[f"ctrl.{name}"].head_local
+        ball = arm.data.bones[f"tip.{name}"].head_local
         pitch = {POUNCE_FRAMES[pose] + lag: facing(ball, pose) for pose in PAW_FACES}
-        animate(bag, arm, f"ctrl.{name}", [(f, (0, y, z), (pitch.get(f, 0), 0, 0), "BEZIER")
-                                            for f, (y, z) in sorted(dict(keys).items())], name)
+        leg = next(leg for leg in LEGS if leg[0] == name)
+        animate(bag, arm, f"ctrl.{name}", [(f, Vector((0, y, z)) + planted(leg, roll), (roll + pitch.get(f, 0), 0, 0), "BEZIER")
+                                            for f, (y, z, roll) in sorted(dict(keys).items())], name)
 
 
 def share_channels(bags):
@@ -721,26 +815,135 @@ def share_channels(bags):
 
 def animate_leg(bag, arm, leg):
     name, _, _, start = leg
+    ctrl = f"ctrl.{name}"
     keys = {channel: [(start + POSE_FRAMES[pose], value) for pose, value in poses] for channel, poses in LEG_KEYS.items()}
-    animate(bag, arm, f"ctrl.{name}", loop([(f, (0, v * STRIDE, 0), (0, 0, 0), "BEZIER") for f, v in keys["stride"]]), name)
-    key_leg(bag, arm, leg, {channel: loop(keys[channel]) for channel in ("roll", "curl", "swing", "sink")})
-    push = start + POSE_FRAMES["push"]
-    lift = curve(bag, f'pose.bones["ctrl.{name}"].location', 2, loop([(start, 0, "LINEAR"), (push, 0, "BEZIER")]), name)
-    _, off, land = lift.keyframe_points
+    glide = [(f, Vector((0, STRIDE * ((f - start) / STANCE - 0.5), 0)) + planted(leg, roll), (roll, 0, 0), "BEZIER")
+             for f, roll in keys["roll"]]
+    animate(bag, arm, ctrl, loop(glide), name)
+    key_toe(bag, arm, leg, loop(keys["curl"]))
+    key_leg(bag, arm, leg, {channel: loop(keys[channel]) for channel in ("swing", "sink")})
+    up, up_sign = local_axis(arm, ctrl, 2)
+    lift = bag.fcurves.find(f'pose.bones["{ctrl}"].location', index=up)
+    off, land = lift.keyframe_points[-2:]
     third = (land.co.x - off.co.x) / 3
     off.handle_right_type = land.handle_left_type = "FREE"
-    off.handle_right = (off.co.x + third, SWING_ARC[0])
-    land.handle_left = (land.co.x - third, SWING_ARC[1])
+    off.handle_right = (off.co.x + third, off.co.y + up_sign * SWING_ARC[0])
+    land.handle_left = (land.co.x - third, land.co.y + up_sign * SWING_ARC[1])
     lift.update()
 
+
+# the mech copy turns each leg segment about one axis and keeps every piece rigid. Per leg segment, the local axes it may not
+# turn about; the upper leg keeps its swing and yaw (the hip's two hinges), the rest are hinges about x. A segment that
+# copies a control's turn is left unlimited: a limit would take the copy's Euler angles apart and flip it past 90 degrees
+HINGE_LOCKS = {"upper": "Z", "lower": "YZ", "ankle": "YZ", "feet": "YZ", "toe": "YZ"}
+MECH_OFFSET = 0.8
+DRIFT_BONES = [f"toe.{name}" for name, *_ in LEGS] + ["spine5", "muzzle", "tail.7"]
+TOLERANCE = 0.01
+
+
+def mechanize(arm):
+    """Limit a copy of the rig to what a mech does: leg segments hinge, nothing stretches. A plate aims at its socket
+    rather than stretching to it, and the upper leg hangs from the socket."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, *_ in LEGS:
+        upper = arm.data.edit_bones[f"upper.{name}"]
+        upper.use_connect = False
+        upper.parent = arm.data.edit_bones[f"socket.{name}"]
+        upper.use_inherit_rotation = False
+    bpy.ops.object.mode_set(mode="POSE")
+    for pb in arm.pose.bones:
+        for con in list(pb.constraints):
+            if con.type == "SPLINE_IK":
+                con.y_scale_mode = "BONE_ORIGINAL"
+            elif con.type == "STRETCH_TO":
+                aim = pb.constraints.new("DAMPED_TRACK")
+                aim.target, aim.subtarget = con.target, con.subtarget
+                pb.constraints.remove(con)
+        pb.lock_scale = (True, True, True)
+        pb.bone.inherit_scale = "NONE"
+        segment = pb.name.split(".")[0]
+        locks = HINGE_LOCKS.get(segment, "") if pb.name.endswith((".L", ".R")) else ""
+        for axis in locks:
+            setattr(pb, f"lock_ik_{axis.lower()}", True)
+        if locks and not any(con.type == "COPY_ROTATION" for con in pb.constraints):
+            limit = pb.constraints.new("LIMIT_ROTATION")
+            limit.owner_space = "LOCAL"
+            for axis in locks:
+                setattr(limit, f"use_limit_{axis.lower()}", True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def play(arm, action):
+    arm.animation_data_create().action = action
+    arm.animation_data.action_slot = action.slots[0]
+
+
+def rest_turn(arm, pb):
+    """The turn of a posed bone from where its parent carries it at rest, in the bone's own axes, as XYZ degrees."""
+    bone = pb.bone
+    if bone.parent is None:
+        return Vector()
+    carried = arm.pose.bones[bone.parent.name].matrix @ (bone.parent.matrix_local.inverted() @ bone.matrix_local)
+    return Vector(math.degrees(a) for a in (carried.inverted() @ pb.matrix).to_euler("XYZ"))
+
+
+def report(scene, organic, mech, actions):
+    """Per action, how far the mech copy strays from the organic rig, and what the organic rig does that a mech may not."""
+    for action in actions:
+        play(organic, action)
+        play(mech, action)
+        drift = {n: (0.0, 0) for n in DRIFT_BONES}
+        stretch, turned = {}, {}
+        rigid = [0.0, 0.0]
+        for frame in range(int(action.frame_end)):
+            scene.frame_set(frame)
+            for n in DRIFT_BONES:
+                gap = (organic.pose.bones[n].tail - mech.pose.bones[n].tail + Vector((MECH_OFFSET, 0, 0))).length
+                drift[n] = max(drift[n], (gap, frame))
+            for pb in mech.pose.bones:
+                rigid[0] = max(rigid[0], abs(pb.length / pb.bone.length - 1))
+                rigid[1] = max(rigid[1], max(abs(v - 1) for v in pb.matrix.to_scale()))
+            for pb in organic.pose.bones:
+                if not pb.bone.use_deform:
+                    continue
+                grown = abs(pb.length / pb.bone.length - 1)
+                stretch[pb.name] = max(stretch.get(pb.name, 0.0), grown)
+                locks = HINGE_LOCKS.get(pb.name.split(".")[0], "") if pb.name.endswith((".L", ".R")) else ""
+                if locks:
+                    turn = rest_turn(organic, pb)
+                    worst = max(abs(turn["XYZ".index(a)]) for a in locks)
+                    turned[pb.name] = max(turned.get(pb.name, 0.0), worst)
+        print(f"== {action.name}: mech copy drift from the organic rig (m, frame)")
+        for n, (gap, frame) in sorted(drift.items(), key=lambda kv: -kv[1][0]):
+            print(f"  {n:14} {gap:.3f}  @{frame}")
+        print(f"== {action.name}: organic bones stretching more than {TOLERANCE:.0%}")
+        for n, v in sorted(stretch.items(), key=lambda kv: -kv[1]):
+            if v > TOLERANCE:
+                print(f"  {n:14} {v:.1%}")
+        print(f"== {action.name}: mech copy stretch (must be 0)")
+        print(f"  length {rigid[0]:.4f}  scale {rigid[1]:.4f}")
+        print(f"== {action.name}: organic leg turns about axes the mech locks (degrees)")
+        for n, v in sorted(turned.items(), key=lambda kv: -kv[1])[:12]:
+            print(f"  {n:14} {v:.1f}")
+
+
 scene = reset()
-arm = build_armature(scene)
-build_body(scene, arm)
+shapes, mats = make_widgets(scene), make_materials()
+arm = build_armature(scene, "Quadruped", shapes)
+build_body(scene, arm, mats)
+twin = build_armature(scene, "Quadruped.mech", shapes, MECH_OFFSET)
+build_body(scene, twin, mats, mech=True)
 pounce = channelbag(arm, "Pounce", POUNCE_FRAMES["end"])
 animate_pounce(pounce, arm)
 walk = channelbag(arm, "Walk", CYCLE)
 for leg in LEGS:
     animate_leg(walk, arm, leg)
 share_channels([walk, pounce])
+mechanize(twin)
+actions = [bpy.data.actions["Walk"], bpy.data.actions["Pounce"]]
+report(scene, arm, twin, actions)
+play(arm, actions[0])
+play(twin, actions[0])
 scene.frame_set(0)
 bpy.ops.wm.save_as_mainfile(filepath=OUT)

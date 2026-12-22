@@ -3,10 +3,11 @@ package mech
 import "core:math/linalg"
 import "core:mem/virtual"
 import "../geometry"
+import "../mechjoint"
 
 // Fault is how a rig fails its mechanics (rig_check):
 //
-//   UNSHOWN     nothing drawn sits on a free piece's pivot, where a joint has a face to stand on.
+//   UNSHOWN     nothing drawn sits on a free piece's pivot, where a joint has a face to stand on (a detached piece, or one a control steers, has no joint).
 //   FLOATING    a node touches nothing joined to the body.
 //   BLOCKED     turning or sliding a free axis toward its stop drives its piece's nodes into its holder's before the stop.
 //   MIRROR      two pieces whose names are each other's sides are not each other's reflection across x.
@@ -49,7 +50,7 @@ Shapes :: struct {
 node_shapes :: proc(rig: Rig) -> Shapes {
   out := Shapes{make([][][3]f32, len(rig.nodes), context.temp_allocator), make([]geometry.Aabb, len(rig.nodes), context.temp_allocator)}
   for n, i in rig.nodes {
-    mesh := unit_mesh(n.unit, n.param)
+    mesh := mechjoint.unit_mesh(n.unit, n.param)
     out.hulls[i] = make([][3]f32, len(mesh.vertices), context.temp_allocator)
     out.bounds[i] = geometry.AABB_UNDEFINED
     for v, k in mesh.vertices {
@@ -133,9 +134,10 @@ rig_check :: proc(rig: Rig, allocator := context.allocator) -> []Problem {
   base := rig_values(rig, context.temp_allocator)
   rest := posed(rig, shapes, base)
   carried := make([]bool, len(rig.pieces), context.temp_allocator)
+  steered := rig_steered(rig)
   for n in rig.nodes do for p := int(n.piece); p >= 0; p = int(rig.pieces[p].parent) do carried[p] = true
   for p, i in rig.pieces {
-    if p.free == {} || p.parent < 0 || !carried[i] || joints[i].centred != {false, false} do continue
+    if p.free == {} || p.parent < 0 || p.detached || steered[i] || !carried[i] || joints[i].centred != {false, false} do continue
     holder := segment[p.parent]
     pivot := mat_position(rest.world[i])
     shown := false

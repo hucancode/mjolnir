@@ -3,23 +3,16 @@ package mech
 import "core:math"
 import "core:math/linalg"
 
-REACH_ITERATIONS :: 10
-REACH_DAMPING :: 0.01
-REACH_STEP :: 0.35
-REACH_PROBE :: 1e-3
-
 // Foot is a leg that stands on the ground: `chain` its pieces from the hip down to the foot's piece, whose origin is what the
-// leg reaches with, `dofs` the slots of the turns it reaches by, `nodes` the foot's look. `anchor` is where the foot is held, once `placed`.
+// leg reaches with, `nodes` the foot's look. `anchor` is where the foot is held, once `placed`.
 Foot :: struct {
   chain:  []int,
-  dofs:   []int,
   nodes:  []int,
   anchor: [3]f32,
   placed: bool,
 }
 
-// foot_make is the foot of the leg hanging from piece `hip` down to piece `tip`: the turns of the pieces between that no driver
-// sets are what plant reaches by.
+// foot_make is the foot of the leg hanging from piece `hip` down to piece `tip`: the pieces between are what plant reaches by, on the turns no driver sets.
 foot_make :: proc(rig: Rig, hip, tip: string, allocator := context.allocator) -> (foot: Foot, ok: bool) {
   context.allocator = allocator
   top := piece_find(rig, hip) or_return
@@ -29,26 +22,19 @@ foot_make :: proc(rig: Rig, hip, tip: string, allocator := context.allocator) ->
     inject_at(&chain, 0, i)
   }
   inject_at(&chain, 0, top)
-  driven := make([]bool, len(rig.pieces) * AXES, context.temp_allocator)
-  for op in rig.ops do if op.code == .STORE do driven[op.index] = true
-  dofs := make([dynamic]int, context.temp_allocator)
-  for i in chain do for a in ([]Axis{.ROTATE_X, .ROTATE_Y, .ROTATE_Z}) do if a in rig.pieces[i].free && !driven[slot_of(i, a)] do append(&dofs, slot_of(i, a))
   inside := make([]bool, len(rig.pieces), context.temp_allocator)
   for p, i in rig.pieces do inside[i] = i == chain[len(chain) - 1] || (p.parent >= 0 && inside[p.parent])
   nodes := make([dynamic]int, context.temp_allocator)
   for n, i in rig.nodes do if inside[n.piece] do append(&nodes, i)
   foot.chain = make([]int, len(chain))
-  foot.dofs = make([]int, len(dofs))
   foot.nodes = make([]int, len(nodes))
   copy(foot.chain, chain[:])
-  copy(foot.dofs, dofs[:])
   copy(foot.nodes, nodes[:])
   return foot, true
 }
 
 foot_destroy :: proc(foot: ^Foot) {
   delete(foot.chain)
-  delete(foot.dofs)
   delete(foot.nodes)
   foot^ = {}
 }
@@ -107,34 +93,9 @@ foot_height :: proc(rig: Rig, foot: Foot, world: []Mat) -> f32 {
 }
 
 // reach turns the leg of `foot` (hung from the placement `hip`) in `values` so that its end comes to `target` as near as its stops
-// allow, by damped least squares on the turns that move it.
+// allow.
 @(private)
 reach :: proc(rig: Rig, foot: Foot, values: []f32, hip: Mat, target: [3]f32) {
-  end :: proc(rig: Rig, foot: Foot, values: []f32, hip: Mat) -> [3]f32 {
-    rig_drive(rig, values)
-    m := hip
-    for i in foot.chain do m = m * piece_local(rig.pieces[i], values[i * AXES:][:AXES])
-    return mat_position(m)
-  }
-  n := len(foot.dofs)
-  columns := make([][3]f32, n, context.temp_allocator)
-  for _ in 0 ..< REACH_ITERATIONS {
-    here := end(rig, foot, values, hip)
-    error := target - here
-    for slot, k in foot.dofs {
-      values[slot] += REACH_PROBE
-      columns[k] = (end(rig, foot, values, hip) - here) / REACH_PROBE
-      values[slot] -= REACH_PROBE
-    }
-    gram := REACH_DAMPING * linalg.identity(matrix[3, 3]f32)
-    for c in columns do gram += matrix[3, 3]f32{c.x * c.x, c.x * c.y, c.x * c.z, c.y * c.x, c.y * c.y, c.y * c.z, c.z * c.x, c.z * c.y, c.z * c.z}
-    solved := linalg.inverse(gram) * error
-    for slot, k in foot.dofs {
-      piece, axis := slot / AXES, slot % AXES
-      p := rig.pieces[piece]
-      turned := values[slot] + clamp(linalg.dot(columns[k], solved), -REACH_STEP, REACH_STEP)
-      values[slot] = clamp(turned, p.lo[axis], p.hi[axis]) if p.lo[axis] < p.hi[axis] else turned
-    }
-  }
+  reach_chain(rig, foot.chain, {}, values, hip, target)
   rig_drive(rig, values)
 }

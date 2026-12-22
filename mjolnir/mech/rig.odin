@@ -1,5 +1,6 @@
 package mech
 
+import "../mechjoint"
 import "core:fmt"
 import "core:log"
 import "core:slice"
@@ -20,7 +21,7 @@ AXES :: len(Axis)
 // the piece's frame, of material `material` (its look is the drawer's business).
 Node :: struct {
   piece:    i32,
-  unit:     Unit,
+  unit:     mechjoint.Unit,
   param:    f32,
   material: string,
   local:    Mat,
@@ -41,23 +42,25 @@ Driver :: struct {
   vars:       []Var,
 }
 
-// Rig is a mech as it is authored and played: the pieces of an object tree, the drivers setting an axis from others, and
-// the clips keyed on them; rig_build makes the nodes that draw them and rig_compile readies the drivers.
+// Rig is a mech as it is authored and played: the pieces of an object tree, the drivers setting an axis from others, the
+// controls that reach pieces for others, and the clips keyed on them; rig_build makes the nodes that draw them and rig_compile readies the drivers.
 // A pose is one number per axis of every piece, at slot `piece * AXES + axis` (slot_of) of a []f32.
 Rig :: struct {
   pieces:  [dynamic]Piece,
   drivers: [dynamic]Driver,
   clips:   [dynamic]Clip,
+  controls: [dynamic]Control,
   nodes:   [dynamic]Node `json:"-"`,
   ops:     [dynamic]Op `json:"-"`,
 }
 
 // rig_make is the rig of `pieces` (parents first), `clips` and `drivers` (their variables copied), built and compiled; it fails as
 // rig_compile does. Everything it makes is made with `allocator`.
-rig_make :: proc(pieces: []Piece, clips: []Clip = nil, drivers: []Driver = nil, allocator := context.allocator) -> (rig: Rig, error: string, ok: bool) {
+rig_make :: proc(pieces: []Piece, clips: []Clip = nil, drivers: []Driver = nil, controls: []Control = nil, allocator := context.allocator) -> (rig: Rig, error: string, ok: bool) {
   context.allocator = allocator
   append(&rig.pieces, ..pieces)
   append(&rig.clips, ..clips)
+  append(&rig.controls, ..controls)
   for d in drivers {
     owned := d
     owned.vars = slice.clone(d.vars)
@@ -91,7 +94,7 @@ slot_name :: proc(rig: Rig, slot: int) -> string {
 }
 
 // rig_compile binds each curve of the clips to the slot it moves (a curve of no piece is bound to -1 and warned of), and
-// compiles the drivers into one program of the rig's `ops`, each driver's expression ending in a store to the slot it
+// binds the controls to their pieces, and compiles the drivers into one program of the rig's `ops`, each driver's expression ending in a store to the slot it
 // sets, in an order where each runs once the values it reads are set. It fails on an expression that does not compile, a piece
 // that is none, or drivers that read each other round.
 rig_compile :: proc(rig: ^Rig) -> (error: string, ok: bool) {
@@ -143,7 +146,7 @@ rig_compile :: proc(rig: ^Rig) -> (error: string, ok: bool) {
   for i in 0 ..< len(rig.drivers) {
     if !visit(rig, i, programs[:], span, sets, writer, state) do return fmt.tprintf("drivers read each other round (%s)", slot_name(rig^, sets[i])), false
   }
-  return "", true
+  return controls_bind(rig)
 }
 
 // rig_destroy frees what rig_make made. A rig from rig_load is freed with the allocator it was loaded into.
@@ -152,6 +155,11 @@ rig_destroy :: proc(rig: ^Rig) {
   delete(rig.pieces)
   delete(rig.drivers)
   delete(rig.clips)
+  for c in rig.controls {
+    delete(c.bound.chain)
+    delete(c.bound.handles)
+  }
+  delete(rig.controls)
   delete(rig.nodes)
   delete(rig.ops)
   rig^ = {}

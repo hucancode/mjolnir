@@ -1,23 +1,21 @@
 """Clips are Blender's actions, as the engine reads them: every key with its handles, interpolation, easing and
 extrapolation, and a Cycles modifier. Nothing is sampled; what cannot be written as it is refuses the export.
 
-A clip is the actions named `clip|object` of the objects it moves: each object's own keys, so a part (a leg, a tail) is a
-clip of its objects alone and parts mix by name."""
+A clip is one action on the mech's armature, named for the clip, keying the location and rotation_euler of its bones."""
+import re
+
 import bpy
 
 from . import convert
 
 # the parameters of a key only its interpolation reads
 EASE_PARAMS = {"BACK": ["back"], "ELASTIC": ["amplitude", "period"]}
-SEPARATOR = "|"
+MARK = "mech_clip"
+PATH = re.compile(r'^pose\.bones\["(.+)"\]\.(location|rotation_euler)$')
 
 
 class ExportError(Exception):
     pass
-
-
-def action_name(clip, piece):
-    return f"{clip}{SEPARATOR}{piece}"
 
 
 def fcurves(action):
@@ -25,6 +23,15 @@ def fcurves(action):
     if hasattr(action, "layers"):
         return [fc for layer in action.layers for strip in layer.strips for bag in strip.channelbags for fc in bag.fcurves]
     return list(action.fcurves)
+
+
+def clips(scene=None):
+    """The actions that are the mech's clips, by name."""
+    return sorted((a for a in bpy.data.actions if a.get(MARK)), key=lambda a: a.name)
+
+
+def data_path(bone, prop):
+    return f'pose.bones["{bone}"].{prop}'
 
 
 def new_fcurve(action, data_path, index, group):
@@ -45,12 +52,12 @@ def assign(obj, action):
         obj.animation_data.action_slot = action.slots[0]
 
 
-def _key(kp, sign):
+def _key(kp):
     return {
         "frame": kp.co[0],
-        "value": sign * kp.co[1],
-        "left": [kp.handle_left[0], sign * kp.handle_left[1]],
-        "right": [kp.handle_right[0], sign * kp.handle_right[1]],
+        "value": kp.co[1],
+        "left": list(kp.handle_left),
+        "right": list(kp.handle_right),
         "interpolation": kp.interpolation,
         "easing": convert.easing_to_engine(kp.easing),
         **{p: getattr(kp, p) for p in EASE_PARAMS.get(kp.interpolation, [])},
@@ -75,53 +82,46 @@ def _curve(fc, piece, axis, first, mods):
     }
 
 
-def export_clip(name, actions, scene, free):
-    """The clip `name` is: `actions` are (piece, action) pairs; `free` is the set of (piece, engine axis) that move."""
-    problems, curves, keys = [], [], []
-    low, high = None, None
-    for piece, action in sorted(actions, key=lambda pa: pa[0]):
-        found = []
-        for fc in fcurves(action):
-            key = (fc.data_path, fc.array_index)
-            if key not in convert.CHANNELS:
-                problems.append(f"{action.name}: {fc.data_path} is not a location or rotation_euler of the piece")
-                continue
-            found.append((convert.CHANNELS[key], fc))
-        for (axis, sign), fc in sorted(found, key=lambda t: convert.AXES.index(t[0][0])):
-            label = f"{action.name}: {axis}"
-            if (piece, axis) not in free:
-                problems.append(f"{label} is locked; a locked axis cannot move")
-            mods = list(fc.modifiers)
-            problems += [f"{label} has a {m.type} modifier; only Cycles can be exported" for m in mods if m.type != "CYCLES"]
-            if len(mods) > 1:
-                problems.append(f"{label} has more than one modifier")
-            curves.append(_curve(fc, piece, axis, len(keys), [m for m in mods if m.type == "CYCLES"]))
-            keys += [_key(kp, sign) for kp in fc.keyframe_points]
-        start, end = action.frame_range
-        low, high = (start if low is None else min(low, start)), (end if high is None else max(high, end))
+def export_clip(action, scene, free):
+    """The clip `action` is; `free` is the set of (bone, engine axis) that move."""
+    problems, found = [], []
+    for fc in fcurves(action):
+        m = PATH.match(fc.data_path)
+        if m is None:
+            problems.append(f"{action.name}: {fc.data_path} is not a location or rotation_euler of a bone")
+            continue
+        found.append((m.group(1), convert.CHANNELS[(m.group(2), fc.array_index)], fc))
+    curves, keys = [], []
+    for bone, axis, fc in sorted(found, key=lambda t: (t[0], convert.AXES.index(t[1]))):
+        label = f"{action.name}: {bone} {axis}"
+        if (bone, axis) not in free:
+            problems.append(f"{label} is locked; a locked axis cannot move")
+        mods = list(fc.modifiers)
+        problems += [f"{label} has a {m.type} modifier; only Cycles can be exported" for m in mods if m.type != "CYCLES"]
+        if len(mods) > 1:
+            problems.append(f"{label} has more than one modifier")
+        curves.append(_curve(fc, bone, axis, len(keys), [m for m in mods if m.type == "CYCLES"]))
+        keys += [_key(kp) for kp in fc.keyframe_points]
     if problems:
         raise ExportError("\n".join(problems))
-    return {"name": name, "fps": float(scene.render.fps), "fps_base": float(scene.render.fps_base), "range": [low or 0.0, high or 0.0], "curves": curves, "keys": keys}
+    start, end = action.frame_range
+    return {"name": action.name, "fps": float(scene.render.fps), "fps_base": float(scene.render.fps_base), "range": [start, end], "curves": curves, "keys": keys}
 
 
 def import_clip(clip, scene):
-    """The actions of a clip, one for each object it moves, by object name."""
-    made = {}
+    """The action of a clip."""
     scene.render.fps, scene.render.fps_base = int(clip["fps"]), clip["fps_base"]
+    stale = bpy.data.actions.get(clip["name"])
+    if stale:
+        bpy.data.actions.remove(stale)
+    action = bpy.data.actions.new(clip["name"])
+    action[MARK] = True
+    action.use_fake_user = True
+    action.use_frame_range = True
+    action.frame_start, action.frame_end = clip["range"]
     for c in clip["curves"]:
-        piece = c["piece"]
-        if piece not in made:
-            name = action_name(clip["name"], piece)
-            stale = bpy.data.actions.get(name)
-            if stale:
-                bpy.data.actions.remove(stale)
-            made[piece] = bpy.data.actions.new(name)
-            made[piece].use_fake_user = True
-            made[piece].use_frame_range = True
-            made[piece].frame_start, made[piece].frame_end = clip["range"]
         prop, index = convert.BLENDER_CHANNEL[c["axis"]]
-        sign = convert.CHANNELS[(prop, index)][1]
-        fc = new_fcurve(made[piece], prop, index, piece)
+        fc = new_fcurve(action, data_path(c["piece"], prop), index, c["piece"])
         fc.extrapolation = c["extrapolation"]
         fc.auto_smoothing = c["smoothing"]
         points = clip["keys"][c["first"]:c["first"] + c["count"]]
@@ -133,11 +133,11 @@ def import_clip(clip, scene):
                 setattr(kp, p, k[p])
             kp.type = k["kind"]
             kp.handle_left_type, kp.handle_right_type = k["handles"]
-            kp.co = (k["frame"], sign * k["value"])
-            kp.handle_left = (k["left"][0], sign * k["left"][1])
-            kp.handle_right = (k["right"][0], sign * k["right"][1])
+            kp.co = (k["frame"], k["value"])
+            kp.handle_left = tuple(k["left"])
+            kp.handle_right = tuple(k["right"])
         if c["before"] != "NONE" or c["after"] != "NONE":
             m = fc.modifiers.new("CYCLES")
             m.mode_before, m.mode_after = c["before"], c["after"]
             m.cycles_before, m.cycles_after = c["before_cycles"], c["after_cycles"]
-    return made
+    return action

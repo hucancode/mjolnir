@@ -6,6 +6,7 @@ import "core:log"
 import "core:math"
 import "core:math/linalg"
 import "../mech"
+import "../mechjoint"
 
 // Drawer draws the nodes of every mech at once: the nodes added this tick, sorted by unit mesh,
 // one instanced draw per unit (mech.slang), into every camera and casting shadows.
@@ -21,7 +22,7 @@ Drawer :: struct {
 // Made is a mech unit mesh at a param, which the drawer makes once for every rig that uses it.
 @(private)
 Made :: struct {
-  unit:  mech.Unit,
+  unit:  mechjoint.Unit,
   param: f32,
 }
 
@@ -112,7 +113,7 @@ drawer_rig :: proc(self: ^Drawer, r: ^render.Renderer, rig: mech.Rig, materials:
   out := make([]Look, len(rig.nodes), allocator)
   for n, i in rig.nodes {
     key := Made{n.unit, n.param}
-    if key not_in self.made do self.made[key] = i32(drawer_unit(self, r, mech.unit_mesh(n.unit, n.param)))
+    if key not_in self.made do self.made[key] = i32(drawer_unit(self, r, mechjoint.unit_mesh(n.unit, n.param)))
     material, named := materials[n.material]
     out[i] = {self.made[key], primitive_hash(n, self.made[key]), material if named else nil}
   }

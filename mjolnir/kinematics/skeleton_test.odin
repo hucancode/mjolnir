@@ -1,6 +1,6 @@
 #+build !js
 #+private
-package animation
+package kinematics
 
 import "core:math/linalg"
 import "core:slice"
@@ -27,6 +27,10 @@ make_unsorted_skeleton :: proc(skel: ^Skeleton) -> bool {
   parents := SKEL_PARENTS
   names := SKEL_NAMES
   return skeleton_init(skel, parents[:], inv[:], names[:])
+}
+
+almost_equal_vec3 :: proc(a, b: [3]f32, eps: f32 = 1e-4) -> bool {
+  return abs(a.x - b.x) <= eps && abs(a.y - b.y) <= eps && abs(a.z - b.z) <= eps
 }
 
 matrix_almost_equal :: proc(a, b: matrix[4, 4]f32, eps: f32 = 1e-4) -> bool {

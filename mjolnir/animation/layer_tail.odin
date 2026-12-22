@@ -1,10 +1,11 @@
 package animation
 
+import "../kinematics"
 import "core:math"
 import "core:math/linalg"
 
 // TailParams makes a chain lag behind its parent like a tail on a spring. Its layer's bones
-// are the chain, head first (bone_chain_down; reverse it when the rig's root is the tip).
+// are the chain, head first (kinematics.bone_chain_down; reverse it when the rig's root is the tip).
 TailParams :: struct {
   stiffness: f32, // 0..1: higher catches up and oscillates faster
   damping:   f32, // damping ratio: 1 = critical (no overshoot), 0 = undamped, >1 overdamped
@@ -32,7 +33,7 @@ TAIL_MAX_STEP :: f32(1.0 / 30.0)
 // Each child bone's world position springs toward its parent's tip; bones then aim down the
 // lagged chain. State is world space so moving the rig and turning its bones both drag it.
 @(private)
-tail_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: TailParams, delta_time: f32, fresh: bool) {
+tail_apply :: proc(pose: kinematics.Pose, bones: []u32, state: []f32, params: TailParams, delta_time: f32, fresh: bool) {
   n := len(bones)
   if n < 2 do return
   tail := ([^]TailBone)(raw_data(state))[:n]
@@ -43,7 +44,7 @@ tail_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: TailParams, d
     bone, parent := bones[i], bones[i - 1]
     s := &tail[i]
     length := pose.lengths[bone]
-    parent_world := to_world(pose, pose.positions[parent])
+    parent_world := kinematics.to_world(pose, pose.positions[parent])
     up := linalg.mul(pose.rotations[parent], linalg.VECTOR3F32_Y_AXIS)
     up_world := linalg.normalize((pose.root_world * [4]f32{up.x, up.y, up.z, 0}).xyz)
     tip_world := parent_world + up_world * length
@@ -59,9 +60,9 @@ tail_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: TailParams, d
         s.velocity -= radial * linalg.dot(s.velocity, radial)
       }
     }
-    pose.positions[bone] = to_model(pose, s.position)
+    pose.positions[bone] = kinematics.to_model(pose, s.position)
   }
-  for i in 0 ..< n - 1 do aim_bone(pose, bones[i], pose.positions[bones[i + 1]] - pose.positions[bones[i]])
+  for i in 0 ..< n - 1 do kinematics.aim_bone(pose, bones[i], pose.positions[bones[i + 1]] - pose.positions[bones[i]])
   // the last bone continues the chain instead of snapping back to its incoming orientation
-  aim_bone(pose, bones[n - 1], pose.positions[bones[n - 1]] - pose.positions[bones[n - 2]])
+  kinematics.aim_bone(pose, bones[n - 1], pose.positions[bones[n - 1]] - pose.positions[bones[n - 2]])
 }

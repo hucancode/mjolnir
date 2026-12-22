@@ -1,5 +1,6 @@
 package animation
 
+import "../kinematics"
 import "../geometry"
 import "core:math"
 import "core:math/linalg"
@@ -72,8 +73,8 @@ FootRig :: struct {
 
 // foot_turns is the axes bone `b`'s joint turns about, and its stops on them: 0 where it is free.
 @(private = "file")
-foot_turns :: proc(pose: Pose, b: u32) -> (turns: bit_set[0 ..< 3], lo, hi: [3]f32) {
-  l := limit_of(pose, b)
+foot_turns :: proc(pose: kinematics.Pose, b: u32) -> (turns: bit_set[0 ..< 3], lo, hi: [3]f32) {
+  l := kinematics.limit_of(pose, b)
   for axis in 0 ..< 3 {
     if l.lo[axis] == l.hi[axis] do continue
     turns += {axis}
@@ -87,15 +88,15 @@ foot_turns :: proc(pose: Pose, b: u32) -> (turns: bit_set[0 ..< 3], lo, hi: [3]f
 // points of the bones' shapes; the foot's and those of the joints below it that lie down on the
 // ground are appended to `out_corners`, those joints to `out_conforms`. `ground` is the ground's
 // height at rest.
-foot_measure :: proc(pose: Pose, chain: []u32, leg: LegRig, corners: []BoneCorner, out_corners: ^[dynamic][3]f32, out_conforms: ^[dynamic]FootConform, ground: f32 = 0) -> (foot: FootRig) {
+foot_measure :: proc(pose: kinematics.Pose, chain: []u32, leg: LegRig, corners: []BoneCorner, out_corners: ^[dynamic][3]f32, out_conforms: ^[dynamic]FootConform, ground: f32 = 0) -> (foot: FootRig) {
   n := len(chain)
   turning := n - int(leg.ends)
   if leg.ends == 0 || turning < 1 do return
   tip := chain[n - 1]
-  into :: proc(pose: Pose, bone: u32, p: [3]f32) -> [3]f32 {
+  into :: proc(pose: kinematics.Pose, bone: u32, p: [3]f32) -> [3]f32 {
     return linalg.mul(linalg.quaternion_inverse(pose.rotations[bone]), p - pose.positions[bone])
   }
-  end := bone_point(pose, tip, leg.end)
+  end := kinematics.bone_point(pose, tip, leg.end)
   foot.rest_height = end.y - ground
   foot.face = pose.rotations[tip]
   foot.own = linalg.QUATERNIONF32_IDENTITY
@@ -159,7 +160,7 @@ foot_measure :: proc(pose: Pose, chain: []u32, leg: LegRig, corners: []BoneCorne
     rest := linalg.length(pose.positions[chain[turning]] - root)
     furthest := rest
     for _ in 0 ..< 40 {
-      ik_solve(pose, reaching, {target = root + way * (furthest + 0.02 * leg.length), iterations = 16})
+      kinematics.ik_solve(pose, reaching, {target = root + way * (furthest + 0.02 * leg.length), iterations = 16})
       far := linalg.length(pose.positions[chain[turning]] - root)
       if far < furthest + 1e-4 * leg.length do break
       furthest = far
@@ -170,13 +171,13 @@ foot_measure :: proc(pose: Pose, chain: []u32, leg: LegRig, corners: []BoneCorne
     if p := pose.parents[chain[0]]; p >= 0 {
       moved := make([]bool, len(pose.parents), context.temp_allocator)
       moved[p] = true
-      pose_propagate(pose, moved)
-    } else do pose_compose(pose)
+      kinematics.pose_propagate(pose, moved)
+    } else do kinematics.pose_compose(pose)
   }
   // it rolls on an edge as far as the joints below it can turn back to lie on the ground
   foot.roll = 1.2
   for cf in conforms {
-    l := limit_of(pose, cf.bone)
+    l := kinematics.limit_of(pose, cf.bone)
     if l.lo[cf.axis] > -math.F32_MAX do foot.roll = min(foot.roll, abs(l.lo[cf.axis]), abs(l.hi[cf.axis]))
   }
   return
@@ -187,7 +188,7 @@ foot_measure :: proc(pose: Pose, chain: []u32, leg: LegRig, corners: []BoneCorne
 // `swivel` and the body turned by `turn` (leg_pole), on the ground at height `ground`. `corners` and
 // `conforms` are foot_measure's arrays. `toes` is how far up its toes stand from lying on the
 // ground, following: foot_conform's `up`, once the leg's descendants are posed.
-foot_solve :: proc(pose: Pose, chain: []u32, leg: LegRig, foot: FootRig, corners: [][3]f32, conforms: []FootConform, target, trail, toes_trail: [3]f32, swivel: f32 = 0, turn := linalg.QUATERNIONF32_IDENTITY, ground: f32 = 0) -> (toes: f32) {
+foot_solve :: proc(pose: kinematics.Pose, chain: []u32, leg: LegRig, foot: FootRig, corners: [][3]f32, conforms: []FootConform, target, trail, toes_trail: [3]f32, swivel: f32 = 0, turn := linalg.QUATERNIONF32_IDENTITY, ground: f32 = 0) -> (toes: f32) {
   n := len(chain)
   turning := n - int(leg.ends)
   tip := chain[n - 1]
@@ -200,14 +201,14 @@ foot_solve :: proc(pose: Pose, chain: []u32, leg: LegRig, foot: FootRig, corners
     upper := chain[:leg.middle]
     last := upper[len(upper) - 1]
     end := pose.positions[tip] + linalg.mul(pose.rotations[tip], leg.end)
-    ik_solve(pose, upper, {
+    kinematics.ik_solve(pose, upper, {
       target     = target,
       end        = linalg.mul(linalg.quaternion_inverse(pose.rotations[last]), end - pose.positions[last]),
       iterations = 8,
     })
     moved := make([]bool, len(pose.parents), context.temp_allocator)
     moved[chain[0]] = true
-    pose_propagate(pose, moved)
+    kinematics.pose_propagate(pose, moved)
   }
   // 2. the facing its own joints give it on the rest stance, swung with the limb (what the chain
   // above it is turned by is IK's to undo)
@@ -352,19 +353,19 @@ Placed :: struct {
 // conform_lowest is how high the leg's joints below its foot (toes) would stand at the lowest over
 // the ground, laid on it from the foot as posed (foot_conform), their turns kept; MAX with none.
 @(private = "file")
-conform_lowest :: proc(pose: Pose, chain: []u32, foot: FootRig, corners: [][3]f32, conforms: []FootConform, ground: f32) -> f32 {
+conform_lowest :: proc(pose: kinematics.Pose, chain: []u32, foot: FootRig, corners: [][3]f32, conforms: []FootConform, ground: f32) -> f32 {
   own := conforms[foot.conform_first:][:foot.conform_count]
   if len(own) == 0 do return math.F32_MAX
   kept := make([]quaternion128, len(own), context.temp_allocator)
   for cf, k in own do kept[k] = pose.local[cf.bone].rotation
   moved := make([]bool, len(pose.parents), context.temp_allocator)
   moved[chain[len(chain) - 1]] = true
-  pose_propagate(pose, moved)
+  kinematics.pose_propagate(pose, moved)
   foot_conform(pose, foot, corners, conforms, ground = ground)
   low := f32(math.F32_MAX)
   for cf in own do for c in corners[cf.first:][:cf.count] do low = min(low, point_on({pose.positions[cf.bone], pose.rotations[cf.bone]}, c).y - ground)
   for cf, k in own do pose.local[cf.bone].rotation = kept[k]
-  pose_propagate(pose, moved)
+  kinematics.pose_propagate(pose, moved)
   return low
 }
 
@@ -380,7 +381,7 @@ Holding :: struct {
 // whole leg to put h.hold on h.at in `iterations`, turning toward that facing too, the own joints
 // with it (a hinged ankle can't level a foot on a splayed leg: the hip turns it).
 @(private = "file")
-foot_hold :: proc(pose: Pose, chain: []u32, leg: LegRig, h: Holding, swivel: f32, turn: quaternion128, iterations: int) {
+foot_hold :: proc(pose: kinematics.Pose, chain: []u32, leg: LegRig, h: Holding, swivel: f32, turn: quaternion128, iterations: int) {
   own := chain[len(chain) - int(leg.ends):]
   up := pose.rotations[pose.parents[own[0]]]
   for b, k in own {
@@ -388,13 +389,13 @@ foot_hold :: proc(pose: Pose, chain: []u32, leg: LegRig, h: Holding, swivel: f32
     for j in own[k + 1:] do after *= pose.local[j].rotation
     local := linalg.quaternion_inverse(up) * h.x.rotation * linalg.quaternion_inverse(after)
     rest := pose.rest[b].rotation
-    pose.local[b].rotation = joint_rotation(rest, joint_angles(rest, local), limit_of(pose, b))
+    pose.local[b].rotation = kinematics.joint_rotation(rest, kinematics.joint_angles(rest, local), kinematics.limit_of(pose, b))
     up *= pose.local[b].rotation
   }
   moved := make([]bool, len(pose.parents), context.temp_allocator)
   moved[pose.parents[own[0]]] = true
-  pose_propagate(pose, moved)
-  ik_solve(pose, chain, {
+  kinematics.pose_propagate(pose, moved)
+  kinematics.ik_solve(pose, chain, {
     target      = h.at,
     pole        = leg_pole(leg, pose, chain, h.at, swivel, turn),
     pole_weight = 1,
@@ -411,12 +412,12 @@ foot_hold :: proc(pose: Pose, chain: []u32, leg: LegRig, h: Holding, swivel: f32
 // height `ground` as they near it, and keeps them out of it, within their stops; the bones below
 // each follow. The first stands `up` from level (tips up: following, foot_solve's `toes`). Run it
 // once the leg's descendants are posed.
-foot_conform :: proc(pose: Pose, foot: FootRig, corners: [][3]f32, conforms: []FootConform, up: f32 = 0, ground: f32 = 0) {
+foot_conform :: proc(pose: kinematics.Pose, foot: FootRig, corners: [][3]f32, conforms: []FootConform, up: f32 = 0, ground: f32 = 0) {
   moved := make([]bool, len(pose.parents), context.temp_allocator)
   own := conforms[foot.conform_first:][:foot.conform_count]
   for cf in own {
-    c := Conforming{pose, cf, corners, joint_angles(pose.rest[cf.bone].rotation, pose.local[cf.bone].rotation), ground}
-    l := limit_of(pose, cf.bone)
+    c := Conforming{pose, cf, corners, kinematics.joint_angles(pose.rest[cf.bone].rotation, pose.local[cf.bone].rotation), ground}
+    l := kinematics.limit_of(pose, cf.bone)
     lo, hi := l.lo[cf.axis], l.hi[cf.axis]
     now := c.angles[cf.axis]
     if lo <= -math.F32_MAX do lo, hi = now - math.PI, now + math.PI
@@ -453,10 +454,10 @@ foot_conform :: proc(pose: Pose, foot: FootRig, corners: [][3]f32, conforms: []F
       a = best
     }
     c.angles[cf.axis] = a
-    pose.local[cf.bone].rotation = joint_rotation(pose.rest[cf.bone].rotation, c.angles, l)
+    pose.local[cf.bone].rotation = kinematics.joint_rotation(pose.rest[cf.bone].rotation, c.angles, l)
     p := pose.parents[cf.bone]
     moved[p] = true
-    pose_propagate(pose, moved)
+    kinematics.pose_propagate(pose, moved)
     moved[p] = false
   }
 }
@@ -464,7 +465,7 @@ foot_conform :: proc(pose: Pose, foot: FootRig, corners: [][3]f32, conforms: []F
 // Conforming is a joint below a foot being laid on the ground: its turns, on its parent as posed.
 @(private = "file")
 Conforming :: struct {
-  pose:    Pose,
+  pose:    kinematics.Pose,
   cf:      FootConform,
   corners: [][3]f32,
   angles:  [3]f32,
@@ -477,7 +478,7 @@ conform_turn :: proc(c: Conforming, a: f32) -> quaternion128 {
   angles := c.angles
   angles[c.cf.axis] = a
   b := c.cf.bone
-  return c.pose.rotations[c.pose.parents[b]] * joint_rotation(c.pose.rest[b].rotation, angles, limit_of(c.pose, b))
+  return c.pose.rotations[c.pose.parents[b]] * kinematics.joint_rotation(c.pose.rest[b].rotation, angles, kinematics.limit_of(c.pose, b))
 }
 
 // conform_low is how high over the ground the conforming joint's lowest corner stands, turned `a`.

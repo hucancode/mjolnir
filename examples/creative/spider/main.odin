@@ -7,6 +7,7 @@ import "core:math/linalg"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 import "mjolnir/debugui"
 import "mjolnir/gltf"
 import "mjolnir/input"
@@ -25,12 +26,12 @@ LEG_CHAINS := [LEG_COUNT]struct {
   {"leg_middle_l_0", "leg_middle_l_5"},
   {"leg_back_l_0", "leg_back_l_5"},
 }
-LEG_LIMITS := [6]animation.JointLimit {
-  {{-0.5, 0, -0.8}, {0.5, 0, 0.8}},
-  {{-0.5, 0, 0}, {0.5, 0, 0}},
-  {{-0.8, 0, 0}, {0.8, 0, 0}},
-  {{-0.3, 0, 0}, {1.0, 0, 0}},
-  {{-0.5, 0, 0}, {0.8, 0, 0}},
+LEG_LIMITS := [6]kinematics.JointLimit {
+  {lo = {-0.5, 0, -0.8}, hi = {0.5, 0, 0.8}},
+  {lo = {-0.5, 0, 0}, hi = {0.5, 0, 0}},
+  {lo = {-0.8, 0, 0}, hi = {0.8, 0, 0}},
+  {lo = {-0.3, 0, 0}, hi = {1.0, 0, 0}},
+  {lo = {-0.5, 0, 0}, hi = {0.8, 0, 0}},
   {},
 }
 STRIDE :: 4.5
@@ -115,8 +116,8 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   skel := &rig.skeleton
   limits := animation.bone_limits(animator)
   for chain, i in LEG_CHAINS {
-    offset, _ := animation.rest_offset(skel, chain.root, chain.tip)
-    bones, _ := animation.bone_chain(skel, chain.root, chain.tip, context.temp_allocator)
+    offset, _ := kinematics.rest_offset(skel, chain.root, chain.tip)
+    bones, _ := kinematics.bone_chain(skel, chain.root, chain.tip, context.temp_allocator)
     for b, k in bones do limits[b] = LEG_LIMITS[k]
     leg := animation.LegParams{offset = offset}
     tripod_step(app, &leg, i)
@@ -148,8 +149,8 @@ ground_body :: proc(app: ^App) {
   mesh_m := world.world_matrix(&app.scene, app.spider_mesh)
   lowest := f32(1e9)
   for chain in LEG_CHAINS {
-    offset, _ := animation.rest_offset(skel, chain.root, chain.tip)
-    p, _ := animation.rest_position(skel, chain.root)
+    offset, _ := kinematics.rest_offset(skel, chain.root, chain.tip)
+    p, _ := kinematics.rest_position(skel, chain.root)
     lowest = min(lowest, (mesh_m * [4]f32{p.x, p.y, p.z, 1}).y + offset.y)
   }
   app.body_height += GROUND_TOP - lowest

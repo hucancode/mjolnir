@@ -3,6 +3,7 @@
 package gltf
 
 import "../animation"
+import "../kinematics"
 import "../asset"
 import "../geometry"
 import "core:testing"
@@ -16,7 +17,7 @@ test_rig_from_model_file :: proc(t: ^testing.T) {
   rig, built := rig_from(&model, 0)
   testing.expect(t, built, "rig")
   defer animation.rig_destroy(&rig)
-  n := animation.bone_count(&rig.skeleton)
+  n := kinematics.bone_count(&rig.skeleton)
   testing.expect_value(t, n, 19)
   testing.expect(t, len(rig.clips) > 0 && rig.clips[0].duration > 0, "the file's animation becomes a clip")
   pose := make([]geometry.Transform, n, context.temp_allocator)

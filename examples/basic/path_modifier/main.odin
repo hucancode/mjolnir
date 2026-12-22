@@ -7,6 +7,7 @@ import "core:math/linalg"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/gltf"
@@ -85,7 +86,7 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   app.snake = gltf.instance_create(&app.snake_model, &app.scene, &app.renderer)
   if len(app.snake.animators) == 0 do return .FAIL
   rig := &app.snake_model.rigs[0]
-  whole_body, _ := animation.bone_chain_down(&rig.skeleton, "root", u32(animation.bone_count(&rig.skeleton)), context.temp_allocator)
+  whole_body, _ := kinematics.bone_chain_down(&rig.skeleton, "root", u32(kinematics.bone_count(&rig.skeleton)), context.temp_allocator)
   app.path = animation.layer_create(&app.snake.animators[0], rig, path_params(app), whole_body)
   rebuild_path(app)
   return .READY

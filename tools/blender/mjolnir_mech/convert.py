@@ -1,8 +1,8 @@
 """Where the engine's numbers and Blender's differ, and nowhere else.
 
-The engine is Y-up: a point there is C4 @ the point here, so a frame there is C4 @ frame @ C4.inverted(). A turn about
-Blender's x, y, z is a turn about the engine's x, -z, y; a slide the same. Hence the engine's axis and sign of each of
-Blender's six location and rotation_euler channels (CHANNELS), and the engine's Euler order of Blender's (engine_order).
+The engine is Y-up and Blender Z-up: a point there is C4 @ the point here. A bone's own axes are the engine piece's, so its
+location and rotation_euler are the piece's slides and turns as they are, and its Y axis (the bone's length) is the
+piece's y; only a bone in armature space, as the rest of the rig places it, differs by C4.
 """
 import json
 import struct
@@ -13,81 +13,19 @@ import mathutils
 C4 = mathutils.Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 C4_INVERSE = C4.inverted()
 
-# Blender's (property, index) to the engine's axis name and the sign its value takes
-CHANNELS = {
-    ("rotation_euler", 0): ("ROTATE_X", 1), ("rotation_euler", 1): ("ROTATE_Z", -1), ("rotation_euler", 2): ("ROTATE_Y", 1),
-    ("location", 0): ("MOVE_X", 1), ("location", 1): ("MOVE_Z", -1), ("location", 2): ("MOVE_Y", 1),
-}
 AXES = ["ROTATE_X", "ROTATE_Y", "ROTATE_Z", "MOVE_X", "MOVE_Y", "MOVE_Z"]
-# the engine's axis index of each of Blender's x, y, z
-TO_ENGINE = [0, 2, 1]
-SIGN = [1, -1, 1]
-BLENDER_CHANNEL = {axis: key for key, (axis, _) in CHANNELS.items()}
+# Blender's (property, index) of a bone's channel and the engine's axis it is
+CHANNELS = {(prop, i): AXES[3 * k + i] for k, prop in enumerate(("rotation_euler", "location")) for i in range(3)}
+BLENDER_CHANNEL = {axis: key for key, axis in CHANNELS.items()}
 
 
-def engine_order(order):
-    """A Blender Euler order's letters turned into the engine's axes."""
-    return "".join("XZY"["XYZ".index(c)] for c in order)
+def engine_world(m):
+    """The engine's placement of a bone placed `m` in armature space."""
+    return C4 @ m
 
 
-def blender_order(order):
-    return "".join("XZY"["XYZ".index(c)] for c in order)
-
-
-def engine_frame(m):
-    return C4 @ m @ C4_INVERSE
-
-
-def blender_frame(m):
-    return C4_INVERSE @ m @ C4
-
-
-def engine_vector(v):
-    return [v[0], v[2], -v[1]]
-
-
-def blender_vector(v):
-    return [v[0], -v[2], v[1]]
-
-
-def engine_values(values):
-    """Blender's x, y, z values (turns or slides) as the engine's x, y, z."""
-    out = [0.0] * 3
-    for i in range(3):
-        out[TO_ENGINE[i]] = SIGN[i] * values[i]
-    return out
-
-
-def blender_values(values):
-    return [SIGN[i] * values[TO_ENGINE[i]] for i in range(3)]
-
-
-def engine_flags(flags):
-    out = [False] * 3
-    for i in range(3):
-        out[TO_ENGINE[i]] = flags[i]
-    return out
-
-
-def blender_flags(flags):
-    return [flags[TO_ENGINE[i]] for i in range(3)]
-
-
-def engine_stops(lo, hi):
-    """Blender's stops (per x, y, z) as the engine's: a flipped axis swaps and negates its ends."""
-    out_lo, out_hi = [0.0] * 3, [0.0] * 3
-    for i in range(3):
-        a, b = SIGN[i] * lo[i], SIGN[i] * hi[i]
-        out_lo[TO_ENGINE[i]], out_hi[TO_ENGINE[i]] = min(a, b), max(a, b)
-    return out_lo, out_hi
-
-
-def blender_stops(lo, hi):
-    out_lo, out_hi = [0.0] * 3, [0.0] * 3
-    for i in range(3):
-        a, b = SIGN[i] * lo[TO_ENGINE[i]], SIGN[i] * hi[TO_ENGINE[i]]
-        out_lo[i], out_hi[i] = min(a, b), max(a, b)
-    return out_lo, out_hi
+def blender_world(m):
+    return C4_INVERSE @ m
 
 
 # Blender holds f32 and every import and export adds a few ulps; a matrix kept to this many decimals is a value a
@@ -127,12 +65,15 @@ def clean(value):
 
 # every field of the file and of each of its records at the engine's zero value, which a file leaves out and reads back as it is
 RECORDS = {
-    "": {"pieces": [], "clips": [], "drivers": []},
+    "": {"pieces": [], "drivers": [], "clips": [], "controls": []},
     "pieces": {"name": "", "parent": 0, "rest_at": [0.0] * 3, "rest_turn": [0.0] * 3, "order": "XYZ",
-               "pose": [0.0] * 6, "free": 0, "lo": [0.0] * 6, "hi": [0.0] * 6, "unit": "BOX", "param": 0.0, "material": "",
+               "pose": [0.0] * 6, "free": 0, "lo": [0.0] * 6, "hi": [0.0] * 6, "stiff": [0.0] * 3, "unit": "BOX", "param": 0.0, "material": "",
                "centre": [0.0] * 3, "size": [0.0] * 3,
-               "mate": {"base": 0.0, "padding": 0.0, "disc": False, "hidden": False}},
-    "mate": {"base": 0.0, "padding": 0.0, "disc": False, "hidden": False},
+               "mate": {"size": "M", "hidden": False}, "detached": False},
+    "mate": {"size": "M", "hidden": False},
+    "drivers": {"piece": "", "axis": "ROTATE_X", "expression": "", "vars": []},
+    "vars": {"name": "", "piece": "", "axis": "ROTATE_X"},
+    "controls": {"kind": "IK", "piece": "", "target": "", "pole": "", "handles": [], "chain": 0, "tip": [0.0] * 3, "distance": 0.0, "weight": 0.0},
     "clips": {"name": "", "fps": 0.0, "fps_base": 0.0, "range": [0.0, 0.0], "curves": [], "keys": []},
     "curves": {"piece": "", "axis": "ROTATE_X", "first": 0, "count": 0, "extrapolation": "CONSTANT", "smoothing": "NONE",
                "before": "NONE", "after": "NONE", "before_cycles": 0, "after_cycles": 0},

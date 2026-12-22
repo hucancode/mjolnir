@@ -2,14 +2,14 @@
 #+private
 package ragdoll
 
-import "../animation"
+import "../kinematics"
 import "../physics"
 import "core:math/linalg"
 import "core:testing"
 
 @(private = "file")
 Fixture :: struct {
-  skeleton: animation.Skeleton,
+  skeleton: kinematics.Skeleton,
   blocks:   [2]Block,
   ragdoll:  Ragdoll,
   world:    physics.World,
@@ -21,7 +21,7 @@ fixture_init :: proc(f: ^Fixture) -> bool {
   parents := []i32{-1, 0, 1}
   inverse_bind: [3]matrix[4, 4]f32
   for i in 0 ..< 3 do inverse_bind[i] = linalg.matrix4_translate([3]f32{0, -f32(i), 0})
-  animation.skeleton_init(&f.skeleton, parents, inverse_bind[:]) or_return
+  kinematics.skeleton_init(&f.skeleton, parents, inverse_bind[:]) or_return
   f.blocks = {
     {name = "low", start = 0, end = 1, parent = -1, size = {0.2, 0, 0.2}},
     {name = "high", start = 1, end = 2, parent = 0, joint = .BALL, size = {0.15, 0, 0.15}},
@@ -36,7 +36,7 @@ fixture_destroy :: proc(f: ^Fixture) {
   bodies_destroy(&f.ragdoll, &f.world)
   physics.shutdown(&f.world)
   destroy(&f.ragdoll)
-  animation.skeleton_destroy(&f.skeleton)
+  kinematics.skeleton_destroy(&f.skeleton)
 }
 
 @(test)

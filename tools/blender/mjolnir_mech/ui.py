@@ -1,4 +1,5 @@
-"""The add-on's panels and operators: import and export a mech, show a clip, and a piece's look."""
+"""The add-on's panels and operators: import and export a mech, show a clip, a piece's look and mate, and duplicate or
+mirror a part."""
 import bpy
 import gpu
 import mathutils
@@ -7,9 +8,9 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from gpu_extras.batch import batch_for_shader
 
-from . import anim, convert, hardware, pieces
+from . import anim, controls, convert, drivers, hardware, parts, pieces
 
-FAILED = (pieces.RigError, anim.ExportError)
+FAILED = (pieces.RigError, anim.ExportError, controls.ControlError, drivers.DriverError)
 
 
 class MECH_OT_import(bpy.types.Operator, ImportHelper):
@@ -67,35 +68,66 @@ class MECH_PT_mech(_Panel, bpy.types.Panel):
         row.operator("mech.export", icon="EXPORT")
 
 
+class MECH_OT_duplicate(bpy.types.Operator):
+    bl_idname = "mech.duplicate"
+    bl_label = "Duplicate part"
+    bl_description = "Copy the selected bones with the bones under them, their looks, stops and controls"
+    mirror = False
+
+    @classmethod
+    def poll(cls, context):
+        return pieces.armature(context.scene) is not None and context.mode == "POSE" and bool(context.selected_pose_bones)
+
+    def execute(self, context):
+        roots = [pb.name for pb in context.selected_pose_bones]
+        bpy.ops.object.mode_set(mode="OBJECT")
+        try:
+            pieces.duplicate(context, roots, self.mirror)
+        except FAILED as e:
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class MECH_OT_mirror(MECH_OT_duplicate):
+    bl_idname = "mech.mirror"
+    bl_label = "Mirror part"
+    bl_description = "Copy the selected bones with the bones under them across x, left for right"
+    mirror = True
+
+
 class MECH_PT_piece(_Panel, bpy.types.Panel):
     bl_label = "Piece"
 
     @classmethod
     def poll(cls, context):
-        return context.object is not None
+        return context.active_bone is not None
 
     def draw(self, context):
-        o = context.object
-        col = self.layout.column(align=True)
-        col.prop(o, "mech_unit")
-        col.prop(o, "mech_param")
+        b = context.active_bone
         row = self.layout.row(align=True)
-        row.prop(o.mech_mate, "base", text="B")
-        row.prop(o.mech_mate, "padding", text="P")
-        row.prop(o.mech_mate, "disc", text="Disc")
-        row.prop(o.mech_mate, "hidden", text="Hide")
+        row.prop(b.mech_mate, "size", expand=True)
+        row.prop(b.mech_mate, "hidden", text="Hide")
+        row = self.layout.row(align=True)
+        row.operator("mech.duplicate", icon="DUPLICATE")
+        row.operator("mech.mirror", icon="MOD_MIRROR")
+        col = self.layout.column(align=True)
+        col.prop(b, "mech_unit")
+        col.prop(b, "mech_param")
 
 
 class MECH_PT_clips(_Panel, bpy.types.Panel):
     bl_label = "Clips"
 
     def draw(self, context):
-        clips = sorted({a.name.rpartition(anim.SEPARATOR)[0] for a in bpy.data.actions if anim.SEPARATOR in a.name})
-        for name in clips:
-            self.layout.operator("mech.clip_play", text=name, icon="PLAY").clip = name
+        for action in anim.clips():
+            self.layout.operator("mech.clip_play", text=action.name, icon="PLAY").clip = action.name
 
 
 _handle = None
+
+
+CORNERS = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
 
 
 def edges(corners):
@@ -104,17 +136,20 @@ def edges(corners):
 
 def draw_looks():
     """Each part's look box as wire, and the hardware of each joint as the engine will build it."""
-    mine = pieces.objects(bpy.context.scene)
-    parts = pieces.parts(mine)
+    arm = pieces.armature(bpy.context.scene)
+    if arm is None:
+        return
+    ps = convert.full({"pieces": pieces.pieces_of(arm)})["pieces"]
+    pr = parts.parts(ps)
+    steered = hardware.steered(ps, convert.full({"controls": controls.write(arm, [p["name"] for p in ps])})["controls"])
+    place = lambda name, local: arm.matrix_world @ arm.pose.bones[name].matrix @ local
     boxes, hardware_lines = [], []
-    for o in mine:
-        if o.name in parts.look:
-            centre, size = parts.look[o.name]
-            c, s = mathutils.Vector(convert.blender_vector(centre)), mathutils.Vector(convert.blender_vector(size)) * 0.5
-            s = mathutils.Vector((abs(s[0]), abs(s[1]), abs(s[2])))
-            boxes += edges([o.matrix_world @ (c + mathutils.Vector((x * s[0], y * s[1], z * s[2]))) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
-        for box in hardware.boxes(o, mine, parts):
-            hardware_lines += edges(box)
+    for i, p in enumerate(ps):
+        if p["name"] in pr.look:
+            centre, size = pr.look[p["name"]]
+            boxes += edges([place(p["name"], mathutils.Vector([c + s * k * 0.5 for c, s, k in zip(centre, size, ks)])) for ks in CORNERS])
+        for holder, corners in hardware.boxes(ps, pr, i, steered):
+            hardware_lines += edges([place(holder, c) for c in corners])
     wire(boxes, (0.2, 0.8, 1.0, 1.0))
     wire(hardware_lines, (1.0, 0.75, 0.2, 1.0))
 
@@ -126,7 +161,7 @@ def wire(lines, color):
     batch_for_shader(shader, "LINES", {"pos": [p for line in lines for p in line]}).draw(shader)
 
 
-CLASSES = [MECH_OT_import, MECH_OT_export, MECH_OT_clip_play, MECH_PT_mech, MECH_PT_piece, MECH_PT_clips]
+CLASSES = [MECH_OT_import, MECH_OT_export, MECH_OT_clip_play, MECH_OT_duplicate, MECH_OT_mirror, MECH_PT_mech, MECH_PT_piece, MECH_PT_clips]
 
 
 def register():

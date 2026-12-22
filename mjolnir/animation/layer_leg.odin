@@ -1,11 +1,12 @@
 package animation
 
+import "../kinematics"
 import "core:math"
 import "core:math/linalg"
 
 // LegParams makes a leg step: its foot stays planted while the leg's root moves, then lifts
 // and lands at a new spot ahead once per cycle. Its layer's bones are the leg, hip first,
-// each bone the parent of the next (bone_chain); joint limits come from bone_limits. Run one
+// each bone the parent of the next (kinematics.bone_chain); joint limits come from bone_limits. Run one
 // layer per leg and shift time_offset to set the gait. Any leg bends the way its rest pose and
 // stops say (leg_measure, leg_pole): a knee forward, a hock back, a spider's knee up.
 LegParams :: struct {
@@ -62,22 +63,22 @@ leg_state :: #force_inline proc(state: []f32) -> ^Leg {
 // Step the foot after the leg's root, then reach it with IK, the leg bending as it does at rest,
 // turned with the bone it hangs from.
 @(private)
-leg_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: LegParams, delta_time: f32, fresh: bool) {
+leg_apply :: proc(pose: kinematics.Pose, bones: []u32, state: []f32, params: LegParams, delta_time: f32, fresh: bool) {
   if len(bones) < 2 do return
   leg := leg_state(state)
   above := pose.parents[bones[0]]
   if fresh {
     leg^ = {target = params.offset, foot = params.offset, last_target = params.offset}
-    rest := pose_at_rest(pose)
+    rest := kinematics.pose_at_rest(pose)
     leg.rig = leg_measure(rest, bones, {}, params.ends)
     q := rest.rotations[above] if above >= 0 else linalg.QUATERNIONF32_IDENTITY
     leg.hip = {q.x, q.y, q.z, q.w}
   }
   root := pose.positions[bones[0]]
-  stride_follow(&leg.stride, params, delta_time, to_world(pose, root))
+  stride_follow(&leg.stride, params, delta_time, kinematics.to_world(pose, root))
   turn := linalg.QUATERNIONF32_IDENTITY
   if above >= 0 do turn = pose.rotations[above] * linalg.quaternion_inverse(quaternion(x = leg.hip.x, y = leg.hip.y, z = leg.hip.z, w = leg.hip.w))
-  leg_reach(pose, bones, leg.rig, to_model(pose, leg.foot), params.swivel, turn)
+  leg_reach(pose, bones, leg.rig, kinematics.to_model(pose, leg.foot), params.swivel, turn)
 }
 
 // stride_follow retargets the foot from the leg root's world position and heading (yaw about +y), landing it where the

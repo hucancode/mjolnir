@@ -14,6 +14,7 @@ import "core:strings"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/input"
@@ -236,7 +237,7 @@ App :: struct {
   },
   seed:      u32,
   leg:       Leg, // the left one: both are alike
-  rig:       animation.Pose, // the body's pieces as mjolnir's animation sees them, posed by the channels then IK
+  rig:       kinematics.Pose, // the body's pieces as mjolnir's animation sees them, posed by the channels then IK
   feet:      [Side]Foot,
   foot_ik:   bool,
   bone_corners: [Side][dynamic]animation.BoneCorner,
@@ -413,7 +414,7 @@ show :: proc(app: ^App) {
     placed = make([]mech.Mat, len(body.nodes), context.temp_allocator)
     flight := mech.ASSEMBLY
     flight.reach = ROBOT_REACH
-    mech.assemble(body, bones, live, app.build.begun[:], app.build.t, flight, placed)
+    mech.assemble(body, bones, app.build.begun[:], app.build.t, flight, placed)
   }
   mechdraw.drawer_add(&app.drawer, placed, app.looks, PALETTE[:], seed = app.seed)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
@@ -439,7 +440,7 @@ stand_on :: proc(app: ^App, side: Side) {
   toes := animation.foot_solve(p, chain, f.leg, f.foot, app.corners[:], app.conforms[:], target, trail[0], trail[1])
   moved := make([]bool, len(p.parents), context.temp_allocator)
   for b in chain do moved[b] = true
-  animation.pose_propagate(p, moved)
+  kinematics.pose_propagate(p, moved)
   animation.foot_conform(p, f.foot, app.corners[:], app.conforms[:], toes)
 }
 
@@ -581,7 +582,7 @@ feet_read :: proc(app: ^App, side: Side) {
 
 // pose_of is the rig as an animation pose to solve IK on: a bone per piece at its rest, turning only about the axes
 // it is free on within their stops, a driven axis held. pose_turn poses it by values.
-pose_of :: proc(rig: mech.Rig) -> (pose: animation.Pose) {
+pose_of :: proc(rig: mech.Rig) -> (pose: kinematics.Pose) {
   n := len(rig.pieces)
   pose = {
     local      = make([]geometry.Transform, n),
@@ -592,7 +593,7 @@ pose_of :: proc(rig: mech.Rig) -> (pose: animation.Pose) {
     order      = make([]u32, n),
     lengths    = make([]f32, n),
     rest       = make([]geometry.Transform, n),
-    limits     = make([]animation.JointLimit, n),
+    limits     = make([]kinematics.JointLimit, n),
     root_world = linalg.MATRIX4F32_IDENTITY,
     root_inv   = linalg.MATRIX4F32_IDENTITY,
   }
@@ -615,15 +616,15 @@ pose_of :: proc(rig: mech.Rig) -> (pose: animation.Pose) {
 }
 
 // pose_turn poses `pose` (pose_of) by the rig's `values`, the root moved by `root`.
-pose_turn :: proc(rig: mech.Rig, pose: animation.Pose, values: []f32, root := [3]f32{}) {
+pose_turn :: proc(rig: mech.Rig, pose: kinematics.Pose, values: []f32, root := [3]f32{}) {
   for p, i in rig.pieces {
     position, rotation, _ := geometry.decompose_matrix(mech.piece_local(p, values[i * mech.AXES:][:mech.AXES]))
     pose.local[i] = {position + root * f32(int(p.parent < 0)), linalg.normalize(rotation), 1}
   }
-  animation.pose_compose(pose)
+  kinematics.pose_compose(pose)
 }
 
-pose_destroy :: proc(pose: ^animation.Pose) {
+pose_destroy :: proc(pose: ^kinematics.Pose) {
   delete(pose.local)
   delete(pose.positions)
   delete(pose.rotations)

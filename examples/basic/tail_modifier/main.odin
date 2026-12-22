@@ -7,6 +7,7 @@ import "core:math/linalg"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 import "mjolnir/debugui"
 import "mjolnir/geometry"
 import "mjolnir/gltf"
@@ -89,9 +90,9 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   app.rig = app.snake.skinned[0].rig
   rig := &app.snake_model.rigs[app.rig]
   skel := &rig.skeleton
-  whole_body, _ := animation.bone_chain_down(skel, HEAD_BONE, u32(animation.bone_count(skel)), context.temp_allocator)
+  whole_body, _ := kinematics.bone_chain_down(skel, HEAD_BONE, u32(kinematics.bone_count(skel)), context.temp_allocator)
   app.tail = animation.layer_create(&app.snake.animators[app.rig], rig, tail_params(app), whole_body)
-  app.head_bone = animation.bone_find(skel, HEAD_BONE)
+  app.head_bone = kinematics.bone_find(skel, HEAD_BONE)
   return .READY
 }
 

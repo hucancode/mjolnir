@@ -42,7 +42,16 @@ pieces_local :: proc(rig: Rig, values: []f32, local: []Mat) {
 
 // pieces_attach turns the placements of the pieces in their parents (`placed`, pieces_local) into their placements under `root`, in place.
 pieces_attach :: proc(rig: Rig, root: Mat, placed: []Mat) {
-  for p, i in rig.pieces do placed[i] = (placed[p.parent] if p.parent >= 0 else root) * placed[i]
+  for p, i in rig.pieces do placed[i] = piece_hold(p, placed[p.parent] if p.parent >= 0 else root, root) * placed[i]
+}
+
+// piece_hold is what piece `p`, hung from placement `parent` in a rig placed under `root`, is placed by: its local placement
+// times it gives its placement. It is `parent` itself, but for a detached piece: that goes where its holder takes its rest
+// position and turns as the root does, its rest_turn being a turn from the root's axes. A detached piece drops the motion
+// of the pieces above it, so a rig keeps for the few that must stay level (a head, a hanging leg).
+piece_hold :: proc(p: Piece, parent, root: Mat) -> Mat {
+  if !p.detached do return parent
+  return linalg.matrix4_translate_f32(mat_point(parent, p.rest_at)) * rotation_of(root) * linalg.matrix4_translate_f32(-p.rest_at)
 }
 
 // pieces_world places every piece for pose `values` under `root` into `world`.

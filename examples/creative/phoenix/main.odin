@@ -233,7 +233,7 @@ place :: proc(app: ^App, values: []f32) {
   }
   if app.build.t < 1 {
     placed = make([]mech.Mat, len(rig.nodes), context.temp_allocator)
-    mech.assemble(rig, bones, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
+    mech.assemble(rig, bones, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
   mechdraw.drawer_add(&app.drawer, placed, app.looks, PALETTE[:])
   mechdraw.drawer_stage(&app.drawer, &app.renderer)

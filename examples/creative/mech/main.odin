@@ -225,10 +225,9 @@ proportion :: proc(app: ^App, m: ^Model) {
       p.rest_at *= held
       for a in 3 ..< 6 do p.pose[a], p.lo[a], p.hi[a] = p.pose[a] * sized[i], p.lo[a] * sized[i], p.hi[a] * sized[i]
       p.centre, p.size = p.centre * sized[i], p.size * sized[i]
-      p.mate.base, p.mate.padding = p.mate.base * sized[i], p.mate.padding * sized[i]
     }
     free_all(virtual.arena_allocator(&m.made))
-    m.rig, _, _ = mech.rig_make(pieces, m.authored.clips[:], m.authored.drivers[:], virtual.arena_allocator(&m.made))
+    m.rig, _, _ = mech.rig_make(pieces, m.authored.clips[:], m.authored.drivers[:], m.authored.controls[:], virtual.arena_allocator(&m.made))
     if len(m.looks) != len(m.rig.nodes) {
       delete(m.looks)
       m.looks = mechdraw.drawer_rig(&app.drawer, &app.renderer, m.rig)
@@ -283,6 +282,7 @@ walk :: proc(app: ^App, m: ^Model, dt: f32, values: []f32) {
 place :: proc(app: ^App, m: ^Model, values: []f32) {
   mech.rig_drive(m.rig, values)
   root := linalg.matrix4_from_trs_f32(app.position + {0, m.lift, 0}, linalg.quaternion_angle_axis_f32(app.heading, {0, 1, 0}), 1)
+  mech.rig_solve(m.rig, values, root)
   world := make([]mech.Mat, len(m.rig.pieces), context.temp_allocator)
   placed := make([]mech.Mat, len(m.rig.nodes), context.temp_allocator)
   mech.pieces_world(m.rig, values, root, world)

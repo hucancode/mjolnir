@@ -1,5 +1,6 @@
 package animation
 
+import "../kinematics"
 import "../geometry"
 import "../containers"
 
@@ -109,7 +110,7 @@ ClipHandle :: distinct u32
 // them any time through layer_params.
 LayerParams :: union {
   ClipParams,
-  IKParams,
+  kinematics.IKParams,
   TailParams,
   PathParams,
   LegParams,
@@ -131,7 +132,7 @@ ClipParams :: struct {
 // animator blends the result by the layer's weight and moves the bones' descendants after.
 // `fresh` is true on the layer's first update. Outside data (terrain heights, ragdoll bodies)
 // reaches it through context.user_ptr, set around animator_update.
-CustomApply :: #type proc(pose: Pose, bones: []u32, state: []f32, values: [8]f32, delta_time: f32, fresh: bool)
+CustomApply :: #type proc(pose: kinematics.Pose, bones: []u32, state: []f32, values: [8]f32, delta_time: f32, fresh: bool)
 
 // CustomParams runs your own procedural algorithm as a layer. `values` are its inputs;
 // `state` is how many floats of persistent state it keeps (fixed at layer_create).

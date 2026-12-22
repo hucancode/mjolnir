@@ -4,12 +4,12 @@ package mech
 import "core:testing"
 
 // A base, a post standing on it ahead, and a plate sliding on the base along z, its top face on the pivot. Sliding toward
-// -z, the plate's face meets the post 0.6 on.
+// -z, the plate's face meets the post 0.6 on. It has no hardware, so its looks are all that meet.
 slider :: proc(lo, hi: f32, look_y: f32 = -0.1) -> (rig: Rig) {
   rig, _, _ = rig_make(
     {
       {name = "base", parent = -1, unit = .BOX, centre = {0, 0.5, 0}, size = {2, 1, 2}},
-      {name = "slide", rest_at = {0, 1.1, 0}, free = {.MOVE_Z}, lo = {5 = lo}, hi = {5 = hi}, unit = .BOX, centre = {0, look_y, 0}, size = {0.4, 0.2, 0.4}},
+      {name = "slide", rest_at = {0, 1.1, 0}, free = {.MOVE_Z}, mate = {hidden = true}, lo = {5 = lo}, hi = {5 = hi}, unit = .BOX, centre = {0, look_y, 0}, size = {0.4, 0.2, 0.4}},
       {name = "post", rest_at = {0, 1.5, -0.9}, unit = .BOX, size = {0.2, 1, 0.2}},
     },
   )
@@ -48,6 +48,14 @@ test_a_free_piece_with_nothing_on_its_pivot_shows_no_pivot :: proc(t: ^testing.T
   testing.expect_value(t, len(problems), 1)
   testing.expect_value(t, problems[0].fault, Fault.UNSHOWN)
   testing.expect_value(t, problems[0].piece, "slide")
+}
+
+@(test)
+test_a_detached_piece_has_no_joint_to_show :: proc(t: ^testing.T) {
+  rig := slider(-0.5, 0.3, look_y = -0.5)
+  defer rig_destroy(&rig)
+  rig.pieces[1].detached = true
+  testing.expect_value(t, len(rig_check(rig, context.temp_allocator)), 0)
 }
 
 @(test)

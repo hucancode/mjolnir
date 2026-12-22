@@ -1,13 +1,13 @@
-// Dragon: a mech dragon bolted together from primitives on a mech.Rig, riding a loop (mech.track_pin),
+// Dragon: a mech dragon bolted together from primitives on a mech.Rig, riding a loop (its spine a mech Spline IK control fitted along handles set on the loop),
 // assembling out of its scattered nodes, drawn by mechdraw.Drawer. Ported from the mech playground on
 // hucancode.com.
 package main
 
+import "core:fmt"
 import "core:log"
 import "core:math"
 import "core:math/linalg"
 import "core:math/rand"
-import "core:strings"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/debugui"
@@ -27,6 +27,8 @@ STROKES :: 4
 SWING :: 22 * DEG
 BEND :: 20 * DEG
 MAX_NODES :: 4096
+HANDLES :: 11
+SPACING :: 2.6
 
 LOOP := [?][3]f32{{7.8, 5.5, 0}, {5.5, 2.7, 5.5}, {0, 5.2, 7.7}, {-5.5, 2.5, 5.5}, {-7.8, 5.6, 0}, {-5.5, 2.6, -5.5}, {0, 5.0, -7.7}, {5.5, 2.8, -5.5}}
 
@@ -99,10 +101,10 @@ App :: struct {
   total:    f32,
   rig:      mech.Rig,
   looks:    []mechdraw.Look,
-  spine:    [dynamic]int,
+  handles:  [HANDLES][3]int,
+  head:     [3]int,
   driven:   []Driven,
   drawer:   mechdraw.Drawer,
-  rest:     []mech.Mat,
   build:    struct {
     t:       f32,
     playing: bool,
@@ -163,10 +165,8 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
 shutdown :: proc(app: ^App) {
   mechdraw.drawer_destroy(&app.drawer, &app.renderer)
   mech.rig_destroy(&app.rig)
-  delete(app.rest)
   delete(app.build.begun)
   delete(app.looks)
-  delete(app.spine)
   delete(app.driven)
   geometry.destroy(&app.loop)
   world.shutdown(&app.scene)
@@ -199,10 +199,10 @@ place :: proc(app: ^App) {
   world := make([]mech.Mat, len(rig.pieces), context.temp_allocator)
   live := make([]mech.Mat, len(rig.nodes), context.temp_allocator)
   ride(app, app.pose, values)
+  lay(app, values)
   mech.rig_drive(rig, values)
-  mech.pieces_local(rig, values, world)
-  mech.track_pin(app.rest, app.spine[:], app.loop, (app.pose.offset - math.floor(app.pose.offset)) * app.total, 1, {0, 1, 0}, world)
-  mech.pieces_attach(rig, mech.IDENTITY, world)
+  mech.rig_solve(rig, values, mech.IDENTITY)
+  mech.pieces_world(rig, values, mech.IDENTITY, world)
   mech.nodes_world(rig, world, live)
   placed := live
   if app.build.t == 0 || len(app.build.begun) != len(world) {
@@ -211,7 +211,7 @@ place :: proc(app: ^App) {
   }
   if app.build.t < 1 {
     placed = make([]mech.Mat, len(rig.nodes), context.temp_allocator)
-    mech.assemble(rig, world, live, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
+    mech.assemble(rig, world, app.build.begun[:], app.build.t, mech.ASSEMBLY, placed)
   }
   mechdraw.drawer_add(&app.drawer, placed, app.looks, PALETTE[:], seed = app.seed)
   mechdraw.drawer_stage(&app.drawer, &app.renderer)
@@ -265,17 +265,31 @@ build :: proc(app: ^App) -> bool {
     return false
   }
   app.rig = rig
-  app.rest = make([]mech.Mat, len(rig.pieces))
-  mech.pieces_world(rig, mech.rig_values(rig, context.temp_allocator), mech.IDENTITY, app.rest)
-  root, _ := mech.piece_find(rig, "root")
-  append(&app.spine, root)
-  for p, i in rig.pieces do if strings.has_suffix(p.name, ".spine") do append(&app.spine, i)
+  for axis, k in ([3]mech.Axis{.MOVE_X, .MOVE_Y, .MOVE_Z}) {
+    app.head[k], _ = mech.piece_slot(rig, "root", axis)
+    for h in 0 ..< HANDLES do app.handles[h][k], _ = mech.piece_slot(rig, fmt.tprintf("loop_%d", h), axis)
+  }
   app.driven = make([]Driven, len(LIMBS))
   for limb, i in LIMBS {
     slot, _ := mech.piece_slot(rig, limb.piece, limb.axis)
     app.driven[i] = {slot, limb}
   }
   return true
+}
+
+// lay puts the head on the loop and a handle of the spine's curve every SPACING behind it.
+lay :: proc(app: ^App, values: []f32) {
+  head := (app.pose.offset - math.floor(app.pose.offset)) * app.total
+  for h in 0 ..< HANDLES {
+    behind := head - f32(h) * SPACING
+    at := geometry.arc_sample_uniform(app.loop, behind - math.floor(behind / app.total) * app.total)
+    for k in 0 ..< 3 do values[app.handles[h][k]] = at[k]
+    if h == 0 {
+      root := app.rig.pieces[0]
+      slide := linalg.inverse(mech.euler_matrix(root.rest_turn, .XYZ)) * [4]f32{at.x, at.y, at.z, 0}
+      for k in 0 ..< 3 do values[app.head[k]] = slide[k]
+    }
+  }
 }
 
 // ride poses the dragon's limbs striding and its jaw open by `pose` into `values`.

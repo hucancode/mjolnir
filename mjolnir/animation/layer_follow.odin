@@ -1,5 +1,6 @@
 package animation
 
+import "../kinematics"
 import "core:math/linalg"
 
 // FollowParams gives a chain follow-through: each of its layer's bones (link k in the order given,
@@ -32,7 +33,7 @@ follow_state_size :: proc(p: FollowParams, bones: int) -> int {
 // Record the bones' local turns as the layers below left them, then turn each as it was when its
 // link reads (lag_read), each bone on its parent as posed.
 @(private)
-follow_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: FollowParams, delta_time: f32, fresh: bool) {
+follow_apply :: proc(pose: kinematics.Pose, bones: []u32, state: []f32, params: FollowParams, delta_time: f32, fresh: bool) {
   n := len(bones)
   if n == 0 do return
   frames := follow_frames(params)
@@ -59,7 +60,7 @@ follow_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: FollowParam
     lag_read(&h, params.lag, k, clock, read)
     q := quaternion(x = read[4 * k], y = read[4 * k + 1], z = read[4 * k + 2], w = read[4 * k + 3])
     if linalg.length2(transmute([4]f32)q) > 1e-12 do pose.local[b].rotation = linalg.normalize(q)
-    compose_bone(pose, b)
+    kinematics.compose_bone(pose, b)
   }
   state[0], state[1], state[2] = clock, f32(h.head), f32(h.count)
 }

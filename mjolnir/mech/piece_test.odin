@@ -4,6 +4,7 @@ package mech
 import "core:math"
 import "core:math/linalg"
 import "core:testing"
+import "../mechjoint"
 
 @(private = "file")
 as_object :: proc(p: Piece, parent: Mat, values: [6]f32) -> Mat {
@@ -40,7 +41,7 @@ upright :: proc(name: string, parent: i32, at: [3]f32, order: Euler, free: Free)
 
 @(private = "file")
 build :: proc(pieces: []Piece, clips: []Clip = nil, drivers: []Driver = nil) -> Rig {
-  rig, _, _ := rig_make(pieces, clips, drivers, context.temp_allocator)
+  rig, _, _ := rig_make(pieces, clips, drivers, allocator = context.temp_allocator)
   return rig
 }
 
@@ -64,19 +65,17 @@ test_a_piece_poses_as_its_object_does_in_every_euler_order :: proc(t: ^testing.T
   }
 }
 
-// the turns a piece is free on make its joint by where they stand about the face it hangs from: one in the face's plane
-// is a hinge, the normal a turntable, two or more a ball; a free slide or a weld dresses nothing
+// the axes a piece is free on make its joint: any turn or slide dresses it, and a weld dresses nothing; a ball is dressed another
+// way than a hinge
 @(test)
-test_the_free_turns_decide_the_hardware :: proc(t: ^testing.T) {
+test_the_free_axes_decide_the_hardware :: proc(t: ^testing.T) {
   looks :: proc(free: Free) -> int {
-    gap := Piece{name = "a", parent = 0, rest_at = {0, 0.2, 0}, unit = .BOX, centre = {0, -0.7, 0}, size = {0.4, 1, 0.4}, free = free}
-    return len(build({{name = "base", parent = -1, unit = .BOX, centre = {0, -0.5, 0}, size = {1, 1, 1}}, gap}).nodes)
+    return len(build(joint(0.2, 0.2, free)).nodes)
   }
   testing.expect_value(t, looks({}), 2)
-  testing.expect_value(t, looks({.MOVE_X, .MOVE_Y, .MOVE_Z}), 2)
+  testing.expect(t, looks(HINGE_X) > 2 && looks(TURNTABLE) > 2 && looks(BALL) > 2 && looks({.MOVE_X}) > 2)
   testing.expect_value(t, looks(HINGE_X), looks(HINGE_Z))
-  testing.expect(t, looks(HINGE_X) > 2 && looks(TURNTABLE) > 2 && looks(BALL) > 2)
-  testing.expect(t, looks(HINGE_X) != looks(BALL), "a ball is dressed another way than a hinge")
+  testing.expect(t, looks(HINGE_X) != looks(BALL))
   testing.expect_value(t, looks({.ROTATE_X, .MOVE_Y}), looks(HINGE_X))
 }
 
@@ -130,7 +129,7 @@ test_a_link_is_as_wide_as_the_part_it_carries :: proc(t: ^testing.T) {
 // a .mech file loads into the rig its pieces make
 @(test)
 test_a_file_of_pieces_loads_as_a_rig :: proc(t: ^testing.T) {
-  source := `{"pieces":[{"name":"body","parent":-1},{"name":"arm","parent":0,"rest_at":[1,0,0],"size":[1,1,1],"centre":[0,-0.5,0],"free":1}]}`
+  source := `{"pieces":[{"name":"body","parent":-1,"size":[1,1,1],"centre":[0,-0.5,0]},{"name":"arm","parent":0,"rest_at":[0,0.2,0],"size":[1,1,1],"centre":[0,0.7,0],"free":1}]}`
   rig, _, ok := rig_load(transmute([]u8)source, allocator = context.temp_allocator)
   testing.expect(t, ok)
   testing.expect_value(t, len(rig.pieces), 2)
@@ -146,100 +145,6 @@ joint :: proc(above, below: f32, free: Free) -> []Piece {
   out[0] = Piece{name = "parent", parent = -1, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 1, 0.4}}
   out[1] = Piece{name = "child", parent = 0, rest_at = {0, 1 + above, 0}, unit = .BOX, centre = {0, below + 0.4, 0}, size = {0.4, 0.8, 0.4}, free = free}
   return out
-}
-
-// size of the plates of the child joint of `pieces`: its own, else from its joint face
-@(private = "file")
-plates :: proc(pieces: []Piece) -> (base, padding: f32) {
-  rig := build(pieces)
-  joint := joint_of(rig, rig_parts(rig), 1)
-  reach := [2]f32{half_reach(joint.half[0]), half_reach(joint.half[1])}
-  return mate_size(rig.pieces[1], joint.half[1].look, joint.half[1].face, min(reach[0], reach[1]))
-}
-
-// the length of a half is the room between its base and the pivot: it follows the gap of its own part, and a hinge with
-// no gap is one pin through both parts
-@(test)
-test_a_half_runs_from_its_base_to_the_pivot :: proc(t: ^testing.T) {
-  has :: proc(rig: Rig, piece: string, length: f32) -> bool {
-    b, _ := piece_find(rig, piece)
-    for n in rig.nodes do if int(n.piece) == b && n.unit == .BOX && abs(abs(n.local[1, 1]) - length) < 1e-4 do return true
-    return false
-  }
-  for gaps in ([][2]f32{{0.15, 0.1}, {0.3, 0.2}}) {
-    pieces := joint(gaps.x, gaps.y, HINGE_X)
-    rig := build(pieces)
-    base, _ := plates(pieces)
-    testing.expect(t, has(rig, "child", gaps.y - base / 8), "the tang runs from its plate to the pivot")
-    testing.expect(t, has(rig, "parent", gaps.x - base / 8), "the lugs run from theirs")
-  }
-  pulled := joint(0.15, 0.1, HINGE_X)
-  pulled[1].rest_at.y += 0.05
-  rig := build(pulled)
-  base, _ := plates(pulled)
-  testing.expect(t, has(rig, "parent", 0.2 - base / 8), "the lugs run to the pivot, not to the frame face")
-  testing.expect(t, has(rig, "child", 0.1 - base / 8))
-  rig = build(joint(0, 0, HINGE_X))
-  testing.expect_value(t, len(rig.nodes), 3)
-  testing.expect_value(t, rig.nodes[0].unit, Unit.CYLINDER)
-}
-
-// a joint is sized by its child's joint face, not by the face of the parent it stands on, which several children share
-@(test)
-test_a_joint_is_sized_by_its_child :: proc(t: ^testing.T) {
-  thin, wide := joint(0.5, 0.5, HINGE_X), joint(0.5, 0.5, HINGE_X)
-  wide[1].size.x, wide[1].size.z = 0.8, 0.8
-  base_thin, _ := plates(thin)
-  base_wide, _ := plates(wide)
-  testing.expect(t, base_wide > 1.9 * base_thin)
-  override := joint(0.5, 0.5, HINGE_X)
-  override[1].mate = {base = 0.2, padding = 0.01}
-  base, padding := plates(override)
-  testing.expect_value(t, base, 0.2)
-  testing.expect_value(t, padding, 0.01)
-}
-
-// plates are never wider than twice the room the joint has, however wide the child, and a padding too big for them is held
-// to a quarter of the base so the tang keeps a width
-@(test)
-test_plates_fit_the_room_of_their_joint :: proc(t: ^testing.T) {
-  roomy, _ := plates(joint(0.5, 0.5, HINGE_X))
-  tight, _ := plates(joint(0.05, 0.05, HINGE_X))
-  testing.expect(t, abs(roomy - 0.36) < 1e-5, "with room the plates take nine tenths of the side")
-  testing.expect(t, abs(tight - 0.1) < 1e-5, "without, twice the room")
-  fat := joint(0.5, 0.5, HINGE_X)
-  fat[1].mate = {base = 0.2, padding = 0.5}
-  base, padding := plates(fat)
-  testing.expect_value(t, base, 0.2)
-  testing.expect_value(t, padding, 0.05)
-}
-
-// the plates of a joint are discs where its child's look is round or its mate says so, boxes where it is not
-@(test)
-test_a_plate_is_a_disc_where_the_child_is_round_or_says_so :: proc(t: ^testing.T) {
-  plate :: proc(unit: Unit, disc := false) -> Node {
-    pieces := joint(0.2, 0.2, HINGE_X)
-    pieces[1].unit = unit
-    pieces[1].mate.disc = disc
-    return build(pieces).nodes[0]
-  }
-  boxed, round, said := plate(.BOX), plate(.CONE), plate(.BOX, true)
-  testing.expect_value(t, boxed.unit, Unit.BOX)
-  testing.expect_value(t, round.unit, Unit.CYLINDER)
-  testing.expect_value(t, said, round)
-  testing.expect_value(t, boxed.local[0, 0], round.local[0, 0])
-}
-
-// a turntable has no look of its own: with no gap it draws nothing, with a gap one stem on each part
-@(test)
-test_a_turntable_draws_a_stem_across_its_gap :: proc(t: ^testing.T) {
-  testing.expect_value(t, len(build(joint(0, 0, TURNTABLE)).nodes), 2)
-  rig := build(joint(0.2, 0.2, TURNTABLE))
-  testing.expect_value(t, len(rig.nodes), 4)
-  for n in rig.nodes[:2] {
-    testing.expect_value(t, n.unit, Unit.CYLINDER)
-    testing.expect(t, abs(abs(n.local[1, 1]) - 0.2) < 1e-4)
-  }
 }
 
 @(private = "file")
@@ -337,23 +242,6 @@ test_a_half_stands_on_the_look_of_the_piece_it_hangs_from_else_the_housing :: pr
   testing.expect(t, abs(hung.half[0].look.size.x - 2.4) < 1e-5 && hung.half[0].look.centre == {0, 0.5, 0}, "the box around the left and right")
 }
 
-// a ball joint with room is a sphere on one part held in a bigger bowl on the other, each on its own plate
-@(test)
-test_a_ball_is_a_sphere_in_a_bigger_bowl :: proc(t: ^testing.T) {
-  rig := build(joint(0.6, 0.6, BALL))
-  size :: proc(n: Node) -> f32 {return linalg.length(mat_vector(n.local, {1, 0, 0}))}
-  bowl, ball: Node
-  for n in rig.nodes {
-    bowl = n if n.unit == .BOWL else bowl
-    ball = n if n.unit == .SPHERE else ball
-  }
-  testing.expect_value(t, bowl.unit, Unit.BOWL)
-  testing.expect_value(t, ball.unit, Unit.SPHERE)
-
-  testing.expect(t, size(bowl) > size(ball))
-  testing.expect(t, abs(mat_position(bowl.local).y - 1.6) < 1e-4 && linalg.length(mat_position(ball.local)) < 1e-4, "both are centred on the pivot")
-}
-
 // a hidden joint has no hardware, whatever its room
 @(test)
 test_a_hidden_joint_draws_nothing :: proc(t: ^testing.T) {
@@ -363,45 +251,6 @@ test_a_hidden_joint_draws_nothing :: proc(t: ^testing.T) {
     pieces[1].mate.hidden = true
     testing.expect(t, len(build(pieces).nodes) < visible)
     testing.expect_value(t, len(build(pieces).nodes), 2)
-  }
-}
-
-// a ball with no room for its socket is a bare sphere on the pivot
-@(test)
-test_a_ball_with_no_room_is_a_sphere_on_the_pivot :: proc(t: ^testing.T) {
-  for pieces in ([][]Piece{joint(0, 0.15, BALL), sunk_ball()}) {
-    rig := build(pieces)
-    spheres: int
-    for n in rig.nodes do if n.unit == .SPHERE {
-      spheres += 1
-      testing.expect(t, linalg.length(mat_position(n.local)) < 1e-4)
-    }
-    testing.expect_value(t, spheres, 1)
-    testing.expect_value(t, len(rig.nodes), 3)
-  }
-}
-
-@(private = "file")
-sunk_ball :: proc() -> []Piece {
-  pieces := joint(0.15, 0.15, BALL)
-  pieces[1].rest_at.y -= 0.2
-  return pieces
-}
-
-// hardware only dresses: the mate's sizes change the nodes and leave every piece where it was
-@(test)
-test_a_mates_size_never_moves_a_piece :: proc(t: ^testing.T) {
-  build_with :: proc(base, padding: f32) -> (world: []Mat, nodes: int) {
-    pieces := joint(0.2, 0.2, BALL)
-    pieces[1].mate = {base = base, padding = padding}
-    rig := build(pieces)
-    return world_of(rig), len(rig.nodes)
-  }
-  plain, nodes := build_with(0, 0)
-  for base in ([]f32{0.1, 0.25}) do for padding in ([]f32{0.005, 0.03}) {
-    world, count := build_with(base, padding)
-    for m, i in world do testing.expect(t, near(m, plain[i]))
-    testing.expect_value(t, count, nodes)
   }
 }
 
@@ -425,27 +274,6 @@ test_hardware_halves_ride_their_own_part :: proc(t: ^testing.T) {
   }
   testing.expect(t, on_child > 1 && on_pivot > 0, "both halves exist and the parent's pin and discs are on the pivot")
   testing.expect(t, on_parent > on_pivot - 1)
-}
-
-// a stack of joints is empty parts: each half stands on the middle plane of the part it is on, the two base plates back to back
-@(test)
-test_an_empty_part_between_two_joints_has_just_its_two_halves :: proc(t: ^testing.T) {
-  pieces := []Piece{
-    {name = "base", parent = -1, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 1, 0.4}},
-    {name = "middle", parent = 0, rest_at = {0, 1.2, 0}, free = HINGE_X},
-    {name = "tip", parent = 1, rest_at = {0, 0.4, 0}, unit = .BOX, centre = {0, 0.5, 0}, size = {0.4, 0.4, 0.4}, free = HINGE_X},
-  }
-  testing.expect_value(t, faults(pieces), bit_set[Fault]{})
-  rig := build(pieces)
-  plate: [2]f32
-  count: int
-  base, _ := plates(pieces)
-  for n in rig.nodes do if n.piece == 1 && n.unit == .BOX && abs(abs(n.local[1, 1]) - base / 8) < 1e-4 {
-    plate[count % 2] = n.local[1, 3]
-    count += 1
-  }
-  testing.expect_value(t, count, 2)
-  testing.expect(t, abs(abs(plate[0] - plate[1]) - base / 8) < 1e-4, "the plates touch at the middle")
 }
 
 @(private = "file")
@@ -541,7 +369,7 @@ test_a_rig_may_have_several_roots :: proc(t: ^testing.T) {
 test_a_driver_sets_an_axis_from_another_piece :: proc(t: ^testing.T) {
   pieces := []Piece{{name = "base", parent = -1}, hung("arm", 0, {}, HINGE_X), {name = "look", parent = -1}}
   drivers := []Driver{{piece = "arm", axis = .ROTATE_X, expression = "yaw * 2", vars = {{name = "yaw", piece = "look", axis = .ROTATE_Y}}}}
-  rig, _, ok := rig_make(pieces, nil, drivers, context.temp_allocator)
+  rig, _, ok := rig_make(pieces, nil, drivers, allocator = context.temp_allocator)
   testing.expect(t, ok)
   values := rig_values(rig, context.temp_allocator)
   values[slot_of(2, .ROTATE_Y)] = 0.25
@@ -557,7 +385,7 @@ test_a_pieces_rig_assembles :: proc(t: ^testing.T) {
   live := make([]Mat, len(rig.nodes), context.temp_allocator)
   placed := make([]Mat, len(rig.nodes), context.temp_allocator)
   nodes_world(rig, world, live)
-  assemble(rig, world, live, world, 0, ASSEMBLY, placed)
+  assemble(rig, world, world, 0, ASSEMBLY, placed)
   for i in 0 ..< len(live) do testing.expect(t, !near(placed[i], live[i]))
 }
 
@@ -595,9 +423,109 @@ test_the_creature_assets_load_and_assemble :: proc(t: ^testing.T) {
     live := make([]Mat, len(rig.nodes), context.temp_allocator)
     placed := make([]Mat, len(rig.nodes), context.temp_allocator)
     nodes_world(rig, world, live)
-    assemble(rig, world, live, world, 0, ASSEMBLY, placed)
+    assemble(rig, world, world, 0, ASSEMBLY, placed)
     moved := 0
     for i in 0 ..< len(live) do if !near(placed[i], live[i]) do moved += 1
     testing.expect(t, moved * 10 > len(live) * 9)
   }
+}
+
+// the axes a piece is free on pick its joint's kind: one turn in its parent's face plane a hinge, about the normal a turntable,
+// several a ball, and only slides a rail
+@(test)
+test_the_free_axes_pick_the_kind_of_joint :: proc(t: ^testing.T) {
+  kind :: proc(free: Free) -> mechjoint.Kind {
+    rig := build(joint(0.2, 0.2, free))
+    return joint_of(rig, rig_parts(rig), 1).kind
+  }
+  testing.expect_value(t, kind(HINGE_X), mechjoint.Kind.HINGE)
+  testing.expect_value(t, kind(HINGE_Z), mechjoint.Kind.HINGE)
+  testing.expect_value(t, kind(TURNTABLE), mechjoint.Kind.TURNTABLE)
+  testing.expect_value(t, kind(BALL), mechjoint.Kind.BALL)
+  testing.expect_value(t, kind({.MOVE_X}), mechjoint.Kind.RAIL)
+  testing.expect_value(t, kind({.ROTATE_X, .MOVE_Y}), mechjoint.Kind.HINGE)
+}
+
+// a mate's size dresses the joint and never moves a piece
+@(test)
+test_a_mates_size_never_moves_a_piece :: proc(t: ^testing.T) {
+  pieces := joint(0.3, 0.3, HINGE_X)
+  plain := world_of(build(pieces))
+  widths: [mechjoint.Size]f32
+  for size in mechjoint.Size {
+    pieces[1].mate.size = size
+    rig := build(pieces)
+    for m, i in world_of(rig) do testing.expect(t, near(m, plain[i]))
+    for n in rig.nodes[:len(rig.nodes) - 2] do widths[size] = max(widths[size], abs(n.local[0, 0]))
+  }
+  testing.expect(t, widths[.S] < widths[.M] && widths[.M] < widths[.L], "a larger size takes more of the faces")
+}
+
+// the links of a gimbal each keep a joint of their own turns, a turntable then a hinge then a hinge about the arm
+@(test)
+test_the_links_of_a_gimbal_are_joints_of_their_own :: proc(t: ^testing.T) {
+  pieces := []Piece{
+    {name = "base", parent = -1, unit = .BOX, centre = {0, 0.5, 0}, size = {0.8, 1, 0.8}},
+    {name = "yaw", parent = 0, rest_at = {0, 1.2, 0}, free = TURNTABLE},
+    {name = "pitch", parent = 1, free = HINGE_X},
+    {name = "arm", parent = 2, free = HINGE_Z, unit = .BOX, centre = {0, 0.5, 0}, size = {0.8, 1, 0.8}},
+  }
+  rig := build(pieces)
+  parts := rig_parts(rig)
+  for k, i in ([]mechjoint.Kind{.TURNTABLE, .HINGE, .HINGE}) do testing.expect_value(t, joint_of(rig, parts, i + 1).kind, k)
+}
+
+// the build ends with every node on its piece, and the parts do not all begin together
+@(test)
+test_a_build_ends_seated_and_staggers_the_parts :: proc(t: ^testing.T) {
+  rig := build(joint(0.2, 0.2, HINGE_X))
+  world := world_of(rig)
+  live := make([]Mat, len(rig.nodes), context.temp_allocator)
+  placed := make([]Mat, len(rig.nodes), context.temp_allocator)
+  nodes_world(rig, world, live)
+  assemble(rig, world, world, 1, ASSEMBLY, placed)
+  for i in 0 ..< len(live) do testing.expect(t, near(placed[i], live[i]))
+  assemble(rig, world, world, 0.5, ASSEMBLY, placed)
+  seated := 0
+  for i in 0 ..< len(live) do if near(placed[i], live[i]) do seated += 1
+  testing.expect(t, seated < len(live))
+}
+
+// a part flies in the world before it parks, and from then on its slide into the seat is in its parent's frame
+@(test)
+test_a_part_flies_in_the_world_and_seats_in_its_parents_frame :: proc(t: ^testing.T) {
+  rig := build(joint(0.2, 0.2, HINGE_X))
+  begun := world_of(rig)
+  moved := make([]Mat, len(begun), context.temp_allocator)
+  shift := linalg.matrix4_translate_f32({5, 0, 0})
+  for &m, i in moved do m = shift * begun[i]
+  a, b := make([]Mat, len(rig.nodes), context.temp_allocator), make([]Mat, len(rig.nodes), context.temp_allocator)
+  assemble(rig, begun, begun, 0.1, ASSEMBLY, a)
+  assemble(rig, moved, begun, 0.1, ASSEMBLY, b)
+  for i in 0 ..< len(a) do testing.expect(t, near(a[i], b[i]))
+  assemble(rig, begun, begun, 1, ASSEMBLY, a)
+  assemble(rig, moved, begun, 1, ASSEMBLY, b)
+  for i in 0 ..< len(a) do testing.expect(t, near(shift * a[i], b[i]))
+}
+
+// reassembling is the body in the first pose at 0 and in the second at 1
+@(test)
+test_a_reassembly_runs_from_one_pose_to_the_other :: proc(t: ^testing.T) {
+  rig := build(joint(0.2, 0.2, HINGE_X))
+  from := world_of(rig)
+  to := make([]Mat, len(from), context.temp_allocator)
+  for &m, i in to do m = linalg.matrix4_translate_f32({3, 0, 1}) * from[i]
+  placed := make([]Mat, len(rig.nodes), context.temp_allocator)
+  nodes_world(rig, from, placed)
+  want := make([]Mat, len(rig.nodes), context.temp_allocator)
+  got := make([]Mat, len(rig.nodes), context.temp_allocator)
+  reassemble(rig, from, to, 0, ASSEMBLY, got)
+  for i in 0 ..< len(got) do testing.expect(t, near(got[i], placed[i]))
+  nodes_world(rig, to, want)
+  reassemble(rig, from, to, 1, ASSEMBLY, got)
+  for i in 0 ..< len(got) do testing.expect(t, near(got[i], want[i]))
+  reassemble(rig, from, to, 0.5, ASSEMBLY, got)
+  away := 0
+  for i in 0 ..< len(got) do if !near(got[i], placed[i]) && !near(got[i], want[i]) do away += 1
+  testing.expect(t, away > 0)
 }

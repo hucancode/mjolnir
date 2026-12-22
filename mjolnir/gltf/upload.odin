@@ -1,6 +1,7 @@
 package gltf
 
 import "../animation"
+import "../kinematics"
 import "../asset"
 import "../render"
 import "core:log"
@@ -86,7 +87,7 @@ rig_from :: proc(file: ^asset.Model, skin: int) -> (rig: animation.Rig, ok: bool
   s := &file.skins[skin]
   names := make([]string, len(s.joints), context.temp_allocator)
   for j, i in s.joints do names[i] = file.nodes[j].name
-  animation.skeleton_init(&rig.skeleton, s.parents, s.inverse_bind, names, s.rest) or_return
+  kinematics.skeleton_init(&rig.skeleton, s.parents, s.inverse_bind, names, s.rest) or_return
   for c in file.clips {
     clip: animation.Clip
     animation.clip_init(&clip, len(s.joints), c.name)

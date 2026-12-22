@@ -1,5 +1,5 @@
-"""Author mjolnir mechs in Blender: a .mech file of pieces is an object tree (the mech's parts as objects, their freedom
-the objects' locks and limits), read and written object for object."""
+"""Author mjolnir mechs in Blender: a .mech file of pieces is an armature (a piece a bone, its look the mesh on the bone, its freedom
+the bone's locks and limits, its controls the bone's constraints), read and written bone for bone."""
 from . import pieces, ui
 
 

@@ -2,11 +2,17 @@
 #+private
 package animation
 
+import "../kinematics"
 import "core:math"
 import "core:math/linalg"
 import "core:mem"
 import "core:slice"
 import "core:testing"
+
+matrix_almost_equal :: proc(a, b: matrix[4, 4]f32, eps: f32 = 1e-4) -> bool {
+  for c in 0 ..< 4 do for r in 0 ..< 4 do if abs(a[c][r] - b[c][r]) > eps do return false
+  return true
+}
 
 // 4-bone chain along +Y: root(0,0,0) -> mid(0,1,0) -> tip(0,2,0) -> end(0,3,0).
 // Clips:
@@ -19,7 +25,7 @@ make_test_rig :: proc(rig: ^Rig) -> bool {
   for i in 0 ..< 4 do inv[i] = linalg.matrix4_translate_f32({0, -f32(i), 0})
   names := [4]string{"root", "mid", "tip", "end"}
   parents := [4]i32{-1, 0, 1, 2}
-  skeleton_init(&rig.skeleton, parents[:], inv[:], names[:]) or_return
+  kinematics.skeleton_init(&rig.skeleton, parents[:], inv[:], names[:]) or_return
   q90 := linalg.quaternion_angle_axis_f32(math.PI / 2, {0, 0, 1})
   id := linalg.QUATERNIONF32_IDENTITY
   c: Clip
@@ -163,7 +169,7 @@ test_animator_layer_mask :: proc(t: ^testing.T) {
   a: Animator
   animator_init(&a, &rig)
   defer animator_destroy(&a)
-  layer_create(&a, &rig, ClipParams{clip = clip_find(&rig, "wave"), speed = 1}, bones = []u32{bone_find(&rig.skeleton, "tip")})
+  layer_create(&a, &rig, ClipParams{clip = clip_find(&rig, "wave"), speed = 1}, bones = []u32{kinematics.bone_find(&rig.skeleton, "tip")})
   _, bad := layer_create(&a, &rig, ClipParams{clip = 0}, bones = []u32{9})
   testing.expect(t, !bad, "bone out of range")
   animator_update(&a, &rig, 0.5)
@@ -205,11 +211,11 @@ test_animator_ik_local :: proc(t: ^testing.T) {
   animator_init(&a, &rig)
   defer animator_destroy(&a)
   target := [3]f32{1, 1, 0}
-  idx, ok := layer_create(&a, &rig, IKParams{target = target, pole = {1, 0, 0}, pole_weight = 1}, bone_chain(&rig.skeleton, "root", "tip", context.temp_allocator))
+  idx, ok := layer_create(&a, &rig, kinematics.IKParams{target = target, pole = {1, 0, 0}, pole_weight = 1}, kinematics.bone_chain(&rig.skeleton, "root", "tip", context.temp_allocator))
   testing.expect(t, ok && idx.index == 0)
-  _, bad := layer_create(&a, &rig, IKParams{target = target}, []u32{2, 1, 0})
+  _, bad := layer_create(&a, &rig, kinematics.IKParams{target = target}, []u32{2, 1, 0})
   testing.expect(t, !bad, "inverted chain rejected")
-  _, bad2 := layer_create(&a, &rig, IKParams{target = target}, []u32{0})
+  _, bad2 := layer_create(&a, &rig, kinematics.IKParams{target = target}, []u32{0})
   testing.expect(t, !bad2, "single-bone chain rejected")
   animator_update(&a, &rig, 0.016)
   tip := model_pos(&a, 2)
@@ -227,7 +233,7 @@ test_animator_ik_local :: proc(t: ^testing.T) {
   animator_update(&a, &rig, 0.016)
   testing.expect(t, almost_equal_vec3(model_pos(&a, 2), {0, 2, 0}))
   layer_fade(&a, idx, 1)
-  layer_params(&a, idx, IKParams).target = {-1, 1, 0}
+  layer_params(&a, idx, kinematics.IKParams).target = {-1, 1, 0}
   testing.expect(t, layer_params(&a, idx, TailParams) == nil, "wrong kind")
   animator_update(&a, &rig, 0.016)
   testing.expect(t, linalg.distance(model_pos(&a, 2), [3]f32{-1, 1, 0}) < 0.01)
@@ -245,9 +251,9 @@ test_animator_ik_world_matches_local :: proc(t: ^testing.T) {
   defer animator_destroy(&world)
   offset := [3]f32{5, -2, 3}
   root_world := linalg.matrix4_translate_f32(offset)
-  chain := bone_chain(&rig.skeleton, "root", "tip", context.temp_allocator)
-  layer_create(&local, &rig, IKParams{target = {1, 1, 0}, pole = {1, 0, 0}, pole_weight = 1}, chain)
-  layer_create(&world, &rig, IKParams{target = [3]f32{1, 1, 0} + offset, pole = [3]f32{1, 0, 0} + offset, pole_weight = 1, space = .WORLD}, chain)
+  chain := kinematics.bone_chain(&rig.skeleton, "root", "tip", context.temp_allocator)
+  layer_create(&local, &rig, kinematics.IKParams{target = {1, 1, 0}, pole = {1, 0, 0}, pole_weight = 1}, chain)
+  layer_create(&world, &rig, kinematics.IKParams{target = [3]f32{1, 1, 0} + offset, pole = [3]f32{1, 0, 0} + offset, pole_weight = 1, space = .WORLD}, chain)
   animator_update(&local, &rig, 0.016)
   animator_update(&world, &rig, 0.016, root_world)
   for i in 0 ..< 4 {
@@ -265,7 +271,7 @@ test_animator_ik_over_clip :: proc(t: ^testing.T) {
   animator_init(&a, &rig)
   defer animator_destroy(&a)
   play(&a, &rig, "move")
-  layer_create(&a, &rig, IKParams{target = {6, 1, 0}}, bone_chain(&rig.skeleton, "root", "tip", context.temp_allocator))
+  layer_create(&a, &rig, kinematics.IKParams{target = {6, 1, 0}}, kinematics.bone_chain(&rig.skeleton, "root", "tip", context.temp_allocator))
   animator_update(&a, &rig, 0.5)
   testing.expect(t, almost_equal_vec3(model_pos(&a, 0), {5, 0, 0}), "FK root")
   testing.expect(t, linalg.distance(model_pos(&a, 2), [3]f32{6, 1, 0}) < 0.01, "IK on top of FK")
@@ -280,7 +286,7 @@ test_animator_destroy_and_clear_layers :: proc(t: ^testing.T) {
   animator_init(&a, &rig)
   defer animator_destroy(&a)
   layer_create(&a, &rig, ClipParams{clip = 0, speed = 1})
-  ik := layer_create(&a, &rig, IKParams{target = {1, 1, 0}}, []u32{0, 1, 2})
+  ik := layer_create(&a, &rig, kinematics.IKParams{target = {1, 1, 0}}, []u32{0, 1, 2})
   tail := layer_create(&a, &rig, TailParams{stiffness = 0.5, damping = 0.9}, []u32{1, 2, 3})
   testing.expect_value(t, len(a.layers), 3)
   layer_destroy(&a, ik)
@@ -315,7 +321,7 @@ test_animator_destroy_frees :: proc(t: ^testing.T) {
     a: Animator
     animator_init(&a, &rig)
     play(&a, &rig, "bend")
-    ik := layer_create(&a, &rig, IKParams{target = {1, 1, 0}}, []u32{0, 1, 2})
+    ik := layer_create(&a, &rig, kinematics.IKParams{target = {1, 1, 0}}, []u32{0, 1, 2})
     layer_create(&a, &rig, TailParams{stiffness = 0.5}, []u32{1, 2, 3})
     path := layer_create(&a, &rig, PathParams{}, []u32{0, 1, 2})
     path_points(&a, path, {{0, 0, 0}, {0, 1, 0}, {1, 2, 0}})
@@ -362,7 +368,7 @@ test_animator_ik_layer_weight_blends :: proc(t: ^testing.T) {
   a: Animator
   animator_init(&a, &rig)
   defer animator_destroy(&a)
-  idx := layer_create(&a, &rig, IKParams{target = {1.5, 0.5, 0}}, []u32{0, 1, 2})
+  idx := layer_create(&a, &rig, kinematics.IKParams{target = {1.5, 0.5, 0}}, []u32{0, 1, 2})
   animator_update(&a, &rig, 0.016)
   full := a.positions[2]
   layer_fade(&a, idx, 0.5)
@@ -397,11 +403,11 @@ test_animator_tail_weight_zero_keeps_state :: proc(t: ^testing.T) {
 
 // Moves its bone to (9, 9, 9).
 @(private = "file")
-pin :: proc(pose: Pose, bones: []u32, state: []f32, values: [8]f32, dt: f32, fresh: bool) {
+pin :: proc(pose: kinematics.Pose, bones: []u32, state: []f32, values: [8]f32, dt: f32, fresh: bool) {
   pose.positions[bones[0]] = {9, 9, 9}
 }
 
-// Pose-editing layers run by priority: whichever of a custom layer and an IK layer on the
+// kinematics.Pose-editing layers run by priority: whichever of a custom layer and an IK layer on the
 // same bone runs last decides where it ends up.
 @(test)
 test_animator_priority_orders_layers :: proc(t: ^testing.T) {
@@ -412,7 +418,7 @@ test_animator_priority_orders_layers :: proc(t: ^testing.T) {
     a: Animator
     animator_init(&a, rig)
     defer animator_destroy(&a)
-    layer_create(&a, rig, IKParams{target = {1.5, 0.5, 0}}, []u32{0, 1, 2})
+    layer_create(&a, rig, kinematics.IKParams{target = {1.5, 0.5, 0}}, []u32{0, 1, 2})
     layer_create(&a, rig, CustomParams{apply = pin}, []u32{2}, priority = custom_priority)
     animator_update(&a, rig, 0.016)
     return a.positions[2]
@@ -431,7 +437,7 @@ test_animator_custom_layer :: proc(t: ^testing.T) {
   animator_init(&a, &rig)
   defer animator_destroy(&a)
   // lifts the bone by values[0] per update, counting updates in its state
-  lift :: proc(pose: Pose, bones: []u32, state: []f32, values: [8]f32, dt: f32, fresh: bool) {
+  lift :: proc(pose: kinematics.Pose, bones: []u32, state: []f32, values: [8]f32, dt: f32, fresh: bool) {
     if fresh do state[0] = 0
     state[0] += 1
     pose.positions[bones[0]].y += values[0] * state[0]

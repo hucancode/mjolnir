@@ -6,6 +6,7 @@ import "core:math"
 import "core:math/linalg"
 import "core:strings"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 
 BONES :: 6
 STEP :: 1.0 / 60
@@ -25,7 +26,7 @@ setup :: proc() -> bool {
   make_chain(&tail, "#4ea8de") or_return
   add_wave_clip(&arm.rig)
   animation.play(&arm.animator, &arm.rig, "wave")
-  reach = animation.layer_create(&arm.animator, &arm.rig, animation.IKParams{target = target(), pole = {3, 2, 0}, pole_weight = 1}, []u32{2, 3, 4, 5})
+  reach = animation.layer_create(&arm.animator, &arm.rig, kinematics.IKParams{target = target(), pole = {3, 2, 0}, pole_weight = 1}, []u32{2, 3, 4, 5})
   animation.layer_create(&tail.animator, &tail.rig, animation.TailParams{stiffness = 0.25, damping = 0.4}, []u32{0, 1, 2, 3, 4, 5})
   return true
 }
@@ -43,7 +44,7 @@ target :: proc() -> [3]f32 {
 
 advance :: proc() {
   t += STEP
-  if p, ok := animation.layer_params(&arm.animator, reach, animation.IKParams); ok do p.target = target()
+  if p, ok := animation.layer_params(&arm.animator, reach, kinematics.IKParams); ok do p.target = target()
   animation.animator_update(&arm.animator, &arm.rig, STEP)
   sway := linalg.matrix4_translate([3]f32{1.5 * math.sin(t * 4), 0, 0})
   animation.animator_update(&tail.animator, &tail.rig, STEP, sway)
@@ -56,7 +57,7 @@ make_chain :: proc(f: ^Figure, color: string) -> bool {
     parents[i] = i32(i) - 1
     inverse_bind[i] = linalg.matrix4_translate([3]f32{0, -f32(i), 0})
   }
-  animation.skeleton_init(&f.rig.skeleton, parents[:], inverse_bind[:]) or_return
+  kinematics.skeleton_init(&f.rig.skeleton, parents[:], inverse_bind[:]) or_return
   f.color = color
   return animation.animator_init(&f.animator, &f.rig)
 }

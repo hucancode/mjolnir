@@ -6,142 +6,118 @@ import "core:math/ease"
 import "core:math/linalg"
 import "core:slice"
 
-// A body assembles in two stages as u runs 0 → 1, and comes apart as it runs back:
-//   gather  part by part, root first (each part `gather`·level/levels in, a level being one depth of the body), the nodes of a part fly
-//           in from all around, tumbling, and snap together where the part parks: in front of where
-//           it sat (its piece, along its normal) when the build began, fixed in the world however
-//           the body moves on meanwhile
-//   home    the gathered part flies free from where it parked toward the dock in front of its piece
-//           on the live body, set off by a kick to one side, then slides in along its normal,
-//           settling its turn on the way
-// Only once seated does a node ride the body. Every placement is a function of u alone, so the
-// build scrubs both ways.
+// A body assembles as u runs 0 → 1, and comes apart as it runs back (disassemble is assemble at 1 - u).
+// Part by part, root first, each part a little after the one before it and the siblings staggered among themselves:
+//   flight  the nodes of a part fly in from all around, tumbling, in world space, and settle at the part's park: in front of
+//           its piece (along its normal), fixed in the world
+//   seat    once the last node has parked, the whole part slides from the park into its seat in the parent's frame,
+//           so it rides the body
+// Every placement is a function of u alone, so the build scrubs both ways.
 Assembly :: struct {
-  // seconds of u's span each step takes: gathering spread over the depths, a node's stagger
-  // within its part and its jitter, its flight, its snap, and the part's flight home
-  gather, stagger, jitter, fly, snap, travel: f32,
-  // the share of the flight home spent reaching the dock, and of that spent settling the turn
-  approach, align:                            f32,
-  // distances, times reach: a node's start from its part and where it slows to before snapping,
-  // where the part parks and docks
-  scatter, standoff, park, dock:              [2]f32,
-  // turns a flying node tumbles, and how far the kick throws a part off its line home
-  revs, kick:                                 [2]f32,
-  reach:                                      f32,
-  // reassembling: how much of the cycle nodes start spread over, and the shares of a node's own cycle spent leaving
-  // for the park and arriving from the new one
-  lag, leave, arrive:                         f32,
+  // seconds of u's span each step takes: gathering spread over the depths, the stagger among sibling parts, a node's stagger
+  // within its part and its jitter, its flight, its snap to the park, and the part's slide into its seat
+  gather, sibling, stagger, jitter, fly, snap, seat: f32,
+  // distances, times reach: a node's start from its part and where it slows to before snapping, and where the part parks
+  scatter, standoff, park:                           [2]f32,
+  // turns a flying node tumbles
+  revs:                                              [2]f32,
+  reach:                                             f32,
+  // reassembling: how much of the cycle parts start spread over, and the shares of a part's own cycle spent leaving
+  // for the new park and arriving from it
+  lag, leave, arrive:                                f32,
 }
 
 ASSEMBLY :: Assembly {
   gather   = 0.7,
+  sibling  = 0.2,
   stagger  = 0.08,
   jitter   = 0.03,
   fly      = 0.15,
   snap     = 0.1,
-  travel   = 0.4,
-  approach = 0.72,
-  align    = 0.8,
+  seat     = 0.4,
   scatter  = {12, 24},
   standoff = {0.5, 1},
   park     = {3.6, 8.4},
-  dock     = {2.4, 5.6},
   revs     = {0.75, 1.75},
-  kick     = {0.35, 0.8},
   reach    = 1,
-  lag      = 0.25,
+  lag      = 0.4,
   leave    = 0.2,
-  arrive   = 0.2,
+  arrive   = 0.3,
 }
 
-// assemble places every node into `out` while the body is u (0..1) assembled: `live` are the nodes
-// assembled (nodes_world) on pieces `world`, and `begun` the pieces when the build began. A part is a piece and the nodes
-// following it; a node not yet flying hangs at its scatter distance from where its part will park, ready for the build.
-assemble :: proc(rig: Rig, world, live, begun: []Mat, u: f32, a: Assembly, out: []Mat) {
-  span := a.gather + a.stagger + a.jitter + a.fly + a.snap + a.travel
+// assemble places every node into `out` while the body is u (0..1) assembled: `world` are the pieces now and `begun` the
+// pieces when the build began. A part is a piece and the nodes following it.
+assemble :: proc(rig: Rig, world, begun: []Mat, u: f32, a: Assembly, out: []Mat) {
+  span := a.gather + a.sibling + a.stagger + a.jitter + a.fly + a.snap + a.seat
   x := u * span
-  n := len(rig.pieces)
-  depths := make([]int, n, context.temp_allocator)
   counts, ranks := part_ranks(rig)
   normals := part_normals(rig)
+  levels := part_levels(rig, counts)
+  for pc, i in rig.nodes {
+    g := int(pc.piece)
+    start := levels[g] * a.gather + hash01(g, 11) * a.sibling
+    parked := start + a.stagger + a.jitter + a.fly + a.snap
+    k := ease.cubic_in_out(clamp((x - parked) / a.seat, 0, 1))
+    gathered := snapped(rig, begun, world, g, normals[g], k, a)
+    t := x - start - ranks[i] * a.stagger - hash01(i, 1) * a.jitter
+    out[i] = loose(gathered * pc.local, t, i, a)
+  }
+}
+
+// reassemble places every node into `out` while the body is p (0..1) through coming apart and back together
+// without a stop: each part leaves its seat in the pose `from` for the park there, flies straight to the park in front
+// of its piece in the pose `to`, and slides into its seat from there. p of 0 is the body in `from`, and 1 in `to`.
+reassemble :: proc(rig: Rig, from, to: []Mat, p: f32, a: Assembly, out: []Mat) {
+  counts, ranks := part_ranks(rig)
+  normals := part_normals(rig)
+  levels := part_levels(rig, counts)
+  for pc, i in rig.nodes {
+    g := int(pc.piece)
+    start := a.lag * (0.6 * levels[g] + 0.25 * hash01(g, 11) + 0.15 * ranks[i])
+    t := clamp((p - start) / (1 - a.lag), 0, 1)
+    leaving := snapped(rig, from, from, g, normals[g], 1 - ease.cubic_out(clamp(t / a.leave, 0, 1)), a)
+    flying := blend(
+      snapped(rig, from, from, g, normals[g], 0, a),
+      snapped(rig, to, to, g, normals[g], 0, a),
+      ease.cubic_in_out(clamp((t - a.leave) / (1 - a.leave - a.arrive), 0, 1)),
+    )
+    arriving := snapped(rig, to, to, g, normals[g], ease.cubic_in_out(clamp((t - 1 + a.arrive) / a.arrive, 0, 1)), a)
+    placed := leaving if t < a.leave else flying if t < 1 - a.arrive else arriving
+    out[i] = placed * pc.local
+  }
+}
+
+// snapped is piece g k (0..1) of the way from its park to its seat, in the frame of its parent now: the park is set off
+// from the piece along its normal as `parked` has it, fixed in the world, the seat is the piece in `seated`.
+@(private = "file")
+snapped :: proc(rig: Rig, parked, seated: []Mat, g: int, normal: [3]f32, k: f32, a: Assembly) -> Mat {
+  away := linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(parked[g], normal)) * pick(a.park, g, 22) * a.reach)
+  at_park := linalg.inverse(parent_frame(rig, seated, g)) * away * parked[g]
+  at_seat := linalg.inverse(parent_frame(rig, seated, g)) * seated[g]
+  return parent_frame(rig, seated, g) * blend(at_park, at_seat, k)
+}
+
+@(private = "file")
+parent_frame :: proc(rig: Rig, world: []Mat, g: int) -> Mat {
+  parent := rig.pieces[g].parent
+  return IDENTITY if parent < 0 else world[parent]
+}
+
+// part_levels is, per piece, how deep its part sits among the parts, 0 at the root to 1 at the deepest.
+@(private = "file")
+part_levels :: proc(rig: Rig, counts: []int) -> []f32 {
+  n := len(rig.pieces)
+  depths := make([]int, n, context.temp_allocator)
   held := make([dynamic]int, context.temp_allocator)
   for i in 0 ..< n {
     depths[i] = piece_depth(rig, i)
     if counts[i] > 0 do append(&held, depths[i])
   }
-  levels := make([]f32, n, context.temp_allocator)
   slice.sort(held[:])
   steps := slice.unique(held[:])
+  levels := make([]f32, n, context.temp_allocator)
   for d, i in depths do levels[i] = f32(slice.binary_search(steps, d) or_else 0) / f32(max(len(steps) - 1, 1))
-  parked := make([]Mat, n, context.temp_allocator)
-  flying := make([]Mat, n, context.temp_allocator)
-  homing := make([]f32, n, context.temp_allocator)
-  for i in 0 ..< n do if counts[i] > 0 {
-    then := begun[i]
-    start := levels[i] * a.gather
-    p := pick(a.park, i, 22) * a.reach
-    parked[i] = linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(then, normals[i])) * p) * then
-    homing[i] = (x - (start + a.stagger + a.jitter + a.fly + a.snap)) / a.travel
-    flying[i] = home(parked[i], world[i], linalg.normalize0(mat_vector(world[i], normals[i])), clamp(homing[i], 0, 1), i, a)
-  }
-  for pc, i in rig.nodes {
-    g := int(pc.piece)
-    rel := linalg.inverse(world[g]) * live[i]
-    t := x - levels[g] * a.gather - ranks[i] * a.stagger - hash01(i, 1) * a.jitter
-    gathered := (parked[g] if homing[g] <= 0 else flying[g]) * rel
-    out[i] = loose(gathered, t, i, a)
-    if homing[g] >= 1 do out[i] = live[i]
-  }
-}
-
-// reassemble places every node into `out` while the body is p (0..1) through coming apart and back together
-// without a stop: each node leaves its seat to the park it had when the cycle began, flies on one curve through a
-// scatter point to the park in front of its piece now, and snaps into its seat from there. A node that is out keeps
-// the turn its piece had when the cycle began and follows only where the piece goes: the body turning under it turns
-// it only as it seats. p of 0 and 1 are both the body itself. `begun` are the pieces when the cycle began.
-reassemble :: proc(rig: Rig, world, live, begun: []Mat, p: f32, a: Assembly, out: []Mat) {
-  n := len(rig.pieces)
-  depths := make([]int, n, context.temp_allocator)
-  for i in 0 ..< n do depths[i] = piece_depth(rig, i)
-  deepest := f32(max(slice.max(depths), 1))
-  _, ranks := part_ranks(rig)
-  normals := part_normals(rig)
-  for pc, i in rig.nodes {
-    g := int(pc.piece)
-    start := a.lag * (0.5 * f32(depths[g]) / deepest + 0.3 * ranks[i] + 0.2 * hash01(i, 1))
-    t := clamp((p - start) / (1 - a.lag), 0, 1)
-    rel := linalg.inverse(world[g]) * live[i]
-    away := pick(a.park, g, 22) * a.reach
-    leaves := linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(begun[g], normals[g])) * away) * begun[g] * rel
-    seat := begun[g]
-    seat[0, 3], seat[1, 3], seat[2, 3] = world[g][0, 3], world[g][1, 3], world[g][2, 3]
-    arrives := linalg.matrix4_translate_f32(linalg.normalize0(mat_vector(seat, normals[g])) * away) * seat * rel
-    switch {
-    case t < a.leave:
-      out[i] = blend(live[i], leaves, ease.cubic_out(t / a.leave))
-    case t < 1 - a.arrive:
-      k := (t - a.leave) / (1 - a.leave - a.arrive)
-      out[i] = fly(leaves, arrives, k, i, a)
-    case:
-      out[i] = blend(live[i], arrives, 1 - ease.back_out((t - 1 + a.arrive) / a.arrive))
-    }
-  }
-}
-
-// fly is the placement k (0..1) of the way along one curve from `from` to `to` that passes a scatter point halfway,
-// tumbling whole turns on the way.
-@(private = "file")
-fly :: proc(from, to: Mat, k: f32, item: int, a: Assembly) -> Mat {
-  ends := (mat_position(from) + mat_position(to)) / 2
-  through := ends + scatter_direction(item) * pick(a.scatter, item, 4) * a.reach
-  control := 2 * through - ends
-  one := 1 - k
-  at := one * one * mat_position(from) + 2 * one * k * control + k * k * mat_position(to)
-  m := blend(from, to, ease.cubic_in_out(k))
-  revs := math.round(pick(a.revs, item, 7)) * spin(item)
-  m = linalg.matrix4_from_quaternion_f32(linalg.quaternion_angle_axis_f32(revs * math.TAU * ease.cubic_in_out(k), tumble_axis(item))) * m
-  m[0, 3], m[1, 3], m[2, 3] = at.x, at.y, at.z
-  return m
+  return levels
 }
 
 // blend is the pose k (0..1) of the way from `a` to `b`.
@@ -150,26 +126,6 @@ blend :: proc(a, b: Mat, k: f32) -> Mat {
   pa, qa, sa := geometry.decompose_matrix(a)
   pb, qb, sb := geometry.decompose_matrix(b)
   return linalg.matrix4_from_trs_f32(linalg.lerp(pa, pb, k), linalg.quaternion_slerp(qa, qb, k), linalg.lerp(sa, sb, k))
-}
-
-// home is where a part flies on its way home, h (0..1) of the way from `parked` to its piece.
-@(private = "file")
-home :: proc(parked, frame: Mat, normal: [3]f32, h: f32, g: int, a: Assembly) -> Mat {
-  from, from_turn, scale := geometry.decompose_matrix(parked)
-  seat, turn, _ := geometry.decompose_matrix(frame)
-  dock := seat + normal * pick(a.dock, g, 25) * a.reach
-  position: [3]f32
-  if h < a.approach {
-    k := h / a.approach
-    reach := linalg.length(dock - from)
-    mix := pick(a.kick, g, 42)
-    out := linalg.normalize0(linalg.normalize0(lateral(normal, math.TAU * hash01(g, 27))) * mix + normal * (1 - mix))
-    position = hermite(from, out * reach, dock, -normal * reach, k)
-  } else {
-    position = seat + normal * pick(a.dock, g, 25) * a.reach * (1 - ease.cubic_in_out((h - a.approach) / (1 - a.approach)))
-  }
-  settle := ease.cubic_in_out(min(1, h / (a.align * a.approach)))
-  return linalg.matrix4_from_trs_f32(position, linalg.quaternion_slerp(from_turn, turn, settle), scale)
 }
 
 // loose is a node of a gathered part (`gathered`) t into its own flight: from far off, tumbling, to a
@@ -190,18 +146,6 @@ loose :: proc(gathered: Mat, t: f32, item: int, a: Assembly) -> Mat {
   m := linalg.matrix4_from_quaternion_f32(tumble) * gathered
   m[0, 3], m[1, 3], m[2, 3] = at.x, at.y, at.z
   return m
-}
-
-@(private = "file")
-hermite :: proc(p0, v0, p1, v1: [3]f32, t: f32) -> [3]f32 {
-  t2, t3 := t * t, t * t * t
-  return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * v0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * v1
-}
-
-@(private = "file")
-lateral :: proc(n: [3]f32, az: f32) -> [3]f32 {
-  t1, t2 := geometry.tangent_basis(n)
-  return t1 * math.cos(az) + t2 * math.sin(az)
 }
 
 // part_ranks is, per piece, how many nodes follow it, and per node, where it stands among them (0..1).

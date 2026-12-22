@@ -1,4 +1,4 @@
-package animation
+package kinematics
 
 import "core:math"
 import "core:math/linalg"
@@ -26,7 +26,6 @@ IKParams :: struct {
   middle:      u32, // limited chains: index in the chain of the joint the pole places (ik_chain_middle); 0 = none
 }
 
-@(private)
 ik_apply :: proc(pose: Pose, bones: []u32, params: IKParams) {
   p := params
   if p.space == .WORLD do p.target, p.pole = to_model(pose, p.target), to_model(pose, p.pole)
@@ -45,6 +44,12 @@ ik_solve :: proc(pose: Pose, bones: []u32, params: IKParams) {
   if params.ends == 0 && params.end == 0 && !limited(pose, bones) {
     fabrik(pose, bones, params)
     return
+  }
+  // the pole picks the bend only once the end has reached: the pole's pull from a folded start would cost the reach
+  if params.middle > 0 && params.pole_weight > 0 {
+    reached := params
+    reached.middle = 0
+    limited_reach(pose, bones, reached)
   }
   limited_reach(pose, bones, params)
 }
@@ -280,12 +285,19 @@ limited_reach :: proc(pose: Pose, bones: []u32, params: IKParams) {
   // rows: the end's place, the middle's place, the end's facing (as an arc at the chain's length)
   ROWS :: 9
   WEIGHT :: [ROWS]f32{2, 2, 2, 4, 4, 4, 1, 1, 1}
+  weight := WEIGHT
   jac := make([][ROWS]f32, m, context.temp_allocator)
   a := make([]f32, m * m, context.temp_allocator)
   step := make([]f32, m, context.temp_allocator)
   active := make([]bool, m, context.temp_allocator)
   SETTLE :: 6
   OWN_STIFF :: 100
+  MAX_STIFF :: 0.99
+  DAMPING_GROWTH :: 4
+  saved := make([][3]f32, n, context.temp_allocator)
+  damped: f32 = 1
+  cost := f32(math.F32_MAX)
+  was_facing := params.hold
   for it in 0 ..< iterations + SETTLE {
     facing := params.hold && it < iterations
     ccd_pose(c, 0)
@@ -316,9 +328,23 @@ limited_reach :: proc(pose: Pose, bones: []u32, params: IKParams) {
       if s := linalg.length(v); s > 1e-9 do v *= 2 * math.atan2(s, q.w) / s
       err[6], err[7], err[8] = expand_values(v * length)
     }
+    // a step that left the end further from what it asks is taken back and tried again more gently, so a chain
+    // whose stops cap its reach settles on them instead of throwing its joints from one stop to the other
+    now: f32 = 0
+    for r in 0 ..< ROWS do now += weight[r] * weight[r] * err[r] * err[r]
+    if facing != was_facing do cost = math.F32_MAX
+    was_facing = facing
+    if now > cost {
+      copy(c.angles, saved)
+      for k in 0 ..< n do c.stale[k] = true
+      damped *= DAMPING_GROWTH
+      continue
+    }
+    if now < cost do damped = max(damped / 2, 1)
+    cost = now
+    copy(saved, c.angles)
     // all met: nothing to settle either
     if linalg.length([3]f32{err[0], err[1], err[2]}) < tolerance && linalg.length([3]f32{err[3], err[4], err[5]}) < tolerance && linalg.length([3]f32{err[6], err[7], err[8]}) < tolerance do break
-    weight := WEIGHT
     for d, j in dofs {
       axis := ccd_axis(c, d.k, d.axis)
       pivot := pose.positions[bones[d.k]]
@@ -347,7 +373,10 @@ limited_reach :: proc(pose: Pose, bones: []u32, params: IKParams) {
     // the end's own joints are stiff: the chain faces it first, they give only what it can't
     for i in 0 ..< m do for j in 0 ..< m {
       sum: f32 = 0
-      if i == j do sum = damping * damping * (OWN_STIFF if dofs[i].k >= reaching else 1)
+      if i == j {
+        resist := 1 - min(limit_of(pose, bones[dofs[i].k]).stiff[dofs[i].axis], MAX_STIFF)
+        sum = damping * damping * damped * (OWN_STIFF if dofs[i].k >= reaching else 1) / (resist * resist)
+      }
       if active[i] && active[j] do for r in 0 ..< ROWS do sum += jac[i][r] * weight[r] * weight[r] * jac[j][r]
       a[i * m + j] = sum
     }

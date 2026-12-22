@@ -1,5 +1,6 @@
 package animation
 
+import "../kinematics"
 import "../geometry"
 import "core:math"
 
@@ -55,7 +56,7 @@ path_fill :: proc(state: []f32, points: [][3]f32, closed: bool) {
 }
 
 @(private)
-path_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: PathParams, delta_time: f32) {
+path_apply :: proc(pose: kinematics.Pose, bones: []u32, state: []f32, params: PathParams, delta_time: f32) {
   n := len(bones)
   arc, ok := path_arc(state)
   if !ok do return
@@ -76,8 +77,8 @@ path_apply :: proc(pose: Pose, bones: []u32, state: []f32, params: PathParams, d
     pose.positions[b] = geometry.arc_sample_uniform(arc, wrap(head - along / chain * fit, total, params.loop))
     if i < n - 1 do along += pose.lengths[bones[i + 1]]
   }
-  for i in 0 ..< n - 1 do aim_bone(pose, bones[i], pose.positions[bones[i + 1]] - pose.positions[bones[i]])
+  for i in 0 ..< n - 1 do kinematics.aim_bone(pose, bones[i], pose.positions[bones[i + 1]] - pose.positions[bones[i]])
   last := bones[n - 1]
   ahead := geometry.arc_sample_uniform(arc, wrap(head - fit - 0.01, total, params.loop))
-  aim_bone(pose, last, ahead - pose.positions[last])
+  kinematics.aim_bone(pose, last, ahead - pose.positions[last])
 }

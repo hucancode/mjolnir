@@ -1,6 +1,6 @@
 #+build !js
 #+private
-package animation
+package kinematics
 
 import "../geometry"
 import "core:math"
@@ -65,7 +65,7 @@ chain_pose :: proc(positions: [][3]f32, rotations: []quaternion128, spacing: f32
 @(private = "file")
 hinge_limits :: proc(n: int, lo, hi: f32) -> []JointLimit {
   out := make([]JointLimit, n, context.temp_allocator)
-  for &l in out do l = {{lo, 0, 0}, {hi, 0, 0}}
+  for &l in out do l = {lo = {lo, 0, 0}, hi = {hi, 0, 0}}
   return out
 }
 
@@ -228,8 +228,21 @@ test_joint_angles_round_trip :: proc(t: ^testing.T) {
     testing.expectf(t, linalg.length(got - a) < 1e-4, "angles %v round trip to %v", a, got)
   }
   // stops clamp
-  got := joint_angles(rest, joint_rotation(rest, {2, 0, 0}, {{-1, 0, 0}, {1, 0, 0}}))
+  got := joint_angles(rest, joint_rotation(rest, {2, 0, 0}, {lo = {-1, 0, 0}, hi = {1, 0, 0}}))
   testing.expectf(t, abs(got.x - 1) < 1e-4 && abs(got.y) < 1e-4 && abs(got.z) < 1e-4, "clamped to the stop, got %v", got)
+}
+
+// A turn past a quarter about y has a second triple with y within it; the stops say which was meant.
+@(test)
+test_joint_angles_read_the_triple_the_stops_hold :: proc(t: ^testing.T) {
+  rest := linalg.QUATERNIONF32_IDENTITY
+  past := [3]f32{0, 2, 0.5}
+  hold := JointLimit{lo = {-0.1, -math.PI, -math.PI}, hi = {0.1, math.PI, math.PI}}
+  local := joint_euler(past)
+  got := joint_angles(rest, local, hold)
+  testing.expectf(t, linalg.length(got - past) < 1e-4, "x locked at 0: got %v", got)
+  got = joint_angles(rest, local)
+  testing.expectf(t, abs(got.y) <= math.PI / 2 + 1e-4, "no stops: y within a quarter, got %v", got)
 }
 
 // A chain of hinges about x reaches a target in its plane and never leaves it.
@@ -304,11 +317,53 @@ test_pose_blend_limited_keeps_hinges :: proc(t: ^testing.T) {
   }
 }
 
+// A stiff axis gives up less of the bend: the other joints make it up.
+@(test)
+test_a_stiff_axis_turns_less_for_the_same_reach :: proc(t: ^testing.T) {
+  bend :: proc(stiff: f32) -> (turn: [4]f32, end: [3]f32) {
+    pos, rot := up_chain(4)
+    limits := hinge_limits(4, -2, 2)
+    limits[1].stiff.x = stiff
+    pose := chain_pose(pos, rot, limits = limits)
+    ik_solve(pose, indices(4), {target = {0, 1.8, 1.4}, iterations = 40})
+    for b in 0 ..< 4 {
+      held := linalg.quaternion_inverse(rot[b - 1]) if b > 0 else linalg.QUATERNIONF32_IDENTITY
+      turn[b] = joint_angles(pose.rest[b].rotation, held * rot[b], limits[b]).x
+    }
+    return turn, pos[3]
+  }
+  loose, loose_end := bend(0)
+  firm, firm_end := bend(0.9)
+  testing.expectf(t, abs(firm[1]) < abs(loose[1]) * 0.5, "the stiff joint turns %v of %v", firm, loose)
+  testing.expectf(t, abs(firm[0]) + abs(firm[2]) > abs(loose[0]) + abs(loose[2]) + 0.1, "the others make it up: %v against %v", firm, loose)
+  testing.expectf(t, linalg.distance(loose_end, firm_end) < 0.05, "both reach: %v, %v", loose_end, firm_end)
+}
+
+// A target past what the stops allow is reached as near as they let it, and a target a little aside is reached a little aside:
+// the joints never throw themselves from one stop to the other between nearly the same targets.
+@(test)
+test_a_target_out_of_reach_settles_on_the_stops :: proc(t: ^testing.T) {
+  tip_toward :: proc(angle: f32) -> [3]f32 {
+    pos, rot := up_chain(4)
+    limits := make([]JointLimit, 4, context.temp_allocator)
+    for &l in limits do l = {lo = {-0.17, 0, -0.17}, hi = {0.17, 0, 0.17}}
+    ik_solve(chain_pose(pos, rot, limits = limits), indices(4), {target = {3 * math.cos(angle), 2, 3 * math.sin(angle)}, iterations = 100})
+    return pos[3]
+  }
+  STEPS :: 360
+  tips: [STEPS][3]f32
+  for i in 0 ..< STEPS do tips[i] = tip_toward(math.TAU * f32(i) / STEPS)
+  for i in 0 ..< STEPS {
+    jump := linalg.distance(tips[i], tips[(i + 1) % STEPS])
+    testing.expectf(t, jump < 0.1, "the tip moves %v between targets a degree apart, at %v degrees", jump, i)
+  }
+}
+
 // aim_solve turns a spin joint (y) so its look points at the target.
 @(test)
 test_aim_solve_turns_to_look :: proc(t: ^testing.T) {
   pos, rot := up_chain(2)
-  pose := chain_pose(pos, rot, limits = []JointLimit{{{0, -3, 0}, {0, 3, 0}}, {{0, 0, 0}, {0, 0, 0}}})
+  pose := chain_pose(pos, rot, limits = []JointLimit{{lo = {0, -3, 0}, hi = {0, 3, 0}}, {}})
   aim_solve(pose, indices(2), {0, 0, 1}, {}, {5, 1, 0})
   look := linalg.mul(rot[1], [3]f32{0, 0, 1})
   testing.expectf(t, linalg.dot(look, [3]f32{1, 0, 0}) > 0.999, "looks at +x, got %v", look)
@@ -353,4 +408,8 @@ test_two_link_reaches :: proc(t: ^testing.T) {
   a, b, reached := two_link(1, 0.8, {3, 0})
   testing.expect(t, !reached)
   testing.expect(t, abs(a) < 1e-4 && abs(b) < 1e-4)
+}
+
+almost_equal_quaternion :: proc(a, b: quaternion128, eps: f32 = 1e-5) -> bool {
+  return abs(a.x - b.x) <= eps && abs(a.y - b.y) <= eps && abs(a.z - b.z) <= eps && abs(a.w - b.w) <= eps
 }

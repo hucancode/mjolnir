@@ -2,6 +2,7 @@ package gltf
 
 import "../geometry"
 import "../animation"
+import "../kinematics"
 import "../asset"
 import "../render"
 import "../world"
@@ -153,7 +154,7 @@ instance_create :: proc(
   instance.bones = make([]render.BonesHandle, len(model.rigs))
   for &rig, i in model.rigs {
     animation.animator_init(&instance.animators[i], &rig)
-    instance.bones[i] = render.bones_create(r, u32(animation.bone_count(&rig.skeleton)))
+    instance.bones[i] = render.bones_create(r, u32(kinematics.bone_count(&rig.skeleton)))
   }
   nodes := make([]world.NodeHandle, len(model.nodes), context.temp_allocator)
   for n, i in model.nodes {

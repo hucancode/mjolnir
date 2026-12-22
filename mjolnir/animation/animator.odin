@@ -1,5 +1,6 @@
 package animation
 
+import "../kinematics"
 import "../geometry"
 import "core:math/ease"
 import "core:math/linalg"
@@ -9,13 +10,13 @@ import "core:slice"
 // Rig is a skeleton plus the clips authored for it. Asset data, shared by every
 // Animator that plays it.
 Rig :: struct {
-  skeleton: Skeleton,
+  skeleton: kinematics.Skeleton,
   clips:    [dynamic]Clip,
 }
 
 // rig_destroy frees the rig's skeleton and clips.
 rig_destroy :: proc(self: ^Rig) {
-  skeleton_destroy(&self.skeleton)
+  kinematics.skeleton_destroy(&self.skeleton)
   for &c in self.clips do clip_destroy(&c)
   delete(self.clips)
   self^ = {}
@@ -47,14 +48,14 @@ Animator_State :: struct {
   positions: [][3]f32,
   rotations: []quaternion128,
   scales:    [][3]f32,
-  limits:    []JointLimit,
+  limits:    []kinematics.JointLimit,
 }
 
 // animator_init allocates the pose for rig and sets it to its rest pose.
 animator_init :: proc(self: ^Animator, rig: ^Rig) -> bool {
   skel := &rig.skeleton
-  n := bone_count(skel)
-  size := n * (size_of(matrix[4, 4]f32) + size_of(quaternion128) + 2 * size_of([3]f32) + size_of(geometry.Transform) + size_of(JointLimit))
+  n := kinematics.bone_count(skel)
+  size := n * (size_of(matrix[4, 4]f32) + size_of(quaternion128) + 2 * size_of([3]f32) + size_of(geometry.Transform) + size_of(kinematics.JointLimit))
   base, err := mem.alloc(max(size, 1), 16)
   if err != nil do return false
   p := uintptr(base)
@@ -68,11 +69,11 @@ animator_init :: proc(self: ^Animator, rig: ^Rig) -> bool {
   p += uintptr(n * size_of([3]f32))
   self.scales = ([^][3]f32)(rawptr(p))[:n]
   p += uintptr(n * size_of([3]f32))
-  self.limits = ([^]JointLimit)(rawptr(p))[:n]
-  slice.fill(self.limits, JOINT_FREE)
+  self.limits = ([^]kinematics.JointLimit)(rawptr(p))[:n]
+  slice.fill(self.limits, kinematics.JOINT_FREE)
   copy(self.local, skel.rest)
   pose := pose_of(self, skel, linalg.MATRIX4F32_IDENTITY)
-  pose_compose(pose)
+  kinematics.pose_compose(pose)
   update_palette(self, skel)
   return true
 }
@@ -87,7 +88,7 @@ animator_destroy :: proc(self: ^Animator) {
 }
 
 @(private)
-pose_of :: proc(self: ^Animator, skel: ^Skeleton, root_world: matrix[4, 4]f32) -> Pose {
+pose_of :: proc(self: ^Animator, skel: ^kinematics.Skeleton, root_world: matrix[4, 4]f32) -> kinematics.Pose {
   return {
     local = self.local,
     positions = self.positions,
@@ -104,7 +105,7 @@ pose_of :: proc(self: ^Animator, skel: ^Skeleton, root_world: matrix[4, 4]f32) -
 }
 
 @(private)
-update_palette :: proc(self: ^Animator, skel: ^Skeleton) {
+update_palette :: proc(self: ^Animator, skel: ^kinematics.Skeleton) {
   for i in 0 ..< len(self.palette) {
     self.palette[i] = linalg.matrix4_from_trs(self.positions[i], self.rotations[i], self.scales[i]) * skel.inverse_bind[i]
   }
@@ -125,7 +126,7 @@ animator_update :: proc(
   root_world: matrix[4, 4]f32 = linalg.MATRIX4F32_IDENTITY,
 ) -> []matrix[4, 4]f32 {
   skel := &rig.skeleton
-  n := bone_count(skel)
+  n := kinematics.bone_count(skel)
   if n == 0 || len(self.local) != n do return self.palette
   for &l in self.layers {
     if l.params == nil do continue
@@ -152,7 +153,7 @@ animator_update :: proc(
     }
   }
   pose := pose_of(self, skel, root_world)
-  pose_compose(pose)
+  kinematics.pose_compose(pose)
   // the other layers edit the skeleton-space pose
   for i in order {
     l := &self.layers[i]
@@ -179,15 +180,15 @@ layer_order :: proc(self: ^Animator) -> []u32 {
 // descendants of its bones. A layer without state does nothing at weight 0; one with state
 // keeps simulating so it is current when faded in.
 @(private = "file")
-layer_apply :: proc(pose: Pose, l: ^Layer, bones: []u32, state: []f32, delta_time: f32) {
+layer_apply :: proc(pose: kinematics.Pose, l: ^Layer, bones: []u32, state: []f32, delta_time: f32) {
   if l.weight <= 0 && len(state) == 0 do return
   positions := make([][3]f32, len(bones), context.temp_allocator)
   rotations := make([]quaternion128, len(bones), context.temp_allocator)
   for b, k in bones do positions[k], rotations[k] = pose.positions[b], pose.rotations[b]
   switch p in l.params {
   case ClipParams:
-  case IKParams:
-    ik_apply(pose, bones, p)
+  case kinematics.IKParams:
+    kinematics.ik_apply(pose, bones, p)
   case TailParams:
     tail_apply(pose, bones, state, p, delta_time, l.fresh)
   case PathParams:
@@ -200,10 +201,10 @@ layer_apply :: proc(pose: Pose, l: ^Layer, bones: []u32, state: []f32, delta_tim
     if p.apply != nil do p.apply(pose, bones, state, p.values, delta_time, l.fresh)
   }
   l.fresh = false
-  pose_blend(pose, bones, positions, rotations, l.weight)
+  kinematics.pose_blend(pose, bones, positions, rotations, l.weight)
   moved := make([]bool, len(pose.parents), context.temp_allocator)
   for b in bones do moved[b] = true
-  pose_propagate(pose, moved)
+  kinematics.pose_propagate(pose, moved)
 }
 
 // A clip layer's state: [time, direction (1 or -1, PING_PONG turns it), stopped].
@@ -229,7 +230,7 @@ bone_matrix :: proc(self: ^Animator, bone: u32) -> matrix[4, 4]f32 {
 
 // bone_locals writes each bone's transform after every layer relative to its parent bone (what
 // the palette shows, as a scene node under the parent's would hold it) into out.
-bone_locals :: proc(self: ^Animator, skel: ^Skeleton, out: []geometry.Transform) {
+bone_locals :: proc(self: ^Animator, skel: ^kinematics.Skeleton, out: []geometry.Transform) {
   for i in 0 ..< min(len(out), len(self.positions), len(skel.parents)) {
     m := bone_matrix(self, u32(i))
     if p := skel.parents[i]; p >= 0 do m = linalg.inverse(bone_matrix(self, u32(p))) * m
@@ -238,9 +239,9 @@ bone_locals :: proc(self: ^Animator, skel: ^Skeleton, out: []geometry.Transform)
 }
 
 
-// bone_limits returns the joint limits (stops from the rest pose, JointLimit) IK and leg layers
-// keep each bone within, indexed by bone; edit them in place. Every bone starts JOINT_FREE.
-bone_limits :: proc(self: ^Animator) -> []JointLimit {
+// bone_limits returns the joint limits (stops from the rest pose, kinematics.JointLimit) IK and leg layers
+// keep each bone within, indexed by bone; edit them in place. Every bone starts kinematics.JOINT_FREE.
+bone_limits :: proc(self: ^Animator) -> []kinematics.JointLimit {
   return self.limits
 }
 
@@ -253,7 +254,7 @@ BoneSegment :: struct {
 // bone_segments returns the world-space bone segments of the current pose. Caller deletes.
 bone_segments :: proc(
   self: ^Animator,
-  skel: ^Skeleton,
+  skel: ^kinematics.Skeleton,
   root_world: matrix[4, 4]f32,
   allocator := context.allocator,
 ) -> []BoneSegment {
@@ -278,8 +279,8 @@ valid_layer :: #force_inline proc(self: ^Animator, layer: LayerHandle) -> bool {
 // layer_create adds a layer doing `params` to `bones` and returns its handle; it stays valid
 // until layer_destroy or layers_clear.
 //   ClipParams: bones it animates, nil = all
-//   IKParams, LegParams: a chain, root first, each bone the parent of the next (bone_chain)
-//   TailParams, PathParams: a chain of at least 2 bones, head first (bone_chain_down)
+//   kinematics.IKParams, LegParams: a chain, root first, each bone the parent of the next (kinematics.bone_chain)
+//   TailParams, PathParams: a chain of at least 2 bones, head first (kinematics.bone_chain_down)
 //   FollowParams: the bones that follow, head first (link k is bones[k])
 //   CustomParams: whatever its apply edits
 // Layers run in priority order, lowest first, then by creation. The default puts clips (0)
@@ -297,8 +298,8 @@ layer_create :: proc(
   ok: bool,
 ) #optional_ok {
   skel := &rig.skeleton
-  for b in bones do if int(b) >= bone_count(skel) do return
-  is_chain :: proc(skel: ^Skeleton, bones: []u32) -> bool {
+  for b in bones do if int(b) >= kinematics.bone_count(skel) do return
+  is_chain :: proc(skel: ^kinematics.Skeleton, bones: []u32) -> bool {
     if len(bones) < 2 do return false
     for i in 1 ..< len(bones) do if skel.parents[bones[i]] != i32(bones[i - 1]) do return false
     return true
@@ -309,7 +310,7 @@ layer_create :: proc(
   case ClipParams:
     if int(p.clip) >= len(rig.clips) do return
     state, order = 3, 0
-  case IKParams:
+  case kinematics.IKParams:
     if !is_chain(skel, bones) do return
     order = 200
   case TailParams:
@@ -489,7 +490,7 @@ leg_foot :: proc(self: ^Animator, layer: LayerHandle) -> (foot: [3]f32, ok: bool
 destroy :: proc {
   animator_destroy,
   rig_destroy,
-  skeleton_destroy,
+  kinematics.skeleton_destroy,
   clip_destroy,
   layer_destroy,
 }

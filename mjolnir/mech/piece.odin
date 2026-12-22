@@ -1,6 +1,7 @@
 package mech
 
 import "core:math/linalg"
+import "../mechjoint"
 
 // Euler is the order a piece's three turns apply in, as Blender names it: the first letter is the turn made first, the
 // innermost, so XYZ is Rz * Ry * Rx.
@@ -39,18 +40,22 @@ Piece :: struct {
   pose:         [AXES]f32,
   free:         bit_set[Axis;u8],
   lo, hi:       [AXES]f32,
-  unit:         Unit,
+  stiff:        [3]f32,
+  unit:         mechjoint.Unit,
   param:        f32,
   material:     string,
   centre:       [3]f32,
   size:         [3]f32,
   mate:         Mate,
+  detached:     bool,
 }
 
 // rig_build makes the nodes of `rig` (parents first): the hardware of each joint, then the look of each piece.
 rig_build :: proc(rig: ^Rig) {
   clear(&rig.nodes)
-  for joint, i in rig_joints(rig^, rig_parts(rig^)) do if joined(rig.pieces[i]) do joint_dress(rig, joint, i)
+  parts := rig_parts(rig^)
+  steered := rig_steered(rig^)
+  for joint, i in rig_joints(rig^, parts) do if joined(rig.pieces[i]) && !steered[i] do joint_dress(rig, parts, joint, i)
   for p, i in rig.pieces do if p.size != 0 {
     local := linalg.matrix4_translate_f32(p.centre) * linalg.matrix4_scale_f32(p.size)
     append(&rig.nodes, Node{i32(i), p.unit, p.param, p.material, local})

@@ -2,6 +2,7 @@
 #+private
 package animation
 
+import "../kinematics"
 import "../geometry"
 import "core:math/linalg"
 import "core:testing"
@@ -14,7 +15,7 @@ import "core:testing"
 Rigged :: struct {
   ground:   f32, // where the ground is: under the sole at rest
   rest:     [3]f32, // where the sole is at rest
-  pose:     Pose,
+  pose:     kinematics.Pose,
   chain:    []u32,
   leg:      LegRig,
   foot:     FootRig,
@@ -26,8 +27,8 @@ Rigged :: struct {
 rigged :: proc(lift: f32 = 0) -> (r: Rigged) {
   n :: 4
   offsets := [n][3]f32{{0, 2 + lift, 0}, {0, -1, 0}, {0, -0.9, 0}, {0, -0.05, 0.15}}
-  limits := [n]JointLimit{{{-1.5, 0, 0}, {1.5, 0, 0}}, {{-0.6, 0, 0}, {1.9, 0, 0}}, {{-1.2, 0, 0}, {1.2, 0, 0}}, {{-0.8, 0, 0}, {0.8, 0, 0}}}
-  r.pose = Pose {
+  limits := [n]kinematics.JointLimit{{lo = {-1.5, 0, 0}, hi = {1.5, 0, 0}}, {lo = {-0.6, 0, 0}, hi = {1.9, 0, 0}}, {lo = {-1.2, 0, 0}, hi = {1.2, 0, 0}}, {lo = {-0.8, 0, 0}, hi = {0.8, 0, 0}}}
+  r.pose = kinematics.Pose {
     local      = make([]geometry.Transform, n, context.temp_allocator),
     positions  = make([][3]f32, n, context.temp_allocator),
     rotations  = make([]quaternion128, n, context.temp_allocator),
@@ -36,7 +37,7 @@ rigged :: proc(lift: f32 = 0) -> (r: Rigged) {
     order      = make([]u32, n, context.temp_allocator),
     lengths    = make([]f32, n, context.temp_allocator),
     rest       = make([]geometry.Transform, n, context.temp_allocator),
-    limits     = make([]JointLimit, n, context.temp_allocator),
+    limits     = make([]kinematics.JointLimit, n, context.temp_allocator),
     root_world = linalg.MATRIX4F32_IDENTITY,
     root_inv   = linalg.MATRIX4F32_IDENTITY,
   }
@@ -48,11 +49,11 @@ rigged :: proc(lift: f32 = 0) -> (r: Rigged) {
     r.pose.lengths[i] = linalg.length(offsets[i]) if i > 0 else 0
     r.pose.limits[i] = limits[i]
   }
-  pose_compose(r.pose)
+  kinematics.pose_compose(r.pose)
   r.chain = make([]u32, 3, context.temp_allocator)
   r.chain[0], r.chain[1], r.chain[2] = 0, 1, 2
   r.leg = leg_measure(r.pose, r.chain, {0, -0.1, 0}, ends = 1)
-  r.rest = bone_point(r.pose, 2, {0, -0.1, 0})
+  r.rest = kinematics.bone_point(r.pose, 2, {0, -0.1, 0})
   r.ground = r.rest.y
   corners := make([dynamic]BoneCorner, context.temp_allocator)
   for x in ([]f32{-0.05, 0.05}) {
@@ -73,16 +74,16 @@ stance :: proc(r: Rigged, offset: [3]f32) -> (heel, ball, low: f32) {
   toes := foot_solve(r.pose, r.chain, r.leg, r.foot, r.corners[:], r.conforms[:], r.rest + offset, 0, 0, ground = ground)
   moved := make([]bool, 4, context.temp_allocator)
   moved[2] = true
-  pose_propagate(r.pose, moved)
+  kinematics.pose_propagate(r.pose, moved)
   foot_conform(r.pose, r.foot, r.corners[:], r.conforms[:], toes, ground)
   heel, ball, low = max(f32), max(f32), max(f32)
   for c in r.corners[r.foot.corners_first:][:r.foot.corners_count] {
-    y := bone_point(r.pose, 2, c).y - ground
+    y := kinematics.bone_point(r.pose, 2, c).y - ground
     if c.z < 0 do heel = min(heel, y)
     else do ball = min(ball, y)
     low = min(low, y)
   }
-  for cf in r.conforms do for c in r.corners[cf.first:][:cf.count] do low = min(low, bone_point(r.pose, cf.bone, c).y - ground)
+  for cf in r.conforms do for c in r.corners[cf.first:][:cf.count] do low = min(low, kinematics.bone_point(r.pose, cf.bone, c).y - ground)
   return
 }
 

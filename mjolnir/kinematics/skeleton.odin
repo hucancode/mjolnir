@@ -1,4 +1,4 @@
-package animation
+package kinematics
 
 import "../geometry"
 import "core:math/linalg"

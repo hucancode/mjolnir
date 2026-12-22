@@ -1,6 +1,6 @@
 package ragdoll
 
-import "../animation"
+import "../kinematics"
 import "../physics"
 import "core:math"
 import "core:math/linalg"
@@ -53,7 +53,7 @@ Ragdoll_State :: struct {
 // init maps blocks onto skeleton; blocks must outlive the ragdoll and not change in count. A
 // bone follows the block of its nearest ancestor (or itself) that starts a block; bones above
 // every block follow block 0. Fails on bad bone indices or a block whose two bones coincide.
-init :: proc(self: ^Ragdoll, skeleton: ^animation.Skeleton, blocks: []Block) -> bool {
+init :: proc(self: ^Ragdoll, skeleton: ^kinematics.Skeleton, blocks: []Block) -> bool {
   n := len(blocks)
   bones := len(skeleton.bind)
   if n == 0 do return false

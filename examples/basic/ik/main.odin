@@ -8,6 +8,7 @@ import "core:math/linalg"
 import mu "vendor:microui"
 import "mjolnir"
 import "mjolnir/animation"
+import "mjolnir/kinematics"
 import "mjolnir/debugui"
 import "mjolnir/gltf"
 import "mjolnir/input"
@@ -94,17 +95,17 @@ setup :: proc(app: ^App) -> mjolnir.Setup {
   app.rig = app.leg.skinned[0].rig
   rig := &app.model.rigs[app.rig]
   skel := &rig.skeleton
-  app.bones, _ = animation.bone_chain(skel, "root", "leg_tip")
+  app.bones, _ = kinematics.bone_chain(skel, "root", "leg_tip")
   if len(app.bones) < 3 do return .FAIL
-  base, _ := animation.rest_position(skel, "root")
-  tip, _ := animation.rest_position(skel, "leg_tip")
+  base, _ := kinematics.rest_position(skel, "root")
+  tip, _ := kinematics.rest_position(skel, "leg_tip")
   app.root = base
   for b in app.bones[1:] {
-    p, _ := animation.rest_position(skel, skel.names[b])
+    p, _ := kinematics.rest_position(skel, skel.names[b])
     app.reach += linalg.length(p - base)
     base = p
   }
-  ik := animation.IKParams{target = tip, pole = app.root + {0, 0, app.reach}, pole_weight = 1, space = .WORLD}
+  ik := kinematics.IKParams{target = tip, pole = app.root + {0, 0, app.reach}, pole_weight = 1, space = .WORLD}
   app.ik = animation.layer_create(&app.leg.animators[app.rig], rig, ik, app.bones)
 
   focus := app.root + {0, app.reach * 0.5, 0}
@@ -158,8 +159,8 @@ solve :: proc(app: ^App, dt: f32) {
   animator := &app.leg.animators[app.rig]
   limits := animation.bone_limits(animator)
   limit := app.limit_deg * math.RAD_PER_DEG
-  for b in app.bones[1:] do limits[b] = animation.JointLimit{-limit, limit}
-  if ik, ok := animation.layer_params(animator, app.ik, animation.IKParams); ok {
+  for b in app.bones[1:] do limits[b] = kinematics.JointLimit{lo = -limit, hi = limit}
+  if ik, ok := animation.layer_params(animator, app.ik, kinematics.IKParams); ok {
     ik.target, ik.pole = target, pole
     ik.pole_weight = app.pole_weight
     ik.middle = u32(len(app.bones) / 2) // a limited chain bends its middle joint toward the pole

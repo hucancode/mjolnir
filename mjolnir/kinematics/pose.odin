@@ -1,4 +1,4 @@
-package animation
+package kinematics
 
 import "../geometry"
 import "core:math"
@@ -29,13 +29,15 @@ Pose :: struct {
 // its own x, y, z axes (Y is along the bone), in radians, the turns composed as
 // rest * Rx(x) * Ry(y) * Rz(z) (joint_rotation). lo == hi on an axis locks it: a hinge is free on
 // one axis and locked on the other two. IK keeps every bone within its stops; a chain with none
-// solves faster (ik_solve).
+// solves faster (ik_solve). `stiff` (0 to below 1) is how much each axis resists IK turning it: at s the
+// axis moves 1-s as readily as a free one, and 0 leaves it free.
 JointLimit :: struct {
   lo, hi: [3]f32,
+  stiff:  [3]f32,
 }
 
 // JOINT_FREE is the limit of a bone free to turn any way, every bone's default.
-JOINT_FREE :: JointLimit{-math.F32_MAX, math.F32_MAX}
+JOINT_FREE :: JointLimit{lo = -math.F32_MAX, hi = math.F32_MAX}
 
 // joint_euler is the rotation of turns `angles` about x, then y, then z, each about the already
 // turned axes (Rx * Ry * Rz).
@@ -58,8 +60,10 @@ joint_rotation :: proc(rest: quaternion128, angles: [3]f32, limit: JointLimit) -
 }
 
 // joint_angles is how far local rotation `local` is turned from rest rotation `rest`, as turns
-// about x, y, z (joint_rotation's inverse; y within ±pi/2).
-joint_angles :: proc(rest, local: quaternion128) -> [3]f32 {
+// about x, y, z (joint_rotation's inverse). A rotation has two such triples, (x, y, z) and
+// (x + pi, pi - y, z + pi), one of them with y within ±pi/2: it is the one that lies nearer to
+// `limit`, the first where both do.
+joint_angles :: proc(rest, local: quaternion128, limit := JOINT_FREE) -> [3]f32 {
   q := linalg.quaternion_inverse(rest) * local
   x, y, z, w := q.x, q.y, q.z, q.w
   m02 := clamp(2 * (x * z + w * y), -1, 1)
@@ -67,11 +71,13 @@ joint_angles :: proc(rest, local: quaternion128) -> [3]f32 {
     // gimbal lock: x and z turn about the same axis, put it all on x
     return {math.atan2(2 * (y * z + w * x), 1 - 2 * (x * x + z * z)), math.asin(m02), 0}
   }
-  return {math.atan2(-2 * (y * z - w * x), 1 - 2 * (x * x + y * y)), math.asin(m02), math.atan2(-2 * (x * y - w * z), 1 - 2 * (y * y + z * z))}
+  turns := [3]f32{math.atan2(-2 * (y * z - w * x), 1 - 2 * (x * x + y * y)), math.asin(m02), math.atan2(-2 * (x * y - w * z), 1 - 2 * (y * y + z * z))}
+  other := [3]f32{math.remainder(turns.x + math.PI, math.TAU), math.PI - turns.y, math.remainder(turns.z + math.PI, math.TAU)}
+  outside :: proc(turns: [3]f32, limit: JointLimit) -> f32 {return linalg.length(turns - joint_clamp(turns, limit))}
+  return other if outside(other, limit) + 1e-4 < outside(turns, limit) else turns
 }
 
 // The limit of bone b; JOINT_FREE for a pose without limits.
-@(private)
 limit_of :: #force_inline proc(pose: Pose, b: u32) -> JointLimit {
   return pose.limits[b] if int(b) < len(pose.limits) else JOINT_FREE
 }
@@ -84,7 +90,6 @@ limited :: proc(pose: Pose, bones: []u32) -> bool {
 }
 
 // bone_point is point `p`, in bone b's frame, in skeleton space.
-@(private)
 bone_point :: #force_inline proc(pose: Pose, b: u32, p: [3]f32) -> [3]f32 {
   return pose.positions[b] + linalg.mul(pose.rotations[b], pose.scales[b] * p)
 }
@@ -108,7 +113,6 @@ aim_bone :: proc(pose: Pose, bone: u32, direction: [3]f32) {
 
 // Skeleton-space transform of bone `i` from its local transform and its
 // parent's skeleton-space transform (scale does not shear).
-@(private)
 compose_bone :: #force_inline proc(pose: Pose, i: u32) {
   l := pose.local[i]
   parent := pose.parents[i]
