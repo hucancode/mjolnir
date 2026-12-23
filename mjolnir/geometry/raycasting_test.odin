@@ -2,6 +2,7 @@
 #+private
 package geometry
 
+import "core:math"
 import "core:math/linalg"
 import "core:testing"
 
@@ -70,4 +71,28 @@ test_ray_plane_intersection :: proc(t: ^testing.T) {
   testing.expect(t, !hit, "a ray parallel to the plane misses it")
   _, hit = ray_plane_intersection(down, {0, 2, 0}, {0, 1, 0}, max_t = 2)
   testing.expect(t, !hit, "a hit beyond max_t is a miss")
+}
+
+@(test)
+test_ray_aabb_parallel :: proc(t: ^testing.T) {
+  // A ray along an edge lies on two slab boundaries, even for negative zero.
+  box := Aabb{{0, 0, 0}, {1, 1, 1}}
+  for inv in ([]f32{math.INF_F32, -math.INF_F32}) {
+    inv_dir := [3]f32{inv, inv, 1}
+    near, far := ray_aabb_intersection({0, 1, -1}, inv_dir, box)
+    testing.expect_value(t, near, 1)
+    testing.expect_value(t, far, 2)
+    near, far = ray_aabb_intersection({0, 1.01, -1}, inv_dir, box)
+    testing.expect(t, far < near)
+
+    // Triangle bounds can have zero thickness along a parallel axis.
+    flat := Aabb{{0, 0, 0}, {0, 1, 1}}
+    near, far = ray_aabb_intersection({0, 0.5, -1}, inv_dir, flat)
+    testing.expect_value(t, near, 1)
+    testing.expect_value(t, far, 2)
+  }
+
+  near, far := ray_aabb_intersection({2, 2, 2}, {-1, -1, -1}, box)
+  testing.expect_value(t, near, 1)
+  testing.expect_value(t, far, 2)
 }

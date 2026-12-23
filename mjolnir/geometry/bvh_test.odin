@@ -181,6 +181,41 @@ test_bvh_query_ray :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_bvh_query_ray_near_face :: proc(t: ^testing.T) {
+  bvh: BVH(BVHTestItem)
+  defer bvh_destroy(&bvh)
+  items := []BVHTestItem{make_test_item(1, {0.5, 0.5, 0.5}, 1)}
+  bvh_build(&bvh, items, test_bounds(items))
+  results: [dynamic]BVHTestItem
+  defer delete(results)
+
+  // A parallel ray reaches z = 0 at t = 1 without drifting across either x face.
+  for x in ([]f32{0, 0.9999995, 1}) {
+    bvh_query_ray(&bvh, {{x, 0.25, -1}, {0, 0, 1}}, 1, &results)
+    testing.expectf(t, len(results) == 1, "miss at x = %.8f", x)
+  }
+  bvh_query_ray(&bvh, {{-0.0000005, 0.25, -1}, {0, 0, 1}}, 2, &results)
+  testing.expect_value(t, len(results), 0)
+
+  // A small nonzero slope crosses x = 1 at exactly t = 2.
+  dx :: f32(1.0 / (1 << 22))
+  ray := Ray{{1 + 2 * dx, 0.25, -1}, {-dx, 0, 1}}
+  bvh_query_ray(&bvh, ray, 1, &results)
+  testing.expect_value(t, len(results), 0)
+  bvh_query_ray(&bvh, ray, 2, &results)
+  testing.expect_value(t, len(results), 1)
+
+  // At t = 1 the ray enters x and leaves y. A rounded 1/41 can make the exit too early.
+  bvh_query_ray(&bvh, {{-1, 41, 0.5}, {1, -41, 0}}, 2, &results)
+  testing.expect_value(t, len(results), 1)
+
+  // A nonzero component can reach the face even if its reciprocal overflows f32.
+  tiny :: f32(1e-39)
+  bvh_query_ray(&bvh, {{-tiny, 0.25, -1}, {tiny, 0, 1}}, 1, &results)
+  testing.expect_value(t, len(results), 1)
+}
+
+@(test)
 test_bvh_matches_brute_force :: proc(t: ^testing.T) {
   rand.reset(7)
   make_items :: proc(n: int, spread: f32) -> []BVHTestItem {
