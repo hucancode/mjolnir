@@ -79,8 +79,6 @@ App :: struct {
   spinners:      [dynamic]world.NodeHandle,
   balls:         [dynamic]Ball,
   torches:       [len(TORCHES)]render.LightHandle,
-  hero:          int,
-  hero_intro:    animation.LayerHandle,
   hammer:        world.NodeHandle,
   lights_root:   world.NodeHandle,
   portal_camera: render.CameraHandle,
@@ -154,9 +152,8 @@ courtyard :: proc(app: ^App) {
   stone := render.material_create(r, render.make_material(base_color_factor = {0.55, 0.52, 0.48, 1}, roughness_factor = 0.7))
   pedestal := render.primitive(r, .CYLINDER, stone)
   mesh(app, pedestal, {0, 0.3, MID}, {1.2, 0.3, 1.2})
-  app.hero = len(app.actors)
   hero := actor(app, .WARRIOR, {0, 0.6, MID})
-  app.hero_intro = animation.play(&hero.instance.animators[0], &app.models[.WARRIOR].rigs[0], "intro", .ONCE)
+  animation.play(&hero.instance.animators[0], &app.models[.WARRIOR].rigs[0], "Ready")
   app.hammer = world.spawn(&app.scene, {0, 4.2, MID})
   hammer := actor(app, .HAMMER, {}, 0.6)
   world.set_parent(&app.scene, hammer.instance.root, app.hammer)
@@ -284,8 +281,6 @@ update :: proc(app: ^App, dt: f32) {
 animate :: proc(app: ^App, dt: f32) {
   r := &app.renderer
   t := app.time
-  hero := &app.actors[app.hero]
-  if animation.clip_done(&hero.instance.animators[0], app.hero_intro) do animation.play(&hero.instance.animators[0], &app.models[.WARRIOR].rigs[0], "idle")
   for node in app.spinners do world.transform(&app.scene, node).rotation *= linalg.quaternion_angle_axis(dt * 0.6, linalg.VECTOR3F32_Y_AXIS)
   world.transform(&app.scene, app.hammer).position = {0, 4.2 + 0.25 * math.sin(t * 1.7), MID}
   world.transform(&app.scene, app.hammer).rotation = linalg.quaternion_angle_axis(t * 1.3, linalg.VECTOR3F32_Y_AXIS)
